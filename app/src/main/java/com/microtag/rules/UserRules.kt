@@ -38,6 +38,11 @@ object UserRules {
     /** The status-bar icon for a match: the app's own monochrome icon when asked and readable, otherwise null (use the drawable name). */
     fun iconFor(context: Context, rule: UserRule): Icon? = when (rule.iconMode) {
         UserRule.IconMode.APP -> AppIcons.icon(context, rule.pkg)
+        UserRule.IconMode.MATERIAL -> MaterialIcons.icon(context, rule.iconName) ?: run {
+            // Not saved yet (a rule that was imported, or the download was cut short): fetch it now, show it from the next match.
+            Thread { MaterialIcons.fetch(context.applicationContext, rule.iconName) }.start()
+            null
+        }
         else -> null
     }
 }

@@ -27,8 +27,8 @@ data class UserRule(
 ) {
     /** SENDER is who sent the latest message (or who is calling); CONVERSATION is the chat or group's name. Both come from the notification's own structure. */
     enum class Field { TITLE, TEXT, BOTH, SENDER, CONVERSATION }
-    /** APP: the app's own monochrome icon. BUILTIN: [iconName]. NONE: the default bolt. */
-    enum class IconMode { APP, BUILTIN, NONE }
+    /** APP: the app's own monochrome icon. BUILTIN: [iconName]. MATERIAL: the Material Symbol named by [iconName], downloaded when chosen. NONE: the default bolt. */
+    enum class IconMode { APP, BUILTIN, MATERIAL, NONE }
     /** EXACT: the template as written. FIT: cut to the pill's room. AI: fitted at once, then improved by the model if it is on. */
     enum class PillMode { EXACT, FIT, AI }
 
