@@ -265,7 +265,8 @@ internal object DefineDetector {
     private val wordRe = Regex("""^[A-Za-z][A-Za-z'’-]{1,29}$""")
 
     fun candidates(text: String, source: Source, env: Env): List<Candidate> {
-        if (source != Source.SELECTION) return emptyList()
+        // A selection is always asked for. A copy is only looked up when the person turned that on (single words only).
+        if (source != Source.SELECTION && !PillConfig.AUTO_DEFINE) return emptyList()
         val t = text.trim()
         if (!wordRe.matches(t)) return emptyList()
         val dict = env.dictionary ?: return emptyList()

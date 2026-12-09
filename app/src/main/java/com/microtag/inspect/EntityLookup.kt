@@ -13,9 +13,11 @@ internal object EntityDetector {
     private val small = setOf("and", "of", "in", "the", "a", "an", "for", "on", "to", "at", "de", "la", "le", "von", "van", "der", "du", "del", "vs", "with", "from", "by", "or", "as")
 
     fun candidates(text: String, source: Source): List<Candidate> {
-        if (source != Source.SELECTION) return emptyList()
+        if (source != Source.SELECTION && !PillConfig.AUTO_WIKI) return emptyList()
         val t = text.trim().replace(Regex("\\s+"), " ")
         if (t.length < 3 || !shape.matches(t)) return emptyList()
+        // A copy is only looked up when it is a short name; a long run of words is more likely something to paste.
+        if (source != Source.SELECTION && t.split(' ').size > 4) return emptyList()
         val words = t.split(' ')
         // Reads like a title, not a sentence: most of the meaningful words are capitalised.
         if (words.size > 1) {

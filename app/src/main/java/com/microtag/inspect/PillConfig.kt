@@ -38,6 +38,9 @@ internal object PillConfig {
         Option("IFSC", "BANK", listOf(Choice("BANK", "Bank"), Choice("CODE", "Code"), Choice("BRANCH", "Branch"))),
         // DEFINE: GLOSS = a short gist of the meaning, IPA = how it sounds, WORD = the word itself.
         Option("DEFINE", "GLOSS", listOf(Choice("GLOSS", "Gist"), Choice("IPA", "Sound"), Choice("WORD", "Word"))),
+        // AUTODEFINE / AUTOWIKI: whether a copied single word or short title is looked up on its own. A pill nobody asked for, so opt-in.
+        Option("AUTODEFINE", "OFF", listOf(Choice("OFF", "Off"), Choice("ON", "On")), heading = "WHEN YOU COPY A WORD"),
+        Option("AUTOWIKI", "OFF", listOf(Choice("OFF", "Off"), Choice("ON", "On")), heading = "WHEN YOU COPY A NAME"),
         // PINPROMPT: OFF = never, ON = offer a "Pin it?" pill when a short code is copied (a pill you didn't ask for, so opt-in).
         Option("PINPROMPT", "OFF", listOf(Choice("OFF", "Off"), Choice("ON", "Offer to pin")), heading = "WHEN YOU COPY A CODE"),
         // PINEXPIRY: how long a new pin lasts. The status-bar chip only ever shows for the first 30 minutes (see PinLogic).
@@ -68,6 +71,8 @@ internal object PillConfig {
     val CALC: String get() = get("CALC")
     val IFSC: String get() = get("IFSC")
     val DEFINE: String get() = get("DEFINE")
+    val AUTO_DEFINE: Boolean get() = get("AUTODEFINE") == "ON"
+    val AUTO_WIKI: Boolean get() = get("AUTOWIKI") == "ON"
 }
 
 /** Pill text for a Wikipedia article. Pure, so it is tested. */
