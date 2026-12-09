@@ -26,6 +26,7 @@ object MicrotagReminder {
     private const val TAG = "MicrotagReminder"
     private const val CHANNEL_ID = "microtag_live_capsules_v3"
     private const val CHANNEL_NAME = "Live Status Capsules"
+    const val EXTRA_SOURCE_KEY = "microtag.source"
 
     // Android 16 (API 36) Live Update extras
     private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
@@ -93,7 +94,7 @@ object MicrotagReminder {
         val title = action.title?.toString() ?: return action
         if (title.trim().lowercase(Locale.ROOT) !in destructiveTitles) return action
         return try {
-            val coloured = SpannableString(title).apply {
+            val coloured: CharSequence = if (LiveStyles.supported) LiveStyles.tinted(title, Tone.DANGER) else SpannableString(title).apply {
                 setSpan(ForegroundColorSpan(DESTRUCTIVE_RED), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             val b = Notification.Action.Builder(action.getIcon(), coloured, action.actionIntent)
@@ -212,7 +213,13 @@ object MicrotagReminder {
         /** Whether the card names the source app. Off where the icon already says it; kept for streaks, downloads and uploads. */
         showAppName: Boolean = true,
         /** 0-100: draws the notification's own progress bar (Android 16 progress style). */
-        progress: Int? = null
+        progress: Int? = null,
+        /** The source notification's key. Lets the listener take the capsule down if the source vanishes while it was not looking. */
+        sourceKey: String? = null,
+        /** Android 17 semantic colour for the card's text and progress bar. */
+        tone: Int = Tone.NONE,
+        /** Android 17 MetricStyle values. Ignored below API 37. */
+        metrics: List<MetricSpec> = emptyList()
     ) {
         createNotificationChannel(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -242,7 +249,7 @@ object MicrotagReminder {
                         context, pillText, title, content, notificationId,
                         timeoutSeconds, iconName, customIcon, detailPayload,
                         chronometerTargetMillis, actions, contentIntent,
-                        sourcePackage, sourceIntent
+                        sourcePackage, sourceIntent, sourceKey = sourceKey
                     )
                 }
                 tickerTasks[notificationId] = task
@@ -255,6 +262,8 @@ object MicrotagReminder {
         // 2. Build the Notification Intents
         val dismissIntent = Intent(context, CapsuleDismissReceiver::class.java).apply {
             putExtra("notification_id", notificationId)
+            // A capsule that stays (or a transfer that keeps updating) must not come back once dismissed.
+            putExtra(CapsuleDismissReceiver.EXTRA_REMEMBER, timeoutSeconds == 0 || progress != null)
         }
         val dismissPendingIntent = PendingIntent.getBroadcast(
             context,
@@ -280,7 +289,7 @@ object MicrotagReminder {
         // 3. Construct Android 16 Native Builder
         val builder = Notification.Builder(context, CHANNEL_ID)
             .setContentTitle(title)
-            .setContentText(content)
+            .setContentText(LiveStyles.tinted(content, tone))
             .setSmallIcon(finalIcon)
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_WORKOUT)
@@ -301,7 +310,9 @@ object MicrotagReminder {
             if (label.isNotBlank() && !title.contains(label, ignoreCase = true)) builder.setSubText(label)
         }
 
-        progress?.let { applyProgress(context, builder, it) }
+        progress?.let { applyProgress(context, builder, it, tone) }
+        if (progress == null) LiveStyles.applyMetrics(builder, metrics)
+        if (sourceKey != null) builder.extras.putString(EXTRA_SOURCE_KEY, sourceKey)
 
         // Attach native actions (Pause, Next, Disconnect, etc.); destructive ones in red.
         actions.forEach { builder.addAction(tintIfDestructive(it)) }
@@ -316,7 +327,7 @@ object MicrotagReminder {
         if (contentPendingIntent != null) {
             builder.setContentIntent(contentPendingIntent)
         }
-        deleteIntent?.let { builder.setDeleteIntent(it) }
+        builder.setDeleteIntent(deleteIntent ?: dismissPendingIntent)
         if (secret) {
             builder.setVisibility(Notification.VISIBILITY_PRIVATE)
             builder.setPublicVersion(
@@ -364,13 +375,14 @@ object MicrotagReminder {
     }
 
     /** The Android 16 progress style, by reflection so it still builds on older SDKs; falls back to the classic bar. */
-    private fun applyProgress(context: Context, builder: Notification.Builder, percent: Int) {
+    private fun applyProgress(context: Context, builder: Notification.Builder, percent: Int, tone: Int = Tone.NONE) {
         val p = percent.coerceIn(0, 100)
         try {
             val styleCls = Class.forName("android.app.Notification\$ProgressStyle")
             val segCls = Class.forName("android.app.Notification\$ProgressStyle\$Segment")
             val style = styleCls.getConstructor().newInstance()
             val seg = segCls.getConstructor(Int::class.javaPrimitiveType).newInstance(100)
+            LiveStyles.tintSegment(seg, tone)
             styleCls.getMethod("setProgressSegments", java.util.List::class.java).invoke(style, listOf(seg))
             styleCls.getMethod("setProgress", Int::class.javaPrimitiveType).invoke(style, p)
             // The TAG mark in two parts: one rides the bar, the other waits at the end, and they meet at 100%.

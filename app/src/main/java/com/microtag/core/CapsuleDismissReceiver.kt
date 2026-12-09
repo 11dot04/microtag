@@ -1,16 +1,20 @@
 package com.microtag.core
 
-import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
+/** The Dismiss button and a swipe both land here. */
 class CapsuleDismissReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        val notifId = intent?.getIntExtra("notification_id", -1) ?: -1
-        if (notifId != -1) {
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            manager?.cancel(notifId)
-        }
+        val id = intent?.getIntExtra("notification_id", -1) ?: -1
+        if (id == -1) return
+        if (intent?.getBooleanExtra(EXTRA_REMEMBER, false) == true) Dismissals.mute(context, id)
+        // Also stops a countdown's minute ticker, which would otherwise post it again.
+        MicrotagReminder.cancelCapsule(context, id)
+    }
+
+    companion object {
+        const val EXTRA_REMEMBER = "remember"
     }
 }
