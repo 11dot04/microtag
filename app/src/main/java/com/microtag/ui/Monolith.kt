@@ -201,8 +201,6 @@ fun MonolithPoster(
     paused: Boolean,
     perms: Permissions,
     onTogglePause: () -> Unit,
-    onStats: () -> Unit,
-    onLogs: () -> Unit,
     active: Boolean = true,
     /** When a timed pause ends (epoch ms), or 0. */
     pausedUntil: Long = 0L,
@@ -234,16 +232,23 @@ fun MonolithPoster(
 
         // The annotation column, to the right of the numeral and level with its far end.
         // The hour ruler is a slim strip on the right edge (ticks reach 24dp, labels sit left of them).
-        val axisX = wPx - margin - with(density) { 24.dp.toPx() }
-        val metaX = geo.x0 + with(density) { 16.dp.toPx() }
+        // Left-handed, everything swaps sides: the numeral (a big tap target) moves away from the scrolling thumb.
+        val right = TagHand.right
+        val ruler = with(density) { 54.dp.toPx() }
+        val gutter = with(density) { 16.dp.toPx() }
+        val metaX = if (right) geo.x0 + gutter else margin + ruler
+        val metaEnd = if (right) wPx - margin - ruler else wPx - margin - geo.capH - gutter
         val metaTop = geo.y0 - geo.length
-        val metaWidth = with(density) { (axisX - with(density) { 30.dp.toPx() } - metaX).coerceAtLeast(60f).toDp() }
+        val metaWidth = with(density) { (metaEnd - metaX).coerceAtLeast(60f).toDp() }
         val peakHour = hourly.indices.maxByOrNull { hourly[it] }?.takeIf { hourly[it] > 0 }
         if (!TagColors.MicroOn) {
             // Micrographics off: the caption runs up the numeral's right side, so it can never wrap.
             VerticalCaption(
                 "INTERCEPTIONS SO FAR", with(density) { geo.length.toDp() },
-                Modifier.offset { IntOffset((geo.x0 + with(density) { 12.dp.toPx() }).roundToInt(), metaTop.roundToInt()) },
+                Modifier.offset {
+                    val x = if (right) geo.x0 + 12.dp.toPx() else wPx - margin - geo.capH - 34.dp.toPx()
+                    IntOffset(x.roundToInt(), metaTop.roundToInt())
+                },
                 ink
             )
         } else Column(
@@ -287,30 +292,12 @@ fun MonolithPoster(
             }
 
             Spacer(Modifier.height(18.dp))
-            // Pause and its duration form a split button on the side of the hand that holds the phone (TagHand);
-            // Stats and Logs are separate buttons on the other side.
+            // Disengage sits on the side of the hand that holds the phone (TagHand). Stats, Logs and Settings float at the foot.
             Row(
                 Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = if (TagHand.right) Arrangement.End else Arrangement.Start
             ) {
-                val split = @Composable {
-                    PauseSplitButton(paused, pausedUntil, onTogglePause, onPauseFor)
-                }
-                val pair = @Composable {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ControlSegment(27.dp, 27.dp, 27.dp, 27.dp, paused, onStats) { tint ->
-                            TagIcon(R.drawable.ic_stats, tint, size = 26.dp)
-                        }
-                        ControlSegment(27.dp, 27.dp, 27.dp, 27.dp, paused, onLogs, padH = 24.dp) { tint ->
-                            Text(
-                                "Logs",
-                                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 20.sp, color = tint)
-                            )
-                        }
-                    }
-                }
-                if (TagHand.right) { pair(); split() } else { split(); pair() }
+                PauseSplitButton(paused, pausedUntil, onTogglePause, onPauseFor)
             }
         }
     }
@@ -346,14 +333,14 @@ private fun PauseSplitButton(
                     modifier = Modifier.heightIn(min = 54.dp),
                     colors = colors
                 ) {
-                    TagIcon(if (paused) R.drawable.ic_play else R.drawable.ic_pause, tint, size = 26.dp)
+                    EngageMark(paused, tint, 30.dp)
                 }
             },
             trailingButton = {
                 androidx.compose.material3.SplitButtonDefaults.TrailingButton(
                     checked = menuOpen,
                     onCheckedChange = { view.tick(Tick.Press); menuOpen = it },
-                    modifier = Modifier.heightIn(min = 54.dp).semantics { contentDescription = "Pause options" },
+                    modifier = Modifier.heightIn(min = 54.dp).semantics { contentDescription = "Disengage options" },
                     colors = colors
                 ) {
                     TagIcon(R.drawable.ic_chevron_right, tint, Modifier.rotate(chevron), 20.dp)
@@ -369,12 +356,12 @@ private fun PauseSplitButton(
                 text = { Text(text, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = if (enabled) TagColors.White else TagColors.Dim)) },
                 onClick = { menuOpen = false; onClick() }, enabled = enabled
             )
-            if (paused && pausedUntil > 0L) item("Paused until ${fmt.format(java.util.Date(pausedUntil))}", enabled = false) {}
-            if (paused) item("Resume now") { onTogglePause() }
-            item("Pause for 30 minutes") { onPauseFor(30) }
-            item("Pause for 1 hour") { onPauseFor(60) }
-            item("Pause for 3 hours") { onPauseFor(180) }
-            item("Pause until 8:00") {
+            if (paused && pausedUntil > 0L) item("Disengaged until ${fmt.format(java.util.Date(pausedUntil))}", enabled = false) {}
+            if (paused) item("Engage now") { onTogglePause() }
+            item("Disengage for 30 minutes") { onPauseFor(30) }
+            item("Disengage for 1 hour") { onPauseFor(60) }
+            item("Disengage for 3 hours") { onPauseFor(180) }
+            item("Disengage until 8:00") {
                 val c = java.util.Calendar.getInstance()
                 val target = java.util.Calendar.getInstance().apply {
                     set(java.util.Calendar.HOUR_OF_DAY, 8); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0)
@@ -382,7 +369,7 @@ private fun PauseSplitButton(
                 }
                 onPauseFor(((target.timeInMillis - c.timeInMillis) / 60_000L).toInt().coerceAtLeast(1))
             }
-            item("Pause until I turn it on") { onPauseFor(0) }
+            item("Disengage until I turn it on") { onPauseFor(0) }
         }
     }
 }
@@ -417,30 +404,25 @@ private fun mono(size: Int, color: Color, weight: FontWeight, spacing: Float) = 
     letterSpacing = spacing.sp, color = color
 )
 
-/**
- * The poster has no slab behind it, so the buttons are raised surfaces; paused, the segments light up. Each
- * of Stats and Logs is a button of its own, a full round.
- */
+/** The TAG mark as a status light: fused while engaged, pulled into its two pieces while disengaged. */
 @Composable
-private fun ControlSegment(
-    tl: Dp, tr: Dp, br: Dp, bl: Dp,
-    paused: Boolean,
-    onClick: () -> Unit,
-    padH: Dp = 22.dp,
-    content: @Composable (tint: Color) -> Unit
-) {
-    val view = LocalView.current
-    val source = remember { MutableInteractionSource() }
-    val shape = PressCornerShape(tl, tr, br, bl, pressMorph(source))
-    Box(
-        Modifier
-            .height(54.dp)
-            .clip(shape)
-            .background(if (paused) TagColors.Lime else TagColors.Surface)
-            .clickable(interactionSource = source, indication = null) { view.tick(Tick.Press); onClick() }
-            .padding(horizontal = padH),
-        contentAlignment = Alignment.Center
-    ) { content(if (paused) TagColors.OnLime else TagColors.AccentText) }
+private fun EngageMark(disengaged: Boolean, tint: Color, size: Dp) {
+    val apart by animateFloatAsState(if (disengaged) 1f else 0f, TagMotion.spatial(), label = "engageMark")
+    val path = remember { NativePath() }
+    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    Canvas(Modifier.size(size).semantics { contentDescription = if (disengaged) "Engage" else "Disengage" }) {
+        TagMark.buildSplit(path, apart)
+        paint.color = tint.toArgb()
+        val unit = this.size.width * 0.84f
+        drawIntoCanvas { c ->
+            val n = c.nativeCanvas
+            n.save()
+            n.translate((this.size.width - unit) / 2f, (this.size.height - unit * TagMark.HEIGHT) / 2f)
+            n.scale(unit, unit)
+            n.drawPath(path, paint)
+            n.restore()
+        }
+    }
 }
 
 /**
@@ -481,7 +463,9 @@ private fun PosterArt(
         // A hairline ruler down the right margin. Each hour is one tick that grows leftward in proportion to
         // that hour's interceptions; the current hour's tick is the accent and pulses. Hour 0 is at the numeral's
         // foot and 23 at the top, so time reads upward like the numeral does.
-        val lineX = size.width - marginPx
+        val right = TagHand.right
+        val lineX = if (right) size.width - marginPx else marginPx
+        val inward = if (right) -1f else 1f
         val bottomY = geo.y0
         val maxHour = max(1, hourly.max())
         val minTick = 3.dp.toPx()
@@ -502,29 +486,31 @@ private fun PosterArt(
                 v > 0f -> (if (paused) TagColors.Dim else ink).copy(alpha = 0.55f)
                 else -> mark.copy(alpha = 0.28f)
             }
-            drawLine(color, Offset(lineX, y), Offset(lineX - len - (if (isNow) 3.dp.toPx() else 0f), y), if (isNow) stroke * 1.6f else stroke)
+            drawLine(color, Offset(lineX, y), Offset(lineX + inward * (len + (if (isNow) 3.dp.toPx() else 0f)), y), if (isNow) stroke * 1.6f else stroke)
         }
         labelPaint.textSize = 10.sp.toPx()
-        labelPaint.textAlign = Paint.Align.RIGHT
+        labelPaint.textAlign = if (right) Paint.Align.RIGHT else Paint.Align.LEFT
         labelPaint.typeface = Typeface.MONOSPACE
         labelPaint.color = mark.toArgb()
         drawIntoCanvas { c ->
             for (h in listOf(0, 12, 23)) {
-                c.nativeCanvas.drawText("%02d".format(h), lineX - maxTick - 10.dp.toPx(), bottomY - h * step + 4.dp.toPx(), labelPaint)
+                c.nativeCanvas.drawText("%02d".format(h), lineX + inward * (maxTick + 10.dp.toPx()), bottomY - h * step + 4.dp.toPx(), labelPaint)
             }
         }
 
         // registration marks around the numeral's bounding box, and an arrow for the way it reads
-        val left = marginPx
-        val right = geo.x0
+        val boxLeft = if (right) marginPx else size.width - marginPx - geo.capH
+        val boxRight = boxLeft + geo.capH
         val top = geo.y0 - geo.length
         val g = 9.dp.toPx()
         val sz = 9.dp.toPx()
-        microGlyph(Micro.Cross, Offset(left - g, top - g), sz, mark)
-        microGlyph(Micro.Cross, Offset(left - g, geo.y0 + g), sz, mark)
-        microGlyph(Micro.Cross, Offset(right + g, geo.y0 + g), sz, mark)
-        microGlyph(Micro.ArrowUp, Offset((left + right) / 2f, top - 16.dp.toPx()), 12.dp.toPx(), mark)
-        microGlyph(Micro.Register, Offset(lineX - 8.dp.toPx(), bottomY - 23 * step - 22.dp.toPx()), 12.dp.toPx(), mark)
+        val outer = if (right) boxLeft - g else boxRight + g
+        val inner = if (right) boxRight + g else boxLeft - g
+        microGlyph(Micro.Cross, Offset(outer, top - g), sz, mark)
+        microGlyph(Micro.Cross, Offset(outer, geo.y0 + g), sz, mark)
+        microGlyph(Micro.Cross, Offset(inner, geo.y0 + g), sz, mark)
+        microGlyph(Micro.ArrowUp, Offset((boxLeft + boxRight) / 2f, top - 16.dp.toPx()), 12.dp.toPx(), mark)
+        microGlyph(Micro.Register, Offset(lineX + inward * 8.dp.toPx(), bottomY - 23 * step - 22.dp.toPx()), 12.dp.toPx(), mark)
     }
 }
 
@@ -548,7 +534,6 @@ fun MonolithOverlay(
     posterHeight: Dp,
     collapseDistance: Float,
     onStats: () -> Unit,
-    onSettings: () -> Unit,
     onTogglePause: () -> Unit
 ) {
     val context = LocalContext.current
@@ -658,7 +643,9 @@ fun MonolithOverlay(
         val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
         val bandPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL } }
         val overlapPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL } }
-        val plateBase = remember { NativePath().also { TagMark.buildPath(it) } }
+        val plateBase = remember { NativePath() }
+        // Disengaging pulls the printed marks into their two pieces; engaging fuses them again.
+        val apart by animateFloatAsState(if (paused) 1f else 0f, TagMotion.spatial(), label = "markSplit")
         val plateA = remember { NativePath() }
         val plateB = remember { NativePath() }
         val glyph = remember { NativePath() }
@@ -671,9 +658,9 @@ fun MonolithOverlay(
         class Pose(val ox: Float, val oy: Float, val angle: Float, val scale: Float)
         fun poseAt(p: Float, kickScale: Float): Pose {
             val capH = h100 * sizePx / 100f
-            val x0 = margin + capH
+            val x0 = if (TagHand.right) margin + capH else wPx - margin
             val y0 = posterPx - bottomMargin
-            val dockX = margin
+            val dockX = if (TagHand.right) margin else wPx - margin - dockInk * l100 / h100
             val dockY = statusTop + with(density) { 12.dp.toPx() } + dockInk
             val sEnd = dockInk / capH
             return Pose(
@@ -700,6 +687,10 @@ fun MonolithOverlay(
             val unitA = wPx * 0.46f
             val unitB = wPx * 0.12f
             val slide = 1f - reg.value
+            val right = TagHand.right
+            val side = if (right) 1f else -1f
+            val turn = MARK_TURN * side
+            TagMark.buildSplit(plateBase, apart)
             fun place(path: NativePath, cx: Float, cy: Float, scale: Float, angle: Float) {
                 matrix.reset()
                 matrix.postTranslate(-TagMark.WIDTH / 2f, -TagMark.HEIGHT / 2f)
@@ -713,12 +704,12 @@ fun MonolithOverlay(
             val numeralTop = numeralFoot - l100 * s0 / 100f
             val textBottom = numeralTop + TEXT_BLOCK_DP.dp.toPx()
             // where the annotation column starts (same rule as MonolithPoster), so the small mark lines up with it
-            val metaX = margin + capH + 16.dp.toPx()
-            val ax = wPx * 0.20f - slide * wPx * 0.30f
+            val metaX = if (right) margin + capH + 16.dp.toPx() else margin + 54.dp.toPx()
+            val ax = (if (right) wPx * 0.20f else wPx * 0.80f) - side * slide * wPx * 0.30f
             val ay = numeralFoot + wPx * 0.03f - unitA / 2f + sy + slide * posterPx * 0.05f
-            val bx = metaX + unitB / 2f + slide * wPx * 0.30f
+            val bx = metaX + unitB / 2f + side * slide * wPx * 0.30f
             val by = textBottom + 28.dp.toPx() + unitB * TagMark.HEIGHT / 2f + sy - slide * posterPx * 0.05f
-            place(plateA, ax, ay, unitA, MARK_TURN)
+            place(plateA, ax, ay, unitA, turn)
             place(plateB, bx, by, unitB, 0f)
             val bandAlpha = (1f - p) * (if (paused) 0.22f else 1f)
             val c1 = TagColors.Lime
@@ -751,12 +742,12 @@ fun MonolithOverlay(
                     // the string: a hairline from the tip of the big mark, out toward the hour ruler
                     val hx = (TagMark.ANCHOR_X - TagMark.WIDTH / 2f) * unitA
                     val hy = (TagMark.ANCHOR_Y - TagMark.HEIGHT / 2f) * unitA
-                    val rad = Math.toRadians(MARK_TURN.toDouble())
+                    val rad = Math.toRadians(turn.toDouble())
                     val rx = (hx * Math.cos(rad) - hy * Math.sin(rad)).toFloat()
                     val ry = (hx * Math.sin(rad) + hy * Math.cos(rad)).toFloat()
                     val len = Math.hypot(rx.toDouble(), ry.toDouble()).toFloat().coerceAtLeast(1f)
                     val startX = ax + rx
-                    val reach = (wPx * 0.86f - startX).coerceAtLeast(0f)
+                    val reach = (if (right) wPx * 0.86f - startX else startX - wPx * 0.14f).coerceAtLeast(0f)
                     bandPaint.color = numeralColor.toArgb()
                     bandPaint.alpha = (140 * bandAlpha).toInt()
                     bandPaint.strokeWidth = 1.2.dp.toPx()
@@ -861,36 +852,32 @@ fun MonolithOverlay(
                 }
         )
 
-        // dock caption
+        // dock caption, on the numeral's inner side
         val dockInkW = with(density) { (lengthRatio * dockInk).toDp() }
         Text(
             "INTERCEPTIONS",
             modifier = Modifier
-                .offset(x = 20.dp + dockInkW + 10.dp, y = topDp + 16.dp)
+                .align(if (TagHand.right) Alignment.TopStart else Alignment.TopEnd)
+                .padding(horizontal = 20.dp + dockInkW + 10.dp)
+                .padding(top = topDp + 16.dp)
                 .graphicsLayer { alpha = dockProgress() },
             style = mono(11, TagColors.White, FontWeight.Bold, 1f)
         )
 
-        // gear, and the pause button once the poster has scrolled away
+        // disengage, once the poster has scrolled away
         val dockShown by remember { derivedStateOf { scroll.value > dockDist * 0.6f } }
-        Row(
-            Modifier.align(Alignment.TopEnd).padding(top = topDp + 4.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            Modifier
+                .align(if (TagHand.right) Alignment.TopEnd else Alignment.TopStart)
+                .padding(top = topDp + 4.dp)
+                .padding(horizontal = 12.dp)
+                .size(48.dp)
+                .graphicsLayer { alpha = dockProgress() }
+                .clip(CircleShape)
+                .clickable(enabled = dockShown) { view.tick(Tick.Press); onTogglePause() },
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .graphicsLayer { alpha = dockProgress() }
-                    .clip(CircleShape)
-                    .clickable(enabled = dockShown) { view.tick(Tick.Press); onTogglePause() },
-                contentAlignment = Alignment.Center
-            ) {
-                TagIcon(if (paused) R.drawable.ic_play else R.drawable.ic_pause, if (paused) TagColors.AccentText else TagColors.White, size = 24.dp)
-            }
-            Box(
-                Modifier.size(48.dp).clip(CircleShape).clickable { view.tick(Tick.Press); onSettings() },
-                contentAlignment = Alignment.Center
-            ) { TagIcon(R.drawable.ic_settings, TagColors.White, size = 32.dp) }
+            EngageMark(paused, if (paused) TagColors.AccentText else TagColors.White, 30.dp)
         }
     }
 }

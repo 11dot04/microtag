@@ -230,6 +230,16 @@ fun InspectScreen(onBack: () -> Unit, onOpenPriority: () -> Unit = {}) {
             )
         }
         Spacer(Modifier.height(6.dp))
+        TagSectionLabel("When you copy", Modifier.padding(start = 4.dp, top = 8.dp))
+        FormCaption("Selecting text always works. These two look up a copied word or short name on their own, so they are off until you turn them on. The pill is brief, and you can turn them off again here.")
+        var autoDefine by remember { mutableStateOf(PillConfig.AUTO_DEFINE) }
+        var autoWiki by remember { mutableStateOf(PillConfig.AUTO_WIKI) }
+        FormSwitch("Define a copied word", "A single word, looked up in the dictionary.", autoDefine) {
+            autoDefine = it; PillConfig.set("AUTODEFINE", if (it) "ON" else "OFF")
+        }
+        FormSwitch("Wikipedia for a copied name", "Up to four words that read like a title.", autoWiki) {
+            autoWiki = it; PillConfig.set("AUTOWIKI", if (it) "ON" else "OFF")
+        }
         Blocks.forEach { TipBlock(it) }
         Spacer(Modifier.height(24.dp))
     }

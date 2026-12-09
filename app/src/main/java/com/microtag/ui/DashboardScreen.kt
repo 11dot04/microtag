@@ -354,8 +354,6 @@ fun DashboardScreen(
             paused = paused,
             perms = perms,
             onTogglePause = togglePause,
-            onStats = onOpenStats,
-            onLogs = onOpenLogs,
             pausedUntil = pausedUntil,
             onPauseFor = pauseFor,
             active = posterVisible
@@ -488,7 +486,8 @@ fun DashboardScreen(
                 MomentsTile(Modifier.cell(4f - momentsP, own + 2f, momentsP, 1f).containerBounds("screen-Moments", TagShapes.Pill), onOpenMoments)
             }
         }
-        Spacer(Modifier.height(40.dp))
+        // Room for the last tiles to scroll clear of the floating buttons.
+        Spacer(Modifier.height(190.dp))
         }
         // Pause scrim: matches the whole section, margins and gutters included.
         Box(Modifier.matchParentSize().graphicsLayer { alpha = dimAlpha }.background(TagColors.Black))
@@ -503,9 +502,9 @@ fun DashboardScreen(
           posterHeight = posterH,
           collapseDistance = collapse,
           onStats = onOpenStats,
-          onSettings = onOpenSettings,
           onTogglePause = togglePause
       )
+      FloatingMenu(onSettings = onOpenSettings, onStats = onOpenStats, onLogs = onOpenLogs)
     }
 
     when (sheet) {

@@ -260,6 +260,9 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
     var field by remember { mutableStateOf(existing?.field ?: UserRule.Field.BOTH) }
     var pillMode by remember { mutableStateOf(existing?.pillMode ?: UserRule.PillMode.FIT) }
     var iconMode by remember { mutableStateOf(existing?.iconMode ?: UserRule.IconMode.APP) }
+    var materialName by remember { mutableStateOf(if (existing?.iconMode == UserRule.IconMode.MATERIAL) existing.iconName else "") }
+    var materialStatus by remember { mutableStateOf<String?>(null) }
+    var materialBusy by remember { mutableStateOf(false) }
     var timeout by remember { mutableIntStateOf(existing?.timeoutSeconds ?: 15) }
     var ignoreCase by remember { mutableStateOf(existing?.ignoreCase ?: true) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -281,7 +284,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
     fun draft() = UserRule(
         id = existing?.id ?: java.util.UUID.randomUUID().toString().take(8), pkg = pkg, appLabel = label, name = name.trim(),
         regex = regex, pill = pill, field = field, timeoutSeconds = timeout, ignoreCase = ignoreCase, iconMode = iconMode,
-        iconName = existing?.iconName ?: "ic_capsule_bolt", pillMode = pillMode, enabled = existing?.enabled ?: true,
+        iconName = if (iconMode == UserRule.IconMode.MATERIAL && materialName.isNotBlank()) materialName else existing?.takeIf { it.iconMode != UserRule.IconMode.MATERIAL }?.iconName ?: "ic_capsule_bolt", pillMode = pillMode, enabled = existing?.enabled ?: true,
         createdAt = existing?.createdAt ?: System.currentTimeMillis(), contributed = existing?.contributed ?: false
     )
 
@@ -439,7 +442,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
 
         // ---- 03 what you get
         StepHeader("03", "Result", if (ruleOk) (if (previewText != null) "matches" else "no match") else "not built yet")
-        ChipPreview(pkg, iconMode, previewText)
+        ChipPreview(pkg, iconMode, previewText, materialName)
         note?.let { FormCaption(it, color = TagColors.White) }
         problem?.let { FormNotice(it) }
         err?.let { FormNotice(it) }
@@ -514,8 +517,35 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
                 UserRule.PillMode.AI -> "Cut now, then replaced by a shorter version from the AI a moment later."
             })
             FormLabel("Icon")
-            val icons = listOf(UserRule.IconMode.APP, UserRule.IconMode.BUILTIN, UserRule.IconMode.NONE)
-            TagSegments(listOf("App’s icon", "TAG’s bolt", "None"), icons.indexOf(iconMode), { iconMode = icons[it] })
+            val icons = listOf(UserRule.IconMode.APP, UserRule.IconMode.BUILTIN, UserRule.IconMode.MATERIAL, UserRule.IconMode.NONE)
+            TagSegments(listOf("App’s icon", "TAG’s bolt", "Material", "None"), icons.indexOf(iconMode), { iconMode = icons[it] })
+            if (iconMode == UserRule.IconMode.MATERIAL) {
+                fun choose(raw: String) {
+                    val n = raw.trim().lowercase().replace(' ', '_')
+                    if (materialBusy || n.isEmpty()) return
+                    materialName = n
+                    materialBusy = true; materialStatus = "Downloading…"
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { com.microtag.rules.MaterialIcons.fetch(context, n) }
+                        materialStatus = when (r) {
+                            is com.microtag.rules.MaterialIcons.Fetch.Ok -> null
+                            is com.microtag.rules.MaterialIcons.Fetch.NotFound -> { materialName = ""; "There is no icon called “$n”. Names are on fonts.google.com/icons, in lower case with underscores." }
+                            is com.microtag.rules.MaterialIcons.Fetch.Failed -> { materialName = ""; r.why + ", so nothing was saved. Try again when you are online." }
+                        }
+                        materialBusy = false
+                    }
+                }
+                var typed by remember { mutableStateOf(materialName) }
+                FormField(typed, { typed = it }, "Icon name, like local_shipping", mono = true)
+                FormButton(if (materialBusy) "Downloading…" else "Get this icon", { choose(typed) }, enabled = !materialBusy && typed.isNotBlank(), filled = false)
+                FormWrap {
+                    com.microtag.rules.MaterialIcons.SUGGESTIONS.forEach { n ->
+                        FormChoice(n.replace('_', ' '), materialName == n, { typed = n; choose(n) })
+                    }
+                }
+                materialStatus?.let { FormCaption(it) }
+                    ?: FormCaption(if (materialName.isBlank()) "The icon is fetched from Google’s Material Symbols once and kept on this phone. It is not part of the app." else "Saved on this phone: $materialName.")
+            }
             FormLabel("Stays up")
             FormWrap { listOf(10, 15, 30, 60, 0).forEach { s -> FormChoice(if (s == 0) "Until gone" else "$s s", timeout == s, { timeout = s }) } }
             FormSwitch("Ignore capital letters", null, ignoreCase) { ignoreCase = it }
@@ -575,7 +605,7 @@ private fun ChatBubble(fromPerson: Boolean, text: String, dim: Boolean = false) 
 
 /** The chip as it will look in the status bar: the icon, then the text the rule made from the sample. */
 @Composable
-private fun ChipPreview(pkg: String, iconMode: UserRule.IconMode, text: String?) {
+private fun ChipPreview(pkg: String, iconMode: UserRule.IconMode, text: String?, materialName: String = "") {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(TagColors.Surface).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -587,6 +617,14 @@ private fun ChipPreview(pkg: String, iconMode: UserRule.IconMode, text: String?)
             when (iconMode) {
                 UserRule.IconMode.APP -> RuleAppGlyph(pkg, 24)
                 UserRule.IconMode.BUILTIN -> TagIcon(R.drawable.ic_capsule_bolt, TagColors.White, size = 22.dp)
+                UserRule.IconMode.MATERIAL -> {
+                    val ctx = LocalContext.current
+                    val bmp by produceState<android.graphics.Bitmap?>(null, materialName) {
+                        value = withContext(kotlinx.coroutines.Dispatchers.IO) { com.microtag.rules.MaterialIcons.bitmap(ctx, materialName) }
+                    }
+                    if (bmp != null) Image(bmp!!.asImageBitmap(), null, Modifier.size(22.dp), colorFilter = ColorFilter.tint(TagColors.White))
+                    else TagIcon(R.drawable.ic_capsule_bolt, TagColors.White, size = 22.dp)
+                }
                 UserRule.IconMode.NONE -> {}
             }
             FormGapW(8)

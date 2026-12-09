@@ -29,8 +29,11 @@ import kotlin.math.min
  */
 object StatsCard {
 
-    /** The poster looks. Index: ruled numbers, staggered. Giant: one huge numeral on paper. Signal: mono read-out and a dot matrix. */
-    enum class Style(val label: String) { Index("Index"), Giant("Giant"), Signal("Signal") }
+    /**
+     * Three posters, each about something else. Index: the long record (all time, streak, best day, the last two weeks).
+     * Giant: who it came from, in the days picked. Signal: when it came, hour by hour, in the days picked.
+     */
+    enum class Style(val label: String) { Index("Record"), Giant("Sources"), Signal("Rhythm") }
 
     suspend fun share(
         context: Context,
@@ -122,6 +125,32 @@ object StatsCard {
         val year: String = SimpleDateFormat("yyyy", Locale.US).format(Date())
     }
 
+    /** All-time figures, read from the interception store rather than the days picked on screen. */
+    private class History(val total: Int, val streak: Int, val bestCount: Int, val bestDate: String, val average: Int, val fortnight: IntArray) {
+        companion object {
+            fun read(): History {
+                val zone = java.util.TimeZone.getDefault()
+                fun day(ms: Long) = (ms + zone.getOffset(ms)) / 86_400_000L
+                val now = System.currentTimeMillis()
+                val today = day(now)
+                val records = com.microtag.core.Interceptions.records()
+                val byDay = records.groupBy { day(it.timeMs) }
+                var d = if (today in byDay) today else today - 1
+                var streak = 0
+                while (d in byDay) { streak++; d-- }
+                val best = byDay.maxByOrNull { it.value.size }
+                return History(
+                    total = com.microtag.core.Interceptions.total(),
+                    streak = streak,
+                    bestCount = best?.value?.size ?: 0,
+                    bestDate = best?.let { SimpleDateFormat("d MMM yyyy", Locale.US).format(Date(it.value.first().timeMs)).uppercase() } ?: "--",
+                    average = if (byDay.isEmpty()) 0 else records.size / byDay.size,
+                    fortnight = IntArray(14) { byDay[today - 13 + it]?.size ?: 0 }
+                )
+            }
+        }
+    }
+
     private fun render(
         context: Context,
         days: String,
@@ -158,16 +187,17 @@ object StatsCard {
         c.drawColor(k.base)
         val right = 984f
         c.drawText("TAG, INTERCEPTIONS", 96f, 120f, k.paint(k.ink, 24f, k.mono, 0.1f))
-        c.drawText("IN NUMBERS [ ${f.days} ]", 96f, 154f, k.paint(k.grey, 24f, k.mono, 0.1f))
+        c.drawText("THE RECORD SO FAR", 96f, 154f, k.paint(k.grey, 24f, k.mono, 0.1f))
         c.drawRect(96f, 184f, 96f + 340f, 196f, k.fill(k.ink))
         k.mark(124, k.accent)?.let { c.drawBitmap(it, right - 124f, 96f, null) }
 
         data class Block(val label: String, val number: String)
+        val h = History.read()
         val blocks = listOf(
-            Block("TOTAL OF NOTIFICATIONS\nTURNED INTO CHIPS", f.total.toString()),
-            Block("TOTAL AT THE PEAK HOUR\n" + f.peakText, f.peakCount.toString()),
-            Block("SHARE FROM THE TOP SOURCE\n" + f.topName.uppercase().take(26), "${f.topShare}%"),
-            Block("HOURS OF THE DAY\nWITH ANY ACTIVITY", "${f.activeHours}/24")
+            Block("NOTIFICATIONS TURNED\nINTO CHIPS, ALL TIME", h.total.toString()),
+            Block("DAYS IN A ROW\nWITH AT LEAST ONE", h.streak.toString()),
+            Block("THE BEST SINGLE DAY\n" + h.bestDate, h.bestCount.toString()),
+            Block("AVERAGE ON A DAY\nWITH ANY ACTIVITY", h.average.toString())
         )
         // Each block reads as one: a rule, the caption right under it, the number right under that. The space after a
         // number is much bigger than the space inside a block, so a caption can only belong to the number below it.
@@ -181,13 +211,13 @@ object StatsCard {
             c.drawText(b.number, if (i % 2 == 0) right else x0, top + 40f + 30f + 24f + 108f, num)
         }
 
-        // The day as a micro bar chart, 24 slim bars.
-        val maxV = max(1, f.values.max())
+        // The last fourteen days, today last and in the accent.
+        val maxV = max(1, h.fortnight.max())
         val bx = 96f
-        val bw = (right - bx) / 24f
-        for (h in 0 until 24) {
-            val bh = 6f + f.values[h] / maxV.toFloat() * 44f
-            c.drawRect(bx + h * bw + 2f, 1276f - bh, bx + (h + 1) * bw - 2f, 1276f, k.fill(if (h == f.peakHour) k.accent else k.ink))
+        val bw = (right - bx) / h.fortnight.size
+        h.fortnight.forEachIndexed { i, v ->
+            val bh = 6f + v / maxV.toFloat() * 44f
+            c.drawRect(bx + i * bw + 3f, 1276f - bh, bx + (i + 1) * bw - 3f, 1276f, k.fill(if (i == h.fortnight.lastIndex) k.accent else k.ink))
         }
         c.drawText("TAG  11DOT04", 96f, 1318f, k.paint(k.grey, 20f, k.mono, 0.1f))
         c.drawText(f.date, right, 1318f, k.paint(k.grey, 20f, k.mono, 0.1f, Paint.Align.RIGHT))
@@ -210,40 +240,35 @@ object StatsCard {
 
         // Outlined pill, top left; report mark, top right.
         c.drawRoundRect(72f, 92f, 72f + 330f, 92f + 54f, 27f, 27f, k.line(ink, 3f))
-        c.drawText("INTERCEPTION DATA", 72f + 165f, 92f + 35f, k.paint(ink, 22f, k.mono, 0.08f, Paint.Align.CENTER))
+        c.drawText("WHERE IT CAME FROM", 72f + 165f, 92f + 35f, k.paint(ink, 22f, k.mono, 0.08f, Paint.Align.CENTER))
         k.mark(104, ink)?.let { c.drawBitmap(it, 1008f - 104f, 94f, null) }
         c.drawText("TAG REPORT '" + f.year.takeLast(2), 1008f - 104f - 24f, 126f, k.paint(ink, 22f, k.mono, 0.08f, Paint.Align.RIGHT))
         c.drawLine(72f, 196f, 1008f, 196f, k.line(ink, 2f))
 
-        // 1: the total.
-        val total = f.total.toString()
-        c.drawText(total, 52f, 640f, fit(k.paint(ink, 560f, k.heavy, -0.07f), total, 700f, 560f))
+        // The leader's share, huge.
+        val share = "${f.topShare}%"
+        c.drawText(share, 52f, 600f, fit(k.paint(ink, 480f, k.heavy, -0.07f), share, 700f, 480f))
         c.drawLine(750f, 386f, 1008f, 386f, k.line(ink, 2f))
-        listOf("notifications turned", "into chips", "[ ${f.days} ]").forEachIndexed { i, t ->
-            // Each line is fitted to the caption column so nothing runs past the margin.
+        listOf("came from", f.topName, "[ ${f.days} ]").forEachIndexed { i, t ->
             val face = if (i == 2) k.mono else k.medium
-            c.drawText(t, 750f, 426f + i * 38f, fit(k.paint(if (i == 2) mid else ink, 28f, face), t, 258f, 28f, 16f))
+            c.drawText(t.take(28), 750f, 426f + i * 38f, fit(k.paint(if (i == 2) mid else ink, 28f, face), t.take(28), 258f, 28f, 16f))
         }
-        c.drawLine(72f, 700f, 1008f, 700f, k.line(ink, 2f))
+        c.drawLine(72f, 660f, 1008f, 660f, k.line(ink, 2f))
 
-        // 2: the busiest hour.
-        c.drawText(f.peakText, 52f, 960f, fit(k.paint(ink, 300f, k.heavy, -0.06f), f.peakText, 690f, 300f))
-        c.drawLine(750f, 790f, 1008f, 790f, k.line(ink, 2f))
-        listOf("the busiest hour,", "${f.peakCount} chips, ${f.peakShare}%", "of the total").forEachIndexed { i, t ->
-            c.drawText(t, 750f, 830f + i * 38f, fit(k.paint(ink, 28f, k.medium), t, 258f, 28f, 16f))
+        // The ranking: up to five sources, each with its bar.
+        val most = max(1, f.topCount)
+        f.sources.take(5).forEachIndexed { i, (name, n) ->
+            val y = 724f + i * 104f
+            val label = TextUtils.ellipsize(name, android.text.TextPaint(k.paint(ink, 36f, k.heavy)), 700f, TextUtils.TruncateAt.END).toString()
+            c.drawText("%02d".format(i + 1), 72f, y, k.paint(mid, 24f, k.mono, 0.08f))
+            c.drawText(label, 140f, y, k.paint(ink, 36f, k.heavy))
+            c.drawText(n.toString(), 1008f, y, k.paint(ink, 36f, k.heavy, 0f, Paint.Align.RIGHT))
+            c.drawRect(140f, y + 18f, 140f + 868f * n / most, y + 34f, k.fill(ink))
         }
-        c.drawLine(72f, 1020f, 1008f, 1020f, k.line(ink, 2f))
+        val rest = f.sources.drop(5)
+        if (rest.isNotEmpty()) c.drawText("+ ${rest.size} MORE, ${rest.sumOf { it.second }} CHIPS", 140f, 1250f, k.paint(mid, 24f, k.mono, 0.08f))
 
-        // 3: the top source, in a dotted card with a black pill on its edge.
-        val dotted = k.line(ink, 2.5f).apply { pathEffect = android.graphics.DashPathEffect(floatArrayOf(3f, 9f), 0f); strokeCap = Paint.Cap.ROUND }
-        c.drawRoundRect(72f, 1080f, 1008f, 1250f, 22f, 22f, dotted)
-        c.drawRoundRect(96f, 1054f, 96f + 236f, 1054f + 52f, 26f, 26f, k.fill(ink))
-        c.drawText("TOP SOURCE", 96f + 118f, 1054f + 34f, k.paint(paper, 22f, k.mono, 0.08f, Paint.Align.CENTER))
-        val name = TextUtils.ellipsize(f.topName, android.text.TextPaint(k.paint(ink, 62f, k.heavy, -0.03f)), 860f, TextUtils.TruncateAt.END).toString()
-        c.drawText(name, 104f, 1176f, k.paint(ink, 62f, k.heavy, -0.03f))
-        c.drawText("${f.topCount} chips, ${f.topShare}% of the total", 104f, 1224f, k.paint(mid, 26f, k.mono, 0.04f))
-
-        c.drawText("INSIGHT 001, TAG", 72f, 1310f, k.paint(mid, 20f, k.mono, 0.08f))
+        c.drawText("INSIGHT 002, TAG", 72f, 1310f, k.paint(mid, 20f, k.mono, 0.08f))
         c.drawText(f.date, 1008f, 1310f, k.paint(mid, 20f, k.mono, 0.08f, Paint.Align.RIGHT))
     }
 
@@ -277,26 +302,20 @@ object StatsCard {
         val left = 150f
         val right = 984f
         c.drawText("[ TAG // OUTPUT ]", left, 130f, k.paint(k.accent, 30f, k.mono, 0.06f).apply { isFakeBoldText = true })
-        c.drawText("INTERCEPTION LOG", left, 168f, k.paint(k.grey, 22f, k.mono, 0.12f))
+        c.drawText("WHEN IT HAPPENS - ${f.days}", left, 168f, k.paint(k.grey, 22f, k.mono, 0.12f))
 
-        val total = f.total.toString()
-        c.drawText(total, left - 8f, 500f, fit(k.paint(k.ink, 330f, k.heavy, -0.04f), total, right - left, 330f))
-        c.drawText("INTERCEPTIONS", left, 556f, k.paint(k.accent, 28f, k.mono, 0.2f))
+        c.drawText(f.peakText, left - 8f, 500f, fit(k.paint(k.ink, 300f, k.heavy, -0.04f), f.peakText, right - left, 300f))
+        c.drawText("THE BUSIEST HOUR", left, 556f, k.paint(k.accent, 28f, k.mono, 0.2f))
 
-        // The validation box: outlined, with a dial whose needle points at the peak hour.
-        val box = k.line(k.ink, 2f)
-        c.drawRoundRect(left, 624f, left + 400f, 624f + 108f, 12f, 12f, box)
-        listOf("VALIDATED", "PEAK: ${f.peakText}", "COUNT: ${f.peakCount}").forEachIndexed { i, t ->
-            c.drawText(t, left + 20f, 662f + i * 28f, k.paint(k.ink, 22f, k.mono, 0.06f))
-        }
-        val dx = left + 340f; val dy = 678f
-        c.drawCircle(dx, dy, 32f, box)
-        f.peakHour?.let { h ->
-            val a = Math.toRadians((h / 24.0) * 360.0 - 90.0)
-            c.drawLine(dx, dy, dx + (26 * Math.cos(a)).toFloat(), dy + (26 * Math.sin(a)).toFloat(), k.line(k.accent, 4f))
-        }
-        listOf("TOP SRC  " + f.topName.uppercase().take(14), "ACTIVE   ${f.activeHours}/24 H", "SHARE    ${f.topShare}%").forEachIndexed { i, t ->
-            c.drawText(t, left + 450f, 650f + i * 38f, k.paint(k.ink, 24f, k.mono, 0.04f))
+        // The day in four six-hour quarters, each with its share.
+        val quarter = (right - left) / 4f
+        listOf("NIGHT", "MORNING", "NOON", "EVENING").forEachIndexed { q, name ->
+            val n = (q * 6 until q * 6 + 6).sumOf { f.values[it] }
+            val pct = if (f.total > 0) n * 100 / f.total else 0
+            val x = left + q * quarter
+            c.drawRoundRect(x, 620f, x + quarter - 14f, 748f, 12f, 12f, k.line(k.ink, 2f))
+            c.drawText("$pct%", x + 16f, 686f, fit(k.paint(k.ink, 52f, k.heavy), "$pct%", quarter - 46f, 52f, 28f))
+            c.drawText(name, x + 16f, 726f, k.paint(k.grey, 20f, k.mono, 0.08f))
         }
 
         // The dot matrix: 24 columns, 6 rows, lit from the bottom. The peak column is in ink.

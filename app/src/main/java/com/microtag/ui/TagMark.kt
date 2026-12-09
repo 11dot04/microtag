@@ -64,6 +64,22 @@ object TagMark {
         path.close()
     }
 
+    /**
+     * The plate with its two pieces pulled [apart] (0 = fused, 1 = fully separated), across the diagonal gap between them:
+     * what disengaging looks like.
+     */
+    fun buildSplit(path: NativePath, apart: Float) {
+        path.rewind()
+        path.fillType = NativePath.FillType.WINDING
+        val d = apart * SRC_WIDTH * 0.09f
+        addPiece(path, _arm, intArrayOf((_armOrigin[0] + d).toInt(), (_armOrigin[1] - d * 0.6f).toInt()))
+        addPiece(path, _foot, intArrayOf((_footOrigin[0] - d).toInt(), (_footOrigin[1] + d * 0.6f).toInt()))
+        val m = Matrix()
+        m.postTranslate(-SRC_LEFT, -SRC_TOP)
+        m.postScale(1f / SRC_WIDTH, 1f / SRC_WIDTH)
+        path.transform(m)
+    }
+
     /** Builds the plate into [path]. Non-zero fill: the shape's own gaps are real gaps, nothing is punched out. */
     fun buildPath(path: NativePath) {
         path.rewind()

@@ -93,9 +93,9 @@ class MainActivity : ComponentActivity() {
                         transitionSpec = {
                             // Each screen grows out of the thing that opened it, and shrinks back into it.
                             fun origin(screen: Screen) = when (screen) {
-                                Screen.Stats -> TransformOrigin(0.15f, 0.78f)      // the numeral
-                                Screen.Settings -> TransformOrigin(0.93f, 0.05f)   // the gear
-                                Screen.Logs -> TransformOrigin(0.30f, 0.20f)       // the controls
+                                Screen.Stats -> TransformOrigin(if (TagHand.right) 0.15f else 0.85f, 0.78f)      // the numeral
+                                Screen.Settings -> TransformOrigin(if (TagHand.right) 0.9f else 0.1f, 0.82f)   // the floating gear
+                                Screen.Logs -> TransformOrigin(if (TagHand.right) 0.9f else 0.1f, 0.86f)       // the floating menu
                                 Screen.Inspect -> TransformOrigin(0.80f, 0.72f)    // the Inspect tiles
                                 Screen.Priority -> TransformOrigin(0.30f, 0.30f)   // the button on Inspect
                                 Screen.Rules -> TransformOrigin(0.25f, 0.90f)      // the big Rules tile, bottom left
