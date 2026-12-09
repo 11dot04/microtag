@@ -33,14 +33,15 @@ android {
             }
         }
 
-        // Define releaseKey so the reference below doesn't crash
+        // The release key is private: it never lives in the repository. The release workflow rebuilds the file from
+        // a GitHub secret and passes these four values in. Without them the release build comes out unsigned.
         create("releaseKey") {
-            val localKeystore = rootProject.file("keystore/signing.jks")
-            if (localKeystore.exists()) {
-                storeFile = localKeystore
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
+            val path = System.getenv("TAG_KEYSTORE_FILE")
+            if (!path.isNullOrBlank() && file(path).exists()) {
+                storeFile = file(path)
+                storePassword = System.getenv("TAG_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("TAG_KEY_ALIAS")
+                keyPassword = System.getenv("TAG_KEY_PASSWORD")
             }
         }
     }
@@ -49,11 +50,13 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("releaseKey")
+            // Only attach the key when there is one, so a plain local assembleRelease still builds (unsigned).
+            signingConfigs.getByName("releaseKey").takeIf { it.storeFile != null }?.let { signingConfig = it }
         }
         debug {
             signingConfig = signingConfigs.getByName("debug")
