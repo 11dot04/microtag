@@ -4,7 +4,9 @@ import android.app.Notification
 import android.os.Build
 import android.service.notification.StatusBarNotification
 import android.os.Bundle
+import com.microtag.core.MetricSpec
 import com.microtag.core.MicrotagPrefs
+import com.microtag.core.Tone
 import com.microtag.inspect.InspectPayload
 import com.microtag.ui.TagKeys
 import java.util.Calendar
@@ -24,7 +26,11 @@ data class ParsedCapsule(
     /** 0-100 for a transfer: shown as the notification's own progress bar. */
     val progress: Int? = null,
     /** A live voice call (Discord): shown as a real call card rather than an ordinary capsule. */
-    val call: Boolean = false
+    val call: Boolean = false,
+    /** Android 17 semantic colour (see [Tone]). */
+    val tone: Int = Tone.NONE,
+    /** Android 17 MetricStyle values. */
+    val metrics: List<MetricSpec> = emptyList()
 )
 
 /** Settings the parser needs, passed in so the parser itself stays free of Android storage. */
@@ -236,7 +242,9 @@ object CapsuleParser {
             isCalendar(pkg) -> if (ctx.calendarProviderActive) null else parseCalendar(notif, title, text, ctx)
             pkg == "com.android.bluetooth" || pkg == "com.android.systemui" -> parseSystemUi(pkg, notif, title, text, combined)
             pkg == "ch.protonvpn.android" -> parseProtonVpn(notif, title, text)
-            isStrava(pkg) -> parseStrava(notif, combined, title, text, ctx)
+            // Only the recording itself (ongoing, or showing a running clock). "Great workout!" and streak notes are ordinary notifications
+            // and used to leave a capsule up until every one of them was cleared.
+            isStrava(pkg) -> if (sbn.isOngoing || stravaTimePattern.containsMatchIn(combined)) parseStrava(notif, combined, title, text, ctx) else null
             isDiscord(pkg) -> parseDiscord(notif, combined, title, text)
             isWeather(pkg, extras) -> parseWeather(combined, title, text)
             isPromoted(extras) && isTransfer(extras) -> null
@@ -378,6 +386,13 @@ object CapsuleParser {
         // "State" shows what the workout is doing; the other choices show a number from the notification.
         val value = if (ctx.stravaMetric == "state") (if (paused) "Paused" else "Active") else stravaMetricValue(combined, ctx.stravaMetric)
 
+        val tone = if (paused) Tone.CAUTION else Tone.SAFE
+        val metrics = listOfNotNull(
+            stravaTimePattern.find(combined.replace(stravaPacePattern, " "))?.value?.let { MetricSpec("Time", it, tone) },
+            stravaDistancePattern.find(combined)?.value?.let { MetricSpec("Distance", it) },
+            stravaPacePattern.find(combined)?.value?.replace(" ", "")?.let { MetricSpec("Pace", it) }
+        )
+
         if (paused) {
             return ParsedCapsule(
                 pillText = value ?: "Paused",
@@ -385,7 +400,9 @@ object CapsuleParser {
                 content = text,
                 iconName = ICON_RUN,
                 timeoutSeconds = 0,
-                actions = actions
+                actions = actions,
+                tone = tone,
+                metrics = metrics
             )
         }
 
@@ -395,7 +412,9 @@ object CapsuleParser {
             content = text,
             iconName = ICON_RUN,
             timeoutSeconds = 0,
-            actions = actions
+            actions = actions,
+            tone = tone,
+            metrics = metrics
         )
     }
 
@@ -455,7 +474,13 @@ object CapsuleParser {
                 iconName = ICON_CHAT,
                 timeoutSeconds = 0,
                 actions = actions,
-                call = true
+                call = true,
+                tone = when {
+                    isConnecting -> Tone.INFO
+                    isDeafened -> Tone.DANGER
+                    isMuted -> Tone.CAUTION
+                    else -> Tone.SAFE
+                }
             )
         }
 
@@ -498,16 +523,30 @@ object CapsuleParser {
             .let { CountryCodes.shorten(it) }
             .ifBlank { "VPN" }
 
+        val lines = speedsOnSeparateLines(text).split('\n')
+        val speeds = lines.mapNotNull { line ->
+            val value = speedValue.find(line)?.value ?: return@mapNotNull null
+            when {
+                upMarker.containsMatchIn(line) -> MetricSpec("Up", value)
+                downMarker.containsMatchIn(line) -> MetricSpec("Down", value)
+                else -> null
+            }
+        }
+
         return ParsedCapsule(
             pillText = place,
             title = title,
             content = speedsOnSeparateLines(text),
+            tone = Tone.SAFE,
+            // Only with both speeds: a MetricStyle replaces the text, and the country alone would lose information.
+            metrics = if (speeds.size == 2) listOf(MetricSpec("Server", place, Tone.SAFE)) + speeds else emptyList(),
             iconName = ICON_VPN,
             timeoutSeconds = 0, 
             actions = notif.actions?.toList() ?: emptyList()
         )
     }
 
+    private val speedValue = Regex("""(?i)\d+(?:[.,]\d+)?\s?[KMG]?i?[Bb](?:/s|ps)""")
     private val upMarker = Regex("""(?i)↑|⬆|▲|\bupload\b|\bup\b""")
     private val downMarker = Regex("""(?i)↓|⬇|▼|\bdownload\b|\bdown\b""")
 
@@ -563,7 +602,8 @@ object CapsuleParser {
             iconName = if (upload) ICON_UPLOAD else ICON_DOWNLOAD,
             timeoutSeconds = 4,
             tile = if (upload) TagKeys.UPLOADS else MicrotagPrefs.KEY_DOWNLOADS,
-            progress = pct.coerceIn(0, 100)
+            progress = pct.coerceIn(0, 100),
+            tone = Tone.INFO
         )
     }
 }

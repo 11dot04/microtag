@@ -18,6 +18,7 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import com.microtag.core.Dismissals
 import com.microtag.core.Interceptions
 import com.microtag.core.MicrotagLog
 import com.microtag.core.MicrotagLog.Decision
@@ -135,6 +136,7 @@ class MicrotagNotificationService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         Log.i(TAG, "Listener connected")
+        handler.post { adoptCapsules() }
         handler.removeCallbacks(pollTask)
         handler.post(pollTask)
         if (!powerReceiverRegistered) {
@@ -318,6 +320,7 @@ class MicrotagNotificationService : NotificationListenerService() {
         if (sbn == null || sbn.packageName == packageName) return
 
         Interceptions.end(sbn.key)
+        Dismissals.unmute(applicationContext, capsuleIdFor(sbn.key))
         val id = capsuleIds[sbn.key]
         if (id != null) MicrotagReminder.cancelTicker(id)
         cancelDeferred(sbn.key)
@@ -347,6 +350,7 @@ class MicrotagNotificationService : NotificationListenerService() {
             null
         } ?: return
 
+        sweepOrphans(active)
         for (sbn in active) {
             if (sbn.packageName == packageName || !sbn.isOngoing) continue
             try {
@@ -355,6 +359,37 @@ class MicrotagNotificationService : NotificationListenerService() {
                 Log.e(TAG, "Poll failed for ${sbn.key}", e)
             }
         }
+    }
+
+    private fun sourceKeyOf(sbn: StatusBarNotification): String? =
+        sbn.notification?.extras?.getString(MicrotagReminder.EXTRA_SOURCE_KEY)
+
+    /** Takes down capsules whose source is gone: a removal TAG slept through, or one that arrived while it was restarting. */
+    private fun sweepOrphans(active: Array<StatusBarNotification>) {
+        val live = active.filter { it.packageName != packageName }.map { it.key }.toSet()
+        for (mine in active) {
+            if (mine.packageName != packageName) continue
+            val source = sourceKeyOf(mine) ?: continue
+            if (source in live) continue
+            clearCapsule(source)
+            MicrotagReminder.cancelCapsule(applicationContext, mine.id)
+        }
+    }
+
+    /** After a restart: take ownership of capsules still up, and re-read their sources so stale ones are cleared. */
+    private fun adoptCapsules() {
+        val active = try { activeNotifications } catch (e: Exception) { null } ?: return
+        Dismissals.keepOnly(applicationContext, active.filter { it.packageName != packageName }.map { capsuleIdFor(it.key) }.toSet())
+        for (mine in active) {
+            if (mine.packageName != packageName) continue
+            val key = sourceKeyOf(mine) ?: continue
+            val source = active.firstOrNull { it.key == key } ?: continue
+            if (capsuleIds.containsKey(key)) continue
+            capsuleIds[key] = mine.id
+            lastShown[key] = ""
+            try { process(source) } catch (e: Exception) { Log.e(TAG, "Adopt failed for $key", e) }
+        }
+        sweepOrphans(active)
     }
 
     private fun process(sbn: StatusBarNotification) {
@@ -424,11 +459,15 @@ class MicrotagNotificationService : NotificationListenerService() {
         NotificationSamples.record(pkg, title, text, shape) // memory only, for the rule builder's sample picker
         val userMatch = UserRules.evaluate(applicationContext, pkg, title, text, shape)
         val match = userMatch?.let {
-            MatchResult(pillText = it.pill, iconName = it.rule.iconName, timeoutSeconds = it.rule.timeoutSeconds, tile = UserRules.TILE)
+            MatchResult(pillText = it.pill, iconName = if (it.rule.iconMode == UserRule.IconMode.MATERIAL) "ic_capsule_bolt" else it.rule.iconName, timeoutSeconds = it.rule.timeoutSeconds, tile = UserRules.TILE)
         } ?: RuleEngine.evaluate(pkg, title, text) { rule ->
             TileGate.ruleAllowed(applicationContext, prefs, settings, rule)
         }
         if (match != null) {
+            if (match.timeoutSeconds == 0 && Dismissals.isMuted(applicationContext, id)) {
+                logDecision(sbn, "RULE", Decision.SKIPPED, "you dismissed this one", match.pillText, match.iconName)
+                return
+            }
             // Say which rule fired, so the log answers "why did this match".
             val who = userMatch?.let { "your rule \"${it.rule.name}\"" } ?: "a built-in rule"
             val ruleId = userMatch?.rule?.id.orEmpty()
@@ -471,7 +510,8 @@ class MicrotagNotificationService : NotificationListenerService() {
                 customIcon = ruleIcon,
                 sourcePackage = pkg,
                 sourceIntent = notif.contentIntent,
-                showAppName = showName
+                showAppName = showName,
+                sourceKey = if (match.timeoutSeconds == 0) sbn.key else null
             )
             post(match.pillText)
             if (userMatch?.aiCandidate == true) {
@@ -503,6 +543,11 @@ class MicrotagNotificationService : NotificationListenerService() {
             if (!TileGate.isOn(prefs, parsed.tile)) {
                 logDecision(sbn, "PARSER", Decision.SKIPPED, "tile is off in dashboard",
                     parsed.pillText, parsed.iconName)
+                return
+            }
+
+            if ((parsed.timeoutSeconds == 0 || parsed.progress != null) && Dismissals.isMuted(applicationContext, id)) {
+                logDecision(sbn, "PARSER", Decision.SKIPPED, "you dismissed this one", parsed.pillText, parsed.iconName)
                 return
             }
 
@@ -565,7 +610,10 @@ class MicrotagNotificationService : NotificationListenerService() {
                 sourcePackage = if (isSystem) null else pkg,
                 sourceIntent = if (isSystem) systemTap(pkg, "${parsed.title} ${parsed.content}") else notif.contentIntent,
                 showAppName = namesApp(parsed.tile),
-                progress = parsed.progress
+                progress = parsed.progress,
+                sourceKey = if (parsed.timeoutSeconds == 0) sbn.key else null,
+                tone = parsed.tone,
+                metrics = parsed.metrics
             )
             return
         }
@@ -581,6 +629,7 @@ class MicrotagNotificationService : NotificationListenerService() {
         if (handled) return
 
         // The source stopped matching anything (VPN disconnected, call ended, workout stopped...)
+        Dismissals.unmute(applicationContext, id)
         if (lastShown.containsKey(sbn.key) && !timedKeys.contains(sbn.key)) {
             Log.d(TAG, "CLEAR  $pkg (no longer matches)")
             logDecision(sbn, "PARSER", Decision.CLEARED, "source no longer matches any rule or parser")
