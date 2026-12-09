@@ -64,7 +64,7 @@ TAG works without it. With it, TAG can:
 ## Privacy
 
 - Almost everything happens on your device.
-- The only network requests are **Wikipedia and dictionary lookups** for Inspect.
+- The only network requests are **Wikipedia and dictionary lookups** for Inspect, and the **Material icon** you pick in the Rules builder, which is downloaded once from Google's public icon repository.
 - Screenshot Inspect uses **ML Kit on-device**. Images never leave your phone.
 - **No analytics. No accounts. No ads.**
 
