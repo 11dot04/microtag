@@ -566,7 +566,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
                         placeholder = { Text("Say what it is: car, money, parcel…", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = TagColors.Dim)) },
                         trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }
                     )
-                    androidx.compose.material3.ExposedDropdownMenu(
+                    ExposedDropdownMenu(
                         expanded = expanded, onDismissRequest = { expanded = false },
                         shape = RoundedCornerShape(20.dp), containerColor = TagColors.Surface
                     ) {
