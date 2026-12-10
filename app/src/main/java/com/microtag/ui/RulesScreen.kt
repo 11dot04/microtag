@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.material3.Text
@@ -35,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -222,7 +225,7 @@ private fun RuleAppGlyph(pkg: String, size: Int, colour: Boolean = false) {
 
 // ------------------------------------------------------------------ builder
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, prefill: RulePrefill?, onDone: () -> Unit) {
     val context = LocalContext.current
@@ -259,7 +262,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
     var pill by remember { mutableStateOf(existing?.pill ?: "$1") }
     var field by remember { mutableStateOf(existing?.field ?: UserRule.Field.BOTH) }
     var pillMode by remember { mutableStateOf(existing?.pillMode ?: UserRule.PillMode.FIT) }
-    var iconMode by remember { mutableStateOf(existing?.iconMode ?: UserRule.IconMode.APP) }
+    var iconMode by remember { mutableStateOf(existing?.iconMode?.let { if (it == UserRule.IconMode.NONE) UserRule.IconMode.BUILTIN else it } ?: UserRule.IconMode.APP) }
     var materialName by remember { mutableStateOf(if (existing?.iconMode == UserRule.IconMode.MATERIAL) existing.iconName else "") }
     var materialStatus by remember { mutableStateOf<String?>(null) }
     var materialBusy by remember { mutableStateOf(false) }
@@ -442,7 +445,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
 
         // ---- 03 what you get
         StepHeader("03", "Result", if (ruleOk) (if (previewText != null) "matches" else "no match") else "not built yet")
-        ChipPreview(pkg, iconMode, previewText, materialName)
+        ChipPreview(pkg, iconMode, previewText, materialName, materialBusy)
         note?.let { FormCaption(it, color = TagColors.White) }
         problem?.let { FormNotice(it) }
         err?.let { FormNotice(it) }
@@ -494,9 +497,12 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
         // ---- fine-tune
         FormGap(4)
         Collapsible("Fine-tune the rule", tweakOpen, { tweakOpen = !tweakOpen }) {
-            FormField(name, { name = it }, "Name (optional)")
-            FormField(regex, { regex = it; note = null }, "Pattern", mono = true, singleLine = false, minHeight = 64)
-            FormField(pill, { pill = it }, "Chip text, e.g. \$1 or \$1 left", mono = true)
+            FormLabel("Name")
+            FormField(name, { name = it }, "Optional")
+            FormLabel("Pattern")
+            FormField(regex, { regex = it; note = null }, "What to look for", mono = true, singleLine = false, minHeight = 64)
+            FormLabel("Chip text")
+            FormField(pill, { pill = it }, "e.g. \$1 or \$1 left", mono = true)
             FormCaption("\$1, \$2 … are the bracketed parts of the pattern.")
             FormLabel("Look in")
             // Sender and Chat read the notification's own structure; they are offered where it has them.
@@ -518,8 +524,9 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
                 UserRule.PillMode.AI -> "Cut now, then replaced by a shorter version from the AI a moment later."
             })
             FormLabel("Icon")
-            val icons = listOf(UserRule.IconMode.APP, UserRule.IconMode.BUILTIN, UserRule.IconMode.MATERIAL, UserRule.IconMode.NONE)
-            TagSegments(listOf("App’s icon", "TAG’s bolt", "Material", "None"), icons.indexOf(iconMode), { iconMode = icons[it] })
+            // Every notification needs a small icon, so there is no "none": the chip is the icon and the text.
+            val icons = listOf(UserRule.IconMode.APP, UserRule.IconMode.BUILTIN, UserRule.IconMode.MATERIAL)
+            TagSegments(listOf("App’s icon", "TAG’s bolt", "Material"), icons.indexOf(iconMode).coerceAtLeast(0), { iconMode = icons[it] })
             if (iconMode == UserRule.IconMode.MATERIAL) {
                 fun choose(raw: String) {
                     val n = raw.trim().lowercase().replace(' ', '_')
@@ -536,52 +543,68 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
                         materialBusy = false
                     }
                 }
-                var open by remember { mutableStateOf(materialName.isBlank()) }
-                var typed by remember { mutableStateOf("") }
-                var shown by remember { mutableIntStateOf(10) }
+                var expanded by remember { mutableStateOf(false) }
+                var typed by remember { mutableStateOf(materialName.replace('_', ' ')) }
                 val suggested = remember(pkg, label, sample) { com.microtag.rules.MaterialIconIndex.suggest(label, pkg, sample?.title.orEmpty(), sample?.text.orEmpty()) }
-                val found = remember(typed) { com.microtag.rules.MaterialIconIndex.search(typed) }
-                // The closed dropdown: what is chosen, and a way to open the list.
-                FormPlate(onClick = { open = !open }) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            if (materialBusy) "Downloading…" else if (materialName.isBlank()) "Choose an icon" else materialName.replace('_', ' '),
-                            Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = if (materialName.isBlank()) TagColors.Outline else TagColors.White)
+                // The chosen name sitting in the field is not a search: the whole list is offered again.
+                val query = if (typed == materialName.replace('_', ' ')) "" else typed
+                val found = remember(query) { com.microtag.rules.MaterialIconIndex.search(query) }
+                val fieldColors = androidx.compose.material3.ExposedDropdownMenuDefaults.textFieldColors(
+                    focusedContainerColor = TagColors.Surface, unfocusedContainerColor = TagColors.Surface,
+                    focusedTextColor = TagColors.White, unfocusedTextColor = TagColors.White, cursorColor = TagColors.Lime,
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                    focusedTrailingIconColor = TagColors.Outline, unfocusedTrailingIconColor = TagColors.Outline,
+                    focusedPlaceholderColor = TagColors.Dim, unfocusedPlaceholderColor = TagColors.Dim
+                )
+                // A Material 3 exposed dropdown: type in plain words, pick from a menu that floats over the page and moves nothing.
+                androidx.compose.material3.ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+                    androidx.compose.material3.TextField(
+                        value = typed, onValueChange = { typed = it; expanded = true },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable),
+                        singleLine = true, shape = RoundedCornerShape(18.dp), colors = fieldColors,
+                        textStyle = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = TagColors.White),
+                        placeholder = { Text("Say what it is: car, money, parcel…", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = TagColors.Dim)) },
+                        trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }
+                    )
+                    androidx.compose.material3.ExposedDropdownMenu(
+                        expanded = expanded, onDismissRequest = { expanded = false },
+                        shape = RoundedCornerShape(20.dp), containerColor = TagColors.Surface
+                    ) {
+                        @Composable
+                        fun Header(t: String) = Text(
+                            t.uppercase(), Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp),
+                            style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.2.sp, color = TagColors.Outline)
                         )
-                        Text(if (open) "▴" else "▾", style = TextStyle(fontFamily = TagFonts.mono, fontSize = 18.sp, color = TagColors.Outline))
-                    }
-                }
-                Reveal(open) {
-                    FormField(typed, { typed = it; shown = 10 }, "Say what it is: car, money, parcel, music…")
-                    @Composable
-                    fun IconRow(e: com.microtag.rules.MaterialIconIndex.Entry) {
-                        FormPlate(onClick = { choose(e.name); open = false }) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
+                        @Composable
+                        fun Item(e: com.microtag.rules.MaterialIconIndex.Entry) = androidx.compose.material3.DropdownMenuItem(
+                            text = {
+                                Column {
                                     Text(e.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.White))
                                     Text(e.words, maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono)
                                 }
-                                if (materialName == e.name) QuietTag("chosen")
+                            },
+                            onClick = { typed = e.label; expanded = false; choose(e.name) },
+                            trailingIcon = if (materialName == e.name) { { Text("✓", style = TextStyle(fontSize = 16.sp, color = TagColors.Lime)) } } else null
+                        )
+                        if (query.isBlank()) {
+                            if (suggested.isNotEmpty()) {
+                                Header("For this notification")
+                                suggested.forEach { Item(it) }
+                                Header("All icons")
+                            }
+                            com.microtag.rules.MaterialIconIndex.ALL.take(60).forEach { Item(it) }
+                            Header("Type a word to narrow it down")
+                        } else {
+                            found.take(40).forEach { Item(it) }
+                            val raw = query.trim().lowercase().replace(' ', '_')
+                            if (found.isEmpty()) Header("Nothing matches those words")
+                            if (com.microtag.rules.MaterialIcons.valid(raw) && found.none { it.name == raw }) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text("Use the exact name “$raw”", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.Lime)) },
+                                    onClick = { typed = raw.replace('_', ' '); expanded = false; choose(raw) }
+                                )
                             }
                         }
-                    }
-                    if (typed.isBlank()) {
-                        if (suggested.isNotEmpty()) {
-                            FormLabel("For this notification")
-                            suggested.forEach { IconRow(it) }
-                        }
-                        FormLabel("All icons")
-                        com.microtag.rules.MaterialIconIndex.ALL.take(shown).forEach { IconRow(it) }
-                        if (shown < com.microtag.rules.MaterialIconIndex.ALL.size) FormChoice("Show more", false, { shown += 20 })
-                    } else {
-                        found.take(shown).forEach { IconRow(it) }
-                        if (found.size > shown) FormChoice("Show more", false, { shown += 20 })
-                        val raw = typed.trim().lowercase().replace(' ', '_')
-                        if (com.microtag.rules.MaterialIcons.valid(raw) && found.none { it.name == raw }) {
-                            FormCaption(if (found.isEmpty()) "Nothing matches those words. If you know the exact name from fonts.google.com/icons, use it:" else "Know the exact name from fonts.google.com/icons?")
-                            FormChoice("Use “$raw”", false, { choose(raw); open = false })
-                        } else if (found.isEmpty()) FormCaption("Nothing matches. Try another word, like what the notification is about.")
                     }
                 }
                 materialStatus?.let { FormCaption(it) }
@@ -646,7 +669,7 @@ private fun ChatBubble(fromPerson: Boolean, text: String, dim: Boolean = false) 
 
 /** The chip as it will look in the status bar: the icon, then the text the rule made from the sample. */
 @Composable
-private fun ChipPreview(pkg: String, iconMode: UserRule.IconMode, text: String?, materialName: String = "") {
+private fun ChipPreview(pkg: String, iconMode: UserRule.IconMode, text: String?, materialName: String = "", downloading: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(TagColors.Surface).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -660,7 +683,7 @@ private fun ChipPreview(pkg: String, iconMode: UserRule.IconMode, text: String?,
                 UserRule.IconMode.BUILTIN -> TagIcon(R.drawable.ic_capsule_bolt, TagColors.White, size = 22.dp)
                 UserRule.IconMode.MATERIAL -> {
                     val ctx = LocalContext.current
-                    val bmp by produceState<android.graphics.Bitmap?>(null, materialName) {
+                    val bmp by produceState<android.graphics.Bitmap?>(null, materialName, downloading) {
                         value = withContext(kotlinx.coroutines.Dispatchers.IO) { com.microtag.rules.MaterialIcons.bitmap(ctx, materialName) }
                     }
                     if (bmp != null) Image(bmp!!.asImageBitmap(), null, Modifier.size(22.dp), colorFilter = ColorFilter.tint(TagColors.White))
@@ -682,14 +705,23 @@ private fun ChipPreview(pkg: String, iconMode: UserRule.IconMode, text: String?,
 /** A section that opens and closes. */
 @Composable
 private fun Collapsible(title: String, open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        FormPlate(onClick = onToggle) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f), style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.White))
-                TagIcon(R.drawable.ic_chevron_right, TagColors.Outline, Modifier.rotate(if (open) 90f else 0f), 20.dp)
+    // A section, not a field: a hairline and a bold title with no plate, and what is inside hangs off a rule on the left.
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(TagColors.Dim))
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 4.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(title, Modifier.weight(1f), style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 19.sp, color = TagColors.White))
+            TagIcon(R.drawable.ic_chevron_right, TagColors.Lime, Modifier.rotate(if (open) 90f else 0f), 22.dp)
+        }
+        Reveal(open) {
+            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                Box(Modifier.width(2.dp).fillMaxHeight().background(TagColors.Dim))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
             }
         }
-        Reveal(open, content)
     }
 }
 

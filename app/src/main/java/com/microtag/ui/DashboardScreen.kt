@@ -94,6 +94,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
 import com.microtag.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -269,7 +270,9 @@ fun DashboardScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(TagColors.Black)) {
         // The poster fills the screen except for a strip of tiles that peeks out below it.
-        val posterH = (maxHeight - 150.dp).coerceAtLeast(520.dp)
+        // Tall enough for the numeral and no taller: what is left of the screen goes to the tiles, which rise to fill it.
+        val hug = monolithHugHeight(LocalContext.current, count, constraints.maxWidth.toFloat(), LocalDensity.current, WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+        val posterH = minOf(maxHeight - 150.dp, hug).coerceAtLeast(380.dp)
         val density = LocalDensity.current
         val view = LocalView.current
         val posterPx = with(density) { posterH.toPx() }
@@ -503,6 +506,14 @@ fun DashboardScreen(
           collapseDistance = collapse,
           onStats = onOpenStats,
           onTogglePause = togglePause
+      )
+      // The same fade the other screens put under their floating buttons, so the buttons never sit on a bare tile.
+      Box(
+          Modifier
+              .align(Alignment.BottomCenter)
+              .fillMaxWidth()
+              .height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 150.dp)
+              .background(Brush.verticalGradient(listOf(Color.Transparent, TagColors.Black)))
       )
       FloatingMenu(onSettings = onOpenSettings, onStats = onOpenStats, onLogs = onOpenLogs)
     }

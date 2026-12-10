@@ -447,10 +447,10 @@ fun MicroRunBlock(running: Boolean, target: String, modifier: Modifier = Modifie
             MicroPill(false)
         }
         // Target and State are the same kind of data, so they share one size: the largest that fits the longest of them.
-        // Measured against both states, so the size does not jump when TAG is paused.
+        // Measured against both states, so the size does not jump when TAG is disengaged.
         MicroLabelsSameSize(
-            lines = listOf("Target: $target", "State: " + (if (running) "Active" else "Paused")),
-            fitAgainst = listOf("Target: $target", "State: Active", "State: Paused")
+            lines = listOf("Target: $target", "State: " + (if (running) "Engaged" else "Disengaged")),
+            fitAgainst = listOf("Target: $target", "State: Engaged", "State: Disengaged")
         )
     }
 }

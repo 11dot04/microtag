@@ -125,6 +125,8 @@ private const val NUMERAL_LS = -0.02f   // em; tune to taste for the hero font
 private const val NUMERAL_THICK = 0.42f
 /** Clear space kept between the control buttons and the numeral's far end, as a share of the page width. */
 private const val NUMERAL_TOP_GAP = 0.06f
+/** The header is one line now (wordmark and Disengage), so the numeral starts this far below the status bar. */
+private const val CONTROLS_DP = 92f
 
 /** The big mark under the numeral is turned this far clockwise (90 points its apex right; -90 points it left, the way the numeral's tops point). */
 private const val MARK_TURN = -75f
@@ -175,6 +177,11 @@ fun monolithPosterHeightPx(
     return max(hugging, controlsBottom + wPx * 0.9f)
 }
 
+/** The poster height that hugs the numeral, so the dashboard can cap the poster there and let the tiles come up. */
+fun monolithHugHeight(context: android.content.Context, count: Int, wPx: Float, density: androidx.compose.ui.unit.Density, statusTop: Dp): Dp = with(density) {
+    monolithPosterHeightPx(heroTypeface(context), count, wPx, 20.dp.toPx(), 28.dp.toPx(), (statusTop + CONTROLS_DP.dp).toPx()).toDp()
+}
+
 /** Where the numeral sits in the poster state (rotated -90°, starting at the bottom-left and reading upward). */
 private class NumeralGeo(val size: Float, val capH: Float, val length: Float, val x0: Float, val y0: Float)
 
@@ -223,7 +230,7 @@ fun MonolithPoster(
         val posterPx = constraints.maxHeight.toFloat()
         val margin = with(density) { 20.dp.toPx() }
         val bottomMargin = with(density) { 28.dp.toPx() }
-        val controlsBottom = with(density) { (statusTop + 132.dp).toPx() }
+        val controlsBottom = with(density) { (statusTop + CONTROLS_DP.dp).toPx() }
         val geo = remember(count, wPx, posterPx, typeface, controlsBottom) {
             numeralGeo(typeface, count, wPx, posterPx, margin, bottomMargin, controlsBottom)
         }
@@ -265,7 +272,7 @@ fun MonolithPoster(
                 MicroKatakana(if (paused) "オフライン" else "オンライン", color = TagColors.Outline)
             }
             MicroLayerCaption(
-                "Listener — " + (if (paused) "Idle" else "Active"),
+                "Listener — " + (if (paused) "Disengaged" else "Engaged"),
                 "Today " + today.toString().padStart(2, '0') + " | Peak " + (peakHour?.let { "%02dH".format(it) } ?: "--")
             )
         }
@@ -604,7 +611,7 @@ fun MonolithOverlay(
         val margin = with(density) { 20.dp.toPx() }
         val bottomMargin = with(density) { 28.dp.toPx() }
         val statusTop = with(density) { topDp.toPx() }
-        val controlsBottom = statusTop + with(density) { 132.dp.toPx() }
+        val controlsBottom = statusTop + with(density) { CONTROLS_DP.dp.toPx() }
         val dockInk = with(density) { 30.dp.toPx() }
         val dockDist = collapseDistance
 
