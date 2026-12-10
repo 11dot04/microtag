@@ -32,14 +32,28 @@ object NowPlaying {
     private val markerStrip = Regex("""(?i)^\s*$marker\s*[:\-–—]?\s*""")
     private val bareNote = Regex("""^\s*[♪♫🎵🎶]\s*""")
 
-    // Statuses and housekeeping from these apps that are not songs.
+    // Statuses and housekeeping from these apps that are not songs. Whole words and phrases only: the earlier pattern matched
+    // inside words, so a song called "History" or "Enable" was thrown away, and so was any text that mentioned the app's name.
     private val notASong = Regex(
-        """(?i)running in the background|ambient music mod\b|searching|listening\.\.\.|listening…|no match|couldn'?t (?:recogni|identify|find)|""" +
-            """not recogni[sz]ed|tap to|tap here|turn on|enable|permission|sound search is|microphone|battery|update available|history|favou?rites"""
+        """(?i)\b(?:running in the background|searching|no match|not recogni[sz]ed|sound search is|update available)\b|""" +
+            """listening(?:\.\.\.|…)|couldn'?t (?:recogni|identify|find)|\btap (?:to|here)\b|\bturn on\b|\bpermission\b|\bmicrophone\b|\bbattery\b"""
     )
+    private val appName = Regex("""(?i)^\s*ambient music mod\s*$""")
+
+    /** Why [parse] gives nothing for this notification, in words for the log; null if it reads as a song. */
+    fun whyNot(title: String, text: String, subText: String = ""): String? {
+        notASong.find("$title $text")?.let { return "reads as a status message (“${it.value}”), not a song" }
+        if (title.isBlank() && text.isBlank()) return "no title or text"
+        if (parse(title, text, subText) == null) return "no song name could be read from “${title.take(40)}” / “${text.take(40)}”"
+        return null
+    }
 
     fun parse(title: String, text: String, subText: String = ""): Track? {
-        val t = title.trim(); val x = text.trim(); val s = subText.trim()
+        var t = title.trim().let { if (appName.matches(it)) "" else it }
+        var x = text.trim().let { if (appName.matches(it)) "" else it }
+        val s = subText.trim()
+        // The app's own name in one line leaves the song in the other.
+        if (t.isEmpty() && x.isNotEmpty()) { t = x; x = s }
         if (t.isEmpty() && x.isEmpty()) return null
         if (notASong.containsMatchIn("$t $x")) return null
 

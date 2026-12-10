@@ -635,7 +635,10 @@ class MicrotagNotificationService : NotificationListenerService() {
             logDecision(sbn, "PARSER", Decision.CLEARED, "source no longer matches any rule or parser")
             clearCapsule(sbn.key)
         } else {
-            logDecision(sbn, "NONE", Decision.IGNORED, "no rule, parser or fallback matched")
+            // A song source that was not read as a song says why, so a rule that works where the built-in one did not can be compared.
+            val why = if (NowPlaying.isSource(pkg, notif.channelId, title))
+                NowPlaying.whyNot(title, text, extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()) else null
+            logDecision(sbn, "NONE", Decision.IGNORED, if (why != null) "song source, but $why" else "no rule, parser or fallback matched")
         }
     }
 
