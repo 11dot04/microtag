@@ -122,8 +122,15 @@ class DictionaryLookup : DictionarySource {
         /** A definition that only introduces a list ("particularly:") is not worth showing. */
         private fun usable(def: String): Boolean = def.length >= 6 && !def.endsWith(":")
 
-        private fun clean(html: String): String = html
+        // Wiktionary's HTML carries its own stylesheet ("<style>.mw-parser-output .defdate{...}</style>"). Stripping only the tags
+        // would leave that CSS in the definition, so whole style and script blocks go first, and any rule that slipped through after.
+        private val styleBlock = Regex("(?is)<(style|script)\\b[^>]*>.*?</\\1\\s*>")
+        private val cssRule = Regex("(?s)\\.?mw-[\\w-]+[^{}]*\\{[^}]*\\}?")
+
+        internal fun clean(html: String): String = html
+            .replace(styleBlock, "")
             .replace(Regex("<[^>]+>"), "")
+            .replace(cssRule, "")
             .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
             .replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ")
             .replace(Regex("\\s+"), " ").trim()
