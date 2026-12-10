@@ -1,5 +1,6 @@
 package com.microtag.rules
 
+import com.microtag.core.MicrotagLog
 import com.microtag.listener.OtpExtractor
 
 /**
@@ -58,10 +59,26 @@ object NotificationSamples {
         prune(now); byApp[pkg]?.toList().orEmpty()
     }
 
-    /** Apps that have said something lately, most recent first, with how many samples each has. */
-    fun apps(now: Long = System.currentTimeMillis()): List<Pair<String, Int>> = synchronized(lock) {
-        prune(now)
-        byApp.entries.sortedByDescending { it.value.firstOrNull()?.timeMs ?: 0L }.map { it.key to it.value.size }
+    private fun key(title: String, text: String) = MicrotagLog.sanitize(title) to MicrotagLog.sanitize(text)
+
+    /**
+     * What an app has sent, newest first, one of each: the persistent log is the source, so it is not limited to the last
+     * half hour. The in-memory ones come first for a message that was just seen, because they are whole and carry their shape;
+     * the log keeps 140 characters and hides long digit runs.
+     */
+    fun history(pkg: String, limit: Int = 30): List<Sample> {
+        val fromLog = MicrotagLog.snapshot().filter { it.pkg == pkg && (it.title.isNotBlank() || it.text.isNotBlank()) }
+            .map { Sample(it.pkg, it.title, it.text, it.timeMs) }
+        return (recent(pkg) + fromLog).distinctBy { key(it.title, it.text) }.sortedByDescending { it.timeMs }.take(limit)
+    }
+
+    /** Apps with something in the log (or in memory), most recent first, with how many different notifications each sent. */
+    fun apps(now: Long = System.currentTimeMillis()): List<Pair<String, Int>> {
+        val pkgs = LinkedHashSet<String>()
+        MicrotagLog.snapshot().forEach { pkgs.add(it.pkg) }
+        synchronized(lock) { prune(now); pkgs.addAll(byApp.keys) }
+        return pkgs.map { it to history(it, 99).size }.filter { it.second > 0 }
+            .sortedByDescending { (p, _) -> history(p, 1).firstOrNull()?.timeMs ?: 0L }
     }
 
     fun clear() = synchronized(lock) { byApp.clear() }
