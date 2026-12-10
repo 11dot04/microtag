@@ -296,6 +296,10 @@ object MicrotagReminder {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
 
+        // Once a pin has left the status bar it is an ordinary ongoing card: lime, so it still reads as TAG's. Android only paints
+        // the whole card for some kinds of notification, so on a phone that refuses this it is a lime accent and nothing more.
+        if (!promote) builder.setColor(BRAND_COLOR).setColorized(true)
+
         // Let the expanded card run the live per-second ticking chronometer 
         if (countdownActive && chronometerTargetMillis != null) {
             builder.setWhen(chronometerTargetMillis)
@@ -374,6 +378,19 @@ object MicrotagReminder {
         Log.d(TAG, "pill='$text' via ${if (applied) "setter+extra" else "extra only"}")
     }
 
+    /** TAG's lime, fixed: a notification cannot follow the in-app palette. */
+    private val BRAND_COLOR: Int = 0xFFCCFF00.toInt()
+
+    private val trackerCache = HashMap<Int, Icon>()
+
+    /** The whole TAG mark turned 90° clockwise, so its apex points the way the bar fills. One per ink colour. */
+    private fun trackerIcon(context: Context, tint: Int): Icon? = synchronized(trackerCache) {
+        trackerCache[tint] ?: com.microtag.rules.SvgIcons.tagMark(context, 128, tint)?.let { mark ->
+            val turned = android.graphics.Bitmap.createBitmap(mark, 0, 0, mark.width, mark.height, android.graphics.Matrix().apply { postRotate(90f) }, true)
+            Icon.createWithBitmap(turned).also { trackerCache[tint] = it }
+        }
+    }
+
     /** The Android 16 progress style, by reflection so it still builds on older SDKs; falls back to the classic bar. */
     private fun applyProgress(context: Context, builder: Notification.Builder, percent: Int, tone: Int = Tone.NONE) {
         val p = percent.coerceIn(0, 100)
@@ -382,23 +399,17 @@ object MicrotagReminder {
             val segCls = Class.forName("android.app.Notification\$ProgressStyle\$Segment")
             val style = styleCls.getConstructor().newInstance()
             val seg = segCls.getConstructor(Int::class.javaPrimitiveType).newInstance(100)
+            // The bar is the brand colour; a meaningful tone (danger, caution...) still takes over.
+            if (tone == Tone.NONE) runCatching { segCls.getMethod("setColor", Int::class.javaPrimitiveType).invoke(seg, BRAND_COLOR) }
             LiveStyles.tintSegment(seg, tone)
             styleCls.getMethod("setProgressSegments", java.util.List::class.java).invoke(style, listOf(seg))
             styleCls.getMethod("setProgress", Int::class.javaPrimitiveType).invoke(style, p)
-            // The TAG mark in two parts: one rides the bar, the other waits at the end, and they meet at 100%.
-            // The icons sit on the notification background, so they are drawn dark in light mode and light in dark mode.
+            // The TAG mark turned a quarter clockwise: its apex leads, so it reads as an arrowhead travelling along the bar.
+            // It sits on the notification background, so it is drawn dark in light mode and light in dark mode.
             val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-            val tint = if (night) android.graphics.Color.WHITE else android.graphics.Color.BLACK
-            // The two files are named the other way round from what they hold: tag_end.svg is the half that rides the bar
-            // and tag_progress.svg the half that waits at the end. Cropped together so each keeps its size and place in the mark.
-            val halves = listOf("tag_end", "tag_progress")
-            com.microtag.rules.SvgIcons.croppedIcon(context, "tag_end", halves, 128, tint)?.let { ic ->
+            trackerIcon(context, if (night) android.graphics.Color.WHITE else android.graphics.Color.BLACK)?.let { ic ->
                 runCatching { styleCls.getMethod("setProgressTrackerIcon", android.graphics.drawable.Icon::class.java).invoke(style, ic) }
                     .onFailure { Log.w(TAG, "tracker icon not set: ${it.message}") }
-            }
-            com.microtag.rules.SvgIcons.croppedIcon(context, "tag_progress", halves, 128, tint)?.let { ic ->
-                runCatching { styleCls.getMethod("setProgressEndIcon", android.graphics.drawable.Icon::class.java).invoke(style, ic) }
-                    .onFailure { Log.w(TAG, "end icon not set: ${it.message}") }
             }
             builder.setStyle(style as Notification.Style)
         } catch (e: Exception) {
