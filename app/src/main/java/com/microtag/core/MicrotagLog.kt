@@ -202,7 +202,7 @@ object MicrotagLog {
         list.joinToString("\n\n") { it.format() }
 
     // Keep notification content short and mask long digit runs (OTP codes, order numbers).
-    private fun sanitize(value: String): String =
+    fun sanitize(value: String): String =
         value.replace(digitRun, "••••").replace('\n', ' ').take(140)
 
     private fun scheduleSave() {
