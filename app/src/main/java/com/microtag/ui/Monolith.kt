@@ -126,7 +126,7 @@ private const val NUMERAL_THICK = 0.42f
 /** Clear space kept between the control buttons and the numeral's far end, as a share of the page width. */
 private const val NUMERAL_TOP_GAP = 0.06f
 
-/** The big mark under the numeral is turned this far clockwise (90 points its apex right; use -90f to point it left). */
+/** The big mark under the numeral is turned this far clockwise (90 points its apex right; -90 points it left, the way the numeral's tops point). */
 private const val MARK_TURN = -75f
 /** Rough height of the annotation text block, in dp, so the small mark can sit just under it. Tune to taste. */
 private const val TEXT_BLOCK_DP = 135f
@@ -273,12 +273,18 @@ fun MonolithPoster(
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Spacer(Modifier.height(14.dp))
-            Image(
-                painter = painterResource(R.drawable.ic_tag_wordmark),
-                contentDescription = "TAG",
-                colorFilter = ColorFilter.tint(ink),
-                modifier = Modifier.height(30.dp).aspectRatio(778f / 293f)
-            )
+            // The wordmark on the left and Disengage on the right, on one line. The top of the screen is out of the thumb's
+            // reach in either hand, so it never competes with the numeral, which is why it does not follow the handedness.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(R.drawable.ic_tag_wordmark),
+                    contentDescription = "TAG",
+                    colorFilter = ColorFilter.tint(ink),
+                    modifier = Modifier.height(30.dp).aspectRatio(778f / 293f)
+                )
+                Spacer(Modifier.weight(1f))
+                PauseSplitButton(paused, pausedUntil, onTogglePause, onPauseFor)
+            }
 
             AnimatedVisibility(
                 visible = !perms.hasListener || !perms.hasNotif,
@@ -291,14 +297,6 @@ fun MonolithPoster(
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
-            // Disengage sits on the side of the hand that holds the phone (TagHand). Stats, Logs and Settings float at the foot.
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = if (TagHand.right) Arrangement.End else Arrangement.Start
-            ) {
-                PauseSplitButton(paused, pausedUntil, onTogglePause, onPauseFor)
-            }
         }
     }
 }
@@ -689,7 +687,8 @@ fun MonolithOverlay(
             val slide = 1f - reg.value
             val right = TagHand.right
             val side = if (right) 1f else -1f
-            val turn = MARK_TURN * side
+            // The numeral lies the same way in both hands (its tops point left), so the mark is turned the same way too.
+            val turn = MARK_TURN
             TagMark.buildSplit(plateBase, apart)
             fun place(path: NativePath, cx: Float, cy: Float, scale: Float, angle: Float) {
                 matrix.reset()
@@ -739,20 +738,6 @@ fun MonolithOverlay(
                         overlapPaint.alpha = (255 * bandAlpha).toInt()
                         n.drawPath(tmp, overlapPaint)
                     }
-                    // the string: a hairline from the tip of the big mark, out toward the hour ruler
-                    val hx = (TagMark.ANCHOR_X - TagMark.WIDTH / 2f) * unitA
-                    val hy = (TagMark.ANCHOR_Y - TagMark.HEIGHT / 2f) * unitA
-                    val rad = Math.toRadians(turn.toDouble())
-                    val rx = (hx * Math.cos(rad) - hy * Math.sin(rad)).toFloat()
-                    val ry = (hx * Math.sin(rad) + hy * Math.cos(rad)).toFloat()
-                    val len = Math.hypot(rx.toDouble(), ry.toDouble()).toFloat().coerceAtLeast(1f)
-                    val startX = ax + rx
-                    val reach = (if (right) wPx * 0.86f - startX else startX - wPx * 0.14f).coerceAtLeast(0f)
-                    bandPaint.color = numeralColor.toArgb()
-                    bandPaint.alpha = (140 * bandAlpha).toInt()
-                    bandPaint.strokeWidth = 1.2.dp.toPx()
-                    bandPaint.style = Paint.Style.STROKE
-                    n.drawLine(startX, ay + ry, startX + rx / len * reach, ay + ry + ry / len * reach, bandPaint)
                     bandPaint.style = Paint.Style.FILL
                 }
 

@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -70,6 +72,7 @@ fun FloatingMenu(onSettings: () -> Unit, onStats: () -> Unit, onLogs: () -> Unit
                 Modifier
                     .width(BUTTON)
                     .height(BUTTON + (OPEN_HEIGHT - BUTTON) * p.coerceAtLeast(0f))
+                    .shadow(12.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
                     .clip(shape)
                     .background(TagColors.Black)
                     .border(3.dp, TagColors.Lime, shape)
@@ -104,6 +107,7 @@ fun FloatingMenu(onSettings: () -> Unit, onStats: () -> Unit, onLogs: () -> Unit
             Box(
                 Modifier
                     .size(BUTTON)
+                    .shadow(12.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
                     .clip(CircleShape)
                     .background(TagColors.Lime)
                     .clickable { view.tick(Tick.Press); open = !open }

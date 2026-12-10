@@ -155,7 +155,7 @@ private fun RuleAppPicker(onBack: () -> Unit, onPick: (PickApp) -> Unit) {
     BackHandler(onBack = onBack)
     var apps by remember { mutableStateOf<List<PickApp>>(emptyList()) }
     var query by remember { mutableStateOf("") }
-    val recent = remember { NotificationSamples.apps() }
+    val recent = remember { NotificationSamples.apps().filter { it.first != context.packageName } }
 
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) {
@@ -175,7 +175,7 @@ private fun RuleAppPicker(onBack: () -> Unit, onPick: (PickApp) -> Unit) {
         FormField(query, { query = it }, "Search apps")
         if (query.isBlank() && recent.isNotEmpty()) {
             FormLabel("Seen lately")
-            FormCaption("These sent a notification in the last half hour, so you can build from a real one.")
+            FormCaption("From the log, newest first, so you can build from a real notification.")
             recent.take(8).forEach { (pkg, n) -> RuleAppRow(pkg, labelOf(pkg), "$n notification" + if (n == 1) "" else "s") { onPick(PickApp(pkg, labelOf(pkg))) } }
         }
         FormLabel(if (query.isBlank()) "All apps" else "Matches")
@@ -233,13 +233,13 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
     // What this app has sent lately, plus one the person types or pastes.
     val seen = remember {
         // The log entry comes first, so it is the sample that is picked when the builder opens.
-        val recent = NotificationSamples.recent(pkg)
+        val recent = NotificationSamples.history(pkg)
         val fromLog = prefill?.let { p ->
-            val shape = recent.firstOrNull { it.title == p.title && it.text == p.text }?.shape ?: NotificationShape.NONE
+            val shape = recent.firstOrNull { com.microtag.core.MicrotagLog.sanitize(it.title) == p.title && com.microtag.core.MicrotagLog.sanitize(it.text) == p.text }?.shape ?: NotificationShape.NONE
             listOf(AiRuleHelper.Sample(p.title, p.text, shape))
         }.orEmpty()
         fromLog + recent.map { AiRuleHelper.Sample(it.title, it.text, it.shape) }
-            .filterNot { s -> prefill != null && s.title == prefill.title && s.text == prefill.text }
+            .filterNot { s -> prefill != null && com.microtag.core.MicrotagLog.sanitize(s.title) == prefill.title && com.microtag.core.MicrotagLog.sanitize(s.text) == prefill.text }
     }
     var manualTitle by remember { mutableStateOf("") }
     var manualText by remember { mutableStateOf("") }
@@ -338,9 +338,9 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
         }
 
         // ---- 01 the notification to work from
-        StepHeader("01", "Sample", if (seen.isEmpty()) "none seen" else "${seen.size} seen")
+        StepHeader("01", "Sample", if (seen.isEmpty()) "none logged" else "${seen.size} logged")
         if (sample == null) {
-            FormCaption("None seen in the last half hour. Let the app send one, then come back, or type one below.")
+            FormCaption(if (com.microtag.core.MicrotagLog.enabled) "Nothing from this app is in the log yet. Let it send one, then come back, or type one below." else "Logging is off, so nothing is kept. Turn it on in Logs, or type a sample below.")
         } else {
             FormPlate {
                 Column {
@@ -456,7 +456,8 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
 
         // The test: every sample through the rule, and a way to say "not this one" so the helper can fix it.
         if (ruleOk && samples.isNotEmpty()) {
-            FormLabel("Test")
+            val made = samples.count { book.preview(rule.copy(pillMode = previewMode), it.title, it.text) != null }
+            FormLabel("Test · $made of ${samples.size} make a chip")
             samples.forEach { s ->
                 val out = book.preview(rule.copy(pillMode = previewMode), s.title, s.text)
                 val isNeg = negatives.any { it.target == s.target }
@@ -535,12 +536,52 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
                         materialBusy = false
                     }
                 }
-                var typed by remember { mutableStateOf(materialName) }
-                FormField(typed, { typed = it }, "Icon name, like local_shipping", mono = true)
-                FormButton(if (materialBusy) "Downloading…" else "Get this icon", { choose(typed) }, enabled = !materialBusy && typed.isNotBlank(), filled = false)
-                FormWrap {
-                    com.microtag.rules.MaterialIcons.SUGGESTIONS.forEach { n ->
-                        FormChoice(n.replace('_', ' '), materialName == n, { typed = n; choose(n) })
+                var open by remember { mutableStateOf(materialName.isBlank()) }
+                var typed by remember { mutableStateOf("") }
+                var shown by remember { mutableIntStateOf(10) }
+                val suggested = remember(pkg, label, sample) { com.microtag.rules.MaterialIconIndex.suggest(label, pkg, sample?.title.orEmpty(), sample?.text.orEmpty()) }
+                val found = remember(typed) { com.microtag.rules.MaterialIconIndex.search(typed) }
+                // The closed dropdown: what is chosen, and a way to open the list.
+                FormPlate(onClick = { open = !open }) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (materialBusy) "Downloading…" else if (materialName.isBlank()) "Choose an icon" else materialName.replace('_', ' '),
+                            Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = if (materialName.isBlank()) TagColors.Outline else TagColors.White)
+                        )
+                        Text(if (open) "▴" else "▾", style = TextStyle(fontFamily = TagFonts.mono, fontSize = 18.sp, color = TagColors.Outline))
+                    }
+                }
+                Reveal(open) {
+                    FormField(typed, { typed = it; shown = 10 }, "Say what it is: car, money, parcel, music…")
+                    @Composable
+                    fun IconRow(e: com.microtag.rules.MaterialIconIndex.Entry) {
+                        FormPlate(onClick = { choose(e.name); open = false }) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(e.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.White))
+                                    Text(e.words, maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono)
+                                }
+                                if (materialName == e.name) QuietTag("chosen")
+                            }
+                        }
+                    }
+                    if (typed.isBlank()) {
+                        if (suggested.isNotEmpty()) {
+                            FormLabel("For this notification")
+                            suggested.forEach { IconRow(it) }
+                        }
+                        FormLabel("All icons")
+                        com.microtag.rules.MaterialIconIndex.ALL.take(shown).forEach { IconRow(it) }
+                        if (shown < com.microtag.rules.MaterialIconIndex.ALL.size) FormChoice("Show more", false, { shown += 20 })
+                    } else {
+                        found.take(shown).forEach { IconRow(it) }
+                        if (found.size > shown) FormChoice("Show more", false, { shown += 20 })
+                        val raw = typed.trim().lowercase().replace(' ', '_')
+                        if (com.microtag.rules.MaterialIcons.valid(raw) && found.none { it.name == raw }) {
+                            FormCaption(if (found.isEmpty()) "Nothing matches those words. If you know the exact name from fonts.google.com/icons, use it:" else "Know the exact name from fonts.google.com/icons?")
+                            FormChoice("Use “$raw”", false, { choose(raw); open = false })
+                        } else if (found.isEmpty()) FormCaption("Nothing matches. Try another word, like what the notification is about.")
                     }
                 }
                 materialStatus?.let { FormCaption(it) }

@@ -784,6 +784,15 @@ private fun WeatherTile(
                                 color = fg, fontSynthesis = TagFonts.NoSynthesis
                             )
                         )
+                        // The refresh interval the wheel is set to, at the temperature's size on the right where it can be read.
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            labels.getOrElse(index) { "" }, maxLines = 1, softWrap = false,
+                            style = TextStyle(
+                                fontFamily = TagFonts.display, fontWeight = FontWeight.Light, fontSize = 24.sp,
+                                color = fg.copy(alpha = 0.85f), fontSynthesis = TagFonts.NoSynthesis
+                            )
+                        )
                     }
                     // The place gets the whole row, so a long name is not cut short.
                     Text(
@@ -795,18 +804,6 @@ private fun WeatherTile(
                     // The wheel is far bigger than this box: its centre is below the bottom edge, so only the top of the arc shows.
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                         TagDial(labels, index, onIndex, ink = fg, cool = cool, warm = warm, modifier = Modifier.fillMaxSize(), showValue = false, compact = true)
-                        // The interval sits in the open centre under the arc, as big as the room allows. No "every": the wheel
-                        // is already a picker of intervals.
-                        val room = (maxHeight - 19.dp).coerceAtLeast(14.dp)
-                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(room), contentAlignment = Alignment.Center) {
-                            Text(
-                                labels.getOrElse(index) { "" }, maxLines = 1, softWrap = false,
-                                style = TextStyle(
-                                    fontFamily = TagFonts.display, fontWeight = FontWeight.Light,
-                                    fontSize = (room.value * 0.8f).coerceIn(12f, 22f).sp, color = fg, fontSynthesis = TagFonts.NoSynthesis
-                                )
-                            )
-                        }
                     }
                 }
             }
