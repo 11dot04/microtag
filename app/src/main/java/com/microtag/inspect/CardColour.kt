@@ -45,8 +45,8 @@ import com.microtag.ui.FitText
 // ==========================================================
 // COLOUR. The colour is the card.
 //   field     the colour, full bleed, fading into the card's surface with no hard edge: most opaque at the top left,
-//             thinning toward the right and dissolving along a soft staircase that leaves a notch for the complement
-//             (Mosaic: colour as the object).
+//             thinning toward the right and sinking into the card's surface under a band of reeded glass: flutes of one width
+//             across the whole card, each a small lens, with the complement set in the glass (Mosaic: colour as the object).
 //             On it, in whichever ink contrasts: the label pill, tiny mono spec lines (hex, rgb, hsl), crop marks, the share arrow,
 //             and the name set large, tight and ragged-left (Aurora).
 //   lower     the theme's own surface and ink (they follow light, dark and AMOLED): a lightness ruler with a pointer,
@@ -93,7 +93,7 @@ internal fun ColourCard(c: CardCtx, modifier: Modifier) {
 
                 // The field is drawn into its own layer and then masked by alpha, so it dissolves into the card's
                 // surface instead of ending on an edge: full colour at the top left, thinning toward the right and
-                // fading out along a soft staircase that carries it from the foot up to the notch for the complement.
+                // sinking into the surface under the name, the same way across the whole width.
                 val fieldH = 700f
                 val field = Path().apply {
                     moveTo(0f, 0f); lineTo(G * k, 0f); lineTo(G * k, fieldH * k); lineTo(0f, fieldH * k); close()
@@ -135,30 +135,19 @@ internal fun ColourCard(c: CardCtx, modifier: Modifier) {
                         ),
                         Offset(0f, 0f), Size(G * k, fieldH * k), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
                     )
-                    // Mask 2: the foot. One thin column at a time, each fading out at its own height, so the bottom edge
-                    // slides from the foot (700) up to the notch (500) over a smooth stretch instead of stepping.
-                    val cols = 120
-                    val colW = G / cols
-                    for (i in 0 until cols) {
-                        val x = i * colW
-                        val t = ((x + colW / 2f - 560f) / 180f).coerceIn(0f, 1f)
-                        val ease = t * t * (3f - 2f * t)
-                        val end = fieldH - (fieldH - 500f) * ease
-                        val start = end - 170f
-                        drawRect(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                0f to Color.Black, 0.25f to Color.Black.copy(alpha = 0.84f), 0.5f to Color.Black.copy(alpha = 0.5f),
-                                0.75f to Color.Black.copy(alpha = 0.16f), 1f to Color.Transparent,
-                                startY = start * k, endY = end * k
-                            ),
-                            Offset(x * k, 0f), Size(colW * k + 1f, fieldH * k), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
-                        )
-                    }
+                    // Mask 2: one vertical fade for the whole width. Full colour down to the name's baseline, then smoothly into the
+                    // card's surface, so there is no ragged edge and nothing dark behind the name.
+                    drawRect(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            0f to Color.Black, (500f / fieldH) to Color.Black, (580f / fieldH) to Color.Black.copy(alpha = 0.45f),
+                            (650f / fieldH) to Color.Transparent, 1f to Color.Transparent,
+                            startY = 0f, endY = fieldH * k
+                        ),
+                        Offset(0f, 0f), Size(G * k, fieldH * k), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                    )
                     canvas.restore()
                 }
 
-                // No hard edge against the card: the colour is most opaque at the top left and thins out toward the lower right,
-                // and every edge it shares with the surface (the foot, the step, the notch) feathers into the surface colour.
                 val surf = Surface.Black
                 val none = Color.Transparent
                 val Br = androidx.compose.ui.graphics.Brush
@@ -167,25 +156,49 @@ internal fun ColourCard(c: CardCtx, modifier: Modifier) {
                     Br.linearGradient(listOf(none, surf.copy(alpha = 0.38f)), start = Offset(0f, 0f), end = Offset(G * k, 640f * k)),
                     Offset(0f, 0f), Size(G * k, 640f * k)
                 )
-                // the foot
-                drawRect(Br.verticalGradient(listOf(none, surf), startY = 540f * k, endY = 640f * k), Offset(0f, 540f * k), Size(G * k, 102f * k))
-                // the inner step, and the notch's top edge
-                drawRect(Br.horizontalGradient(listOf(none, surf), startX = 592f * k, endX = 640f * k), Offset(592f * k, 470f * k), Size(50f * k, 172f * k))
-                drawRect(Br.verticalGradient(listOf(none, surf), startY = 424f * k, endY = 470f * k), Offset(636f * k, 424f * k), Size(G * k - 636f * k, 48f * k))
+
+                // Reeded glass. Flutes of one width run the full width of the card; each is a little lens, bright on its left
+                // edge and dark on its right. The band eases in under the name and thins out toward the ruler.
+                val flutes = 56
+                val pitch = G / flutes
+                val bandTop = 500f; val bandBottom = 700f
+                val band = androidx.compose.ui.geometry.Rect(0f, bandTop * k, size.width, bandBottom * k)
+                drawIntoCanvas { canvas ->
+                    canvas.saveLayer(band, androidx.compose.ui.graphics.Paint())
+                    for (i in 0 until flutes) {
+                        val x = i * pitch
+                        drawRect(
+                            Br.horizontalGradient(
+                                0f to Color.White.copy(alpha = 0.24f), 0.30f to Color.White.copy(alpha = 0.05f),
+                                0.62f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.42f),
+                                startX = x * k, endX = (x + pitch) * k
+                            ),
+                            Offset(x * k, bandTop * k), Size(pitch * k + 1f, (bandBottom - bandTop) * k)
+                        )
+                    }
+                    drawRect(
+                        Br.verticalGradient(
+                            0f to Color.Transparent, 0.18f to Color.Black, 0.55f to Color.Black, 1f to Color.Black.copy(alpha = 0.35f),
+                            startY = bandTop * k, endY = bandBottom * k
+                        ),
+                        Offset(0f, bandTop * k), Size(G * k, (bandBottom - bandTop) * k), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                    )
+                    canvas.restore()
+                }
 
                 // Crop marks round the name zone.
                 val m = 36f * k; val l = 26f * k
                 tick(Offset(m + l, 150f * k), Offset(m, 150f * k), Offset(m, 150f * k + l), fieldInk, hair)
                 tick(Offset(G * k - m - l, 150f * k), Offset(G * k - m, 150f * k), Offset(G * k - m, 150f * k + l), fieldInk, hair)
-                tick(Offset(m + l, 570f * k), Offset(m, 570f * k), Offset(m, 570f * k - l), fieldInk, hair)
-                tick(Offset(640f * k - m - l, 570f * k), Offset(640f * k - m, 570f * k), Offset(640f * k - m, 570f * k - l), fieldInk, hair)
+                tick(Offset(m + l, 506f * k), Offset(m, 506f * k), Offset(m, 506f * k - l), fieldInk, hair)
+                tick(Offset(G * k - m - l, 506f * k), Offset(G * k - m, 506f * k), Offset(G * k - m, 506f * k - l), fieldInk, hair)
 
                 // Label pill, outlined.
                 drawRoundRect(fieldInk, Offset(40f * k, 38f * k), Size(214f * k, 66f * k), CornerRadius(33f * k), style = Stroke(hair))
 
-                // The complement, as its own block in the notch.
-                drawRect(comp, Offset(790f * k, 490f * k), Size(119f * k, 100f * k))
-                drawRect(rule.copy(alpha = 0.35f), Offset(790f * k, 490f * k), Size(119f * k, 100f * k), style = Stroke(hair))
+                // The complement, as its own block set in the glass.
+                drawRect(comp, Offset(790f * k, 536f * k), Size(119f * k, 90f * k))
+                drawRect(rule.copy(alpha = 0.35f), Offset(790f * k, 536f * k), Size(119f * k, 90f * k), style = Stroke(hair))
 
                 // Lightness ruler: 50 steps, every fifth longer, every tenth longest; a pointer where the colour sits.
                 val x0 = 44f * k; val x1 = 905f * k; val yBase = 700f * k
@@ -242,11 +255,11 @@ internal fun ColourCard(c: CardCtx, modifier: Modifier) {
             val fit = remember(p.heroText, u) {
                 fitWordBlocks(
                     tm, listOf(p.heroText), nameStyle, with(density) { d(560f).toPx() }, 124f * u, 40f * u, 2,
-                    with(density) { d(250f).toPx() }, spPx, ::leadFor
+                    with(density) { d(240f).toPx() }, spPx, ::leadFor
                 )
             }
             val nameLead = leadFor(fit.lines.firstOrNull().orEmpty().size)
-            Box(Modifier.offset(d(44f), d(300f)).size(d(560f), d(250f)).plainClick { c.onCopy(p.heroText) }, contentAlignment = Alignment.BottomStart) {
+            Box(Modifier.offset(d(44f), d(262f)).size(d(560f), d(240f)).plainClick { c.onCopy(p.heroText) }, contentAlignment = Alignment.BottomStart) {
                 Column {
                     fit.lines.firstOrNull().orEmpty().forEach { ln ->
                         TightLine(ln, nameStyle.copy(fontSize = fit.size.sp).tight(1f), nameLead)
@@ -254,9 +267,9 @@ internal fun ColourCard(c: CardCtx, modifier: Modifier) {
                 }
             }
 
-            // ---- the notch: the complement
+            // ---- the complement, beside its block
             Column(
-                Modifier.offset(d(650f), d(500f)).width(d(130f)).plainClick { c.onCopy(compHex) },
+                Modifier.offset(d(650f), d(566f)).width(d(130f)).plainClick { c.onCopy(compHex) },
                 horizontalAlignment = Alignment.End
             ) {
                 Text("COMPLEMENT", style = mono(12f * u, mute, 0.8f), maxLines = 1, softWrap = false)
