@@ -105,20 +105,9 @@
             </intent-filter>
         </activity>
 
-        <!-- Screenshot Inspect: share an image to Microtag -->
-        <activity
-            android:name=".inspect.ImageInspectActivity"
-            android:exported="true"
-            android:label="Inspect with Microtag"
-            android:taskAffinity=""
-            android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" />
-            </intent-filter>
-        </activity>
+        <!-- Screenshot Inspect is switched off for now: the share-sheet entry for ImageInspectActivity was removed from here.
+             The code stays in inspect/ImageInspectActivity.kt and inspect/ScreenshotScan.kt (see the roadmap in the README). -->
+
 
         <!-- Pin: Quick Settings tile, the invisible activity that reads the clipboard for it, and the pin buttons -->
         <service
