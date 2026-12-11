@@ -298,7 +298,9 @@ object MicrotagReminder {
 
         // Once a pin has left the status bar it is an ordinary ongoing card: lime, so it still reads as TAG's. Android only paints
         // the whole card for some kinds of notification, so on a phone that refuses this it is a lime accent and nothing more.
-        if (!promote) builder.setColor(BRAND_COLOR).setColorized(true)
+        // While it is a Live Update, Android refuses a colourised card, but the accent is still allowed: the progress bar and the chip
+        // take it. That is the lime on the bar. (Some skins, HyperOS among them, draw their own bar and ignore it.)
+        if (promote) builder.setColor(BRAND_COLOR) else builder.setColor(BRAND_COLOR).setColorized(true)
 
         // Let the expanded card run the live per-second ticking chronometer 
         if (countdownActive && chronometerTargetMillis != null) {
