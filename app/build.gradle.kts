@@ -101,7 +101,8 @@ dependencies {
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
 
-    // ML Kit
-    implementation("com.google.mlkit:text-recognition:16.0.1")
-    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    // ML Kit, the unbundled flavour: the models are fetched by Google Play services the first time they are used, so
+    // nothing ships in the APK. Only the screenshot scanner calls them, and that entry point is switched off for v1.
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
+    implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
 }
