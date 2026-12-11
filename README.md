@@ -4,13 +4,14 @@
 
 TAG listens to the notifications your phone already receives and lifts the ones that deserve it into Android 16 Live Updates: a short, glanceable chip in the status bar and a clean card in the shade. A song changes, a call connects, a code arrives, a workout runs, and the chip shows the one thing you need to know.
 
-<!-- Replace with real captures. Suggested: docs/screenshots/dashboard.png, chip.png, inspect.png, stats.png, settings.png -->
+<!-- Add real captures in docs/screenshots/ (dashboard.png, stats.png, settings.png, onboarding.png), then uncomment:
 <p align="center">
   <img src="docs/screenshots/dashboard.png" width="23%" alt="Dashboard">
   <img src="docs/screenshots/stats.png" width="23%" alt="Interceptions stats">
   <img src="docs/screenshots/settings.png" width="23%" alt="Settings">
   <img src="docs/screenshots/onboarding.png" width="23%" alt="Onboarding">
 </p>
+-->
 
 ## Requirements
 
@@ -20,7 +21,7 @@ TAG listens to the notifications your phone already receives and lifts the ones 
 
 ## What it does
 
-Every tile on the dashboard is a toggle. Lime means on, a chevron means the tile has options of its own.
+Every tile on the dashboard is a toggle. Lime means on, a chevron means the tile has options of its own. The pause button beside the TAG wordmark disengages everything at once, and **Search** (the pill at the bottom) finds a setting, a tile, one of your rules or an app's entries in the log and takes you straight to it.
 
 ### Live chips
 
@@ -43,11 +44,29 @@ Every tile on the dashboard is a toggle. Lime means on, a chevron means the tile
 | **Pin** | Any short code or string you want kept up in the status bar |
 | **Clipboard context** | Useful details about what you just copied (needs Shizuku) |
 
+### Your own rules
+
+If an app isn't covered, build a rule for it in the app (**Rules** on the dashboard); no code, no files. Pick the app, pick one of its recent notifications from the log, and either tap the words you want or describe them to the optional AI helper. TAG writes the pattern, shows a live preview of the chip, and tells you how many of that app's logged notifications it would catch. **Fine-tune the rule** exposes the pattern, the chip text (`$1`, `$2`… are the bracketed parts), which part of the notification to read, how long the chip stays, and its icon (the app's own, TAG's bolt, or any Material icon). Rules are saved on the phone and work immediately.
+
+Think a rule would help others? **Contribute this rule** opens a ready-filled issue on this repository, with the sample redacted first and nothing sent until you press Submit.
+
 ### Inspect
 
-Select text in any app, choose **Microtag** in the text toolbar, and get a helpful result: definitions, colour swatches, unit and currency conversions, in-line arithmetic, and timespans.
+Select text in any app, choose **Microtag** in the text toolbar, and get a helpful result: definitions, colour swatches, unit and currency conversions, in-line arithmetic, and timespans. When a selection could be two things, **When it could be two things** decides which answer wins.
 
-Inspect is a side feature rather than a Live Update, so it is always on.
+Two optional switches look up a word or a name as soon as you **copy** it: a dictionary definition, or a Wikipedia summary. They are off until you turn them on.
+
+Inspect is a side feature rather than a Live Update, so selecting text is always on.
+
+### Meds, Moments and Stats
+
+- **Meds** remind you of a dose with a chip and Taken, Snooze and Skip buttons, and warn you when about five days of pills are left. They ignore quiet hours, and nothing leaves the phone.
+- **Moments** are small surprises the status bar spots on its own, such as a round number. They are collected on their own screen.
+- **Stats** is the interceptions poster (below), shareable as an image.
+
+### Logs
+
+The Logs screen shows what TAG decided about each notification and why: promoted, ignored, or unchanged. It keeps the last 500 entries on the phone, with long digit runs masked, and is the first thing to attach to a bug report. Tap an entry to build a rule from it, or to say "not this one" to a rule that caught the wrong thing.
 
 ### Interceptions
 
@@ -63,9 +82,10 @@ TAG works without it. With it, TAG can:
 
 ## Privacy
 
-- Almost everything happens on your device.
-- The only network requests are **Wikipedia and dictionary lookups** for Inspect, and the **Material icon** you pick in the Rules builder, which is downloaded once from Google's public icon repository.
-- Screenshot Inspect is switched off in this version. When it returns it will use **ML Kit on-device**, so images never leave your phone.
+- Almost everything happens on your device. Rules, the log and your settings never leave it.
+- The only network requests are **Wikipedia and dictionary lookups** for Inspect, the **weather** (Open-Meteo, for the Weather tile unless you use the system's), and the **Material icon** you pick in the Rules builder, which is downloaded once from Google's public icon repository.
+- The **AI helper is optional and off by default**. If you turn it on with your own key, only a scrubbed copy of a notification is sent (long numbers, emails and names masked first), to the provider you chose.
+- Screenshot Inspect is switched off in this version. When it returns it will use ML Kit's text and barcode models, delivered by Google Play services the first time they are used, so none of it is in the APK and images are processed on the phone.
 - **No analytics. No accounts. No ads.**
 
 ### Permissions
@@ -77,7 +97,12 @@ TAG works without it. With it, TAG can:
 | Promoted notifications | Requests the Live Update treatment on Android 16 |
 | Calendar (read) | Event countdowns |
 | Nearby devices | Reads the Bluetooth device's name |
-| Internet | Inspect lookups |
+| Approximate location | Optional. Weather for where you are, if you pick "auto" |
+| Exact alarms | Meds reminders on time |
+| Run at start-up | Picks the listener and reminders back up after a reboot |
+| Foreground service | Keeps the Discord call card alive during a call |
+| Screenshot detection | The Stats screen offers to share its poster when you screenshot it |
+| Internet | Inspect lookups, weather, the Material icon download, and the AI helper if you turn it on |
 
 ## Install
 
@@ -85,29 +110,17 @@ Download the latest APK from [**Releases**](../../releases) and install it. TAG 
 
 On first launch, follow the two onboarding pages: grant the permissions, optionally switch on Shizuku, and step inside.
 
+**If Notification Listener access is greyed out** (Android 13 and newer, for apps installed from outside a store): open *Settings → Apps → TAG*, tap the ⋮ menu and choose **Allow restricted settings**, then grant the listener again.
+
+**If chips stop appearing after a while**, your phone's battery manager is probably putting TAG to sleep. On Xiaomi, Oppo, Vivo, OnePlus, Samsung and similar, set TAG's battery use to *No restrictions* and allow auto-start. [dontkillmyapp.com](https://dontkillmyapp.com) has the steps for each brand.
+
 ## Customising
 
 **Settings** has a palette carousel, AMOLED black, appearance (system, light or dark), multicolour tiles, micrographics, reduce motion, haptics, and a replayable intro. Under Battery, TAG can pause itself overnight and while Battery Saver is on. OTP codes still come through.
 
-### Custom rules
+### Rules, built in and your own
 
-Beyond the built-in parsers, TAG reads `assets/custom_rules.json`. Each entry matches a package's notification text with a regex and writes the chip:
-
-```json
-{
-  "package_name": "com.example.app",
-  "regex": "(\\d+)-day streak",
-  "pill_text": "$1 d",
-  "icon_name": "ic_capsule_bolt",
-  "timeout_seconds": 0,
-  "tile": "streaks"
-}
-```
-
-- `pill_text` can use `$1`, `$2`, ... for capture groups. With no `$n` token, the first capture group is used.
-- `icon_name` is a drawable name; leave it out for the default bolt.
-- `timeout_seconds` of `0` means the chip lives as long as the source notification.
-- `tile` ties the rule to a dashboard toggle, so it switches off with it. An unknown tile name drops the rule.
+Your own rules (above) are stored on the phone. Rules that ship with TAG live in `app/src/main/assets/custom_rules.json`, in the same shape; see [CONTRIBUTING.md](CONTRIBUTING.md) if you want to add one for everyone.
 
 ## Roadmap
 
@@ -121,6 +134,8 @@ Beyond the built-in parsers, TAG reads `assets/custom_rules.json`. Each entry ma
 2. Let Gradle sync.
 3. Run on a device or emulator with Android 16.
 
+Release builds are signed in CI from a tag; see [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Contributing
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports with a log excerpt are the most useful thing you can send.
@@ -129,8 +144,12 @@ Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports w
 
 - [**Shizuku**](https://github.com/RikkaApps/Shizuku) by RikkaApps, for privileged access without root.
 - [**Ambient Music Mod**](https://github.com/KieronQuinn/AmbientMusicMod) by Kieron Quinn, whose recognised songs TAG surfaces.
-- [**ML Kit**](https://developers.google.com/ml-kit) by Google, for on-device text recognition.
+- [**ML Kit**](https://developers.google.com/ml-kit) by Google, for the screenshot scanner that is switched off for now.
+- [**Material Symbols**](https://fonts.google.com/icons) by Google (Apache 2.0), the icons you can pick for a rule.
 - [**Montserrat**](https://github.com/JulietaUla/Montserrat) by Julieta Ulanovsky and contributors, the app's typeface (SIL Open Font License).
+- [**Monomaniac One**](https://fonts.google.com/specimen/Monomaniac+One), a display face (SIL Open Font License, see `docs/licenses`).
+- Definitions from [Wiktionary](https://www.wiktionary.org/) and summaries from [Wikipedia](https://www.wikipedia.org/), under CC BY-SA, are fetched on request and shown with their source.
+- [**Open-Meteo**](https://open-meteo.com/) for weather data.
 - Micrographic design language inspired by the Nothing OS clock face and community micrographics packs.
 - Everyone whose notifications taught the parsers their manners.
 
