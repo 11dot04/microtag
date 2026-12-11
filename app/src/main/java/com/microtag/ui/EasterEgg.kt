@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -81,7 +80,7 @@ private fun Color.hexParts(): Pair<String, String> {
  * wordmark. Purely decorative, apart from the GitHub handle.
  */
 @Composable
-fun EasterEgg() {
+fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
     val context = LocalContext.current
     val view = LocalView.current
     val info = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull() }
@@ -98,12 +97,13 @@ fun EasterEgg() {
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val w = maxWidth
-        val h = w * 1.3f
+        // Tall enough that the palette readout, its swatches and the metadata block never touch, on any width.
+        val h = maxOf(w * 1.3f, 580.dp)
 
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(h)
+                .height(h + bottomSpace)
                 .background(Poster)
         ) {
             // Ease out of the dashboard's pure black.
@@ -118,14 +118,15 @@ fun EasterEgg() {
             Canvas(Modifier.fillMaxSize()) {
                 val mark = 3.dp.toPx()
                 val markColor = lerp(Poster, TagColors.White, 0.2f)
-                for (cx in listOf(0.33f, 0.74f)) for (cy in listOf(0.26f, 0.52f, 0.76f, 0.95f)) {
+                // Marks stay clear of the text: the left half only has them where nothing is written.
+                for ((cx, cy) in listOf(0.33f to 0.26f, 0.74f to 0.26f, 0.74f to 0.52f, 0.74f to 0.76f, 0.74f to 0.95f)) {
                     val x = size.width * cx
                     val y = size.height * cy
                     drawLine(markColor, Offset(x - mark, y - mark), Offset(x + mark, y + mark), 1.dp.toPx())
                     drawLine(markColor, Offset(x - mark, y + mark), Offset(x + mark, y - mark), 1.dp.toPx())
                 }
                 val ring = Stroke(1.dp.toPx())
-                for ((fx, fy) in listOf(0.88f to 0.20f, 0.74f to 0.58f, 0.02f to 0.66f, 0.49f to 0.66f, 0.74f to 0.66f)) {
+                for ((fx, fy) in listOf(0.88f to 0.20f, 0.74f to 0.58f, 0.74f to 0.66f, 0.02f to 0.42f)) {
                     drawCircle(TagColors.White, 5.dp.toPx(), Offset(size.width * fx, size.height * fy), style = ring)
                 }
                 // dim checker strips down the left edge
@@ -145,8 +146,6 @@ fun EasterEgg() {
                 }
                 strip(size.height * 0.06f, 12.dp.toPx())
                 strip(size.height * 0.16f, 12.dp.toPx())
-                strip(size.height * 0.68f, size.height * 0.16f)
-                strip(size.height * 0.86f, size.height * 0.07f)
             }
 
             // Accent checker swatch and the small wordmark.
@@ -239,7 +238,7 @@ fun EasterEgg() {
             // Supporting colours of the palette, if it has any.
             if (TagColors.Extras.isNotEmpty()) {
                 Row(
-                    Modifier.padding(start = 20.dp, top = h * 0.5f + 62.dp),
+                    Modifier.padding(start = 20.dp, top = h * 0.5f + 64.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     TagColors.Extras.take(5).forEach { Box(Modifier.size(14.dp).background(it)) }
@@ -253,7 +252,7 @@ fun EasterEgg() {
                 colorFilter = ColorFilter.tint(lerp(Poster, TagColors.White, 0.08f)),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(bottom = 96.dp)
+                    .padding(bottom = 96.dp + bottomSpace)
                     .offset(x = w * 0.16f)
                     .width(w * 0.95f)
             )
@@ -262,8 +261,8 @@ fun EasterEgg() {
             Column(
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 20.dp, bottom = 28.dp)
-                    .navigationBarsPadding(),
+                    // The floor of the poster runs under the search bar and buttons, so the text sits above them.
+                    .padding(start = 20.dp, bottom = 28.dp + bottomSpace),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text("VERSION  $versionName", style = mono(10, Faint))

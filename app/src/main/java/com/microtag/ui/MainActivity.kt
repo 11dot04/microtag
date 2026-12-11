@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenAi = { aiBack = Screen.Dashboard; screen = Screen.Ai },
                                 onOpenSettings = { screen = Screen.Settings },
                                 onOpenStats = { screen = Screen.Stats },
-                                onOpenLogs = { screen = Screen.Logs },
+                                onOpenLogs = { SearchJump.clear(); screen = Screen.Logs },
                                 onOpenSearch = { screen = Screen.Search },
                                 onBackdropChange = { dashboardLight = it }
                             )
@@ -166,6 +166,8 @@ class MainActivity : ComponentActivity() {
                             Screen.Stats -> StatsScreen(prefs = prefs, onBack = { screen = Screen.Dashboard })
                             Screen.Logs -> LogsScreen(
                                 onBack = { screen = Screen.Dashboard },
+                                initialApps = SearchJump.logApps,
+                                initialQuery = SearchJump.logQuery,
                                 onNotThis = { e ->
                                     val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(e.pkg, 0)).toString() }.getOrDefault(e.pkg)
                                     rulePrefill = RulePrefill(e.pkg, label, e.title, e.text, ruleId = e.ruleId)
@@ -179,8 +181,10 @@ class MainActivity : ComponentActivity() {
                             )
                             Screen.Search -> SearchScreen(
                                 onBack = { screen = Screen.Dashboard },
-                                onOpen = { t ->
-                                    screen = when (t) {
+                                onOpen = { d ->
+                                    SearchJump.go(d)
+                                    screen = when (d.screen) {
+                                        SearchTarget.Dashboard -> Screen.Dashboard
                                         SearchTarget.Settings -> Screen.Settings
                                         SearchTarget.Inspect -> Screen.Inspect
                                         SearchTarget.Pin -> Screen.Pin

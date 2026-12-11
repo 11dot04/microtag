@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -118,7 +120,20 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "dev"
     }
 
-    SubScreen(onBack, spacing = 10.dp) {
+    // A search result can point at one row: scroll to it once its position is known, ring it, then let go.
+    val scrollState = rememberScrollState()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    LaunchedEffect(Unit) {
+        if (SearchJump.setting == null) return@LaunchedEffect
+        try {
+            androidx.compose.runtime.snapshotFlow { SearchJump.settingY }.first { it >= 0f }
+            kotlinx.coroutines.delay(450)   // let the screen finish arriving, so the position is the settled one
+            scrollState.animateScrollTo((scrollState.value + SearchJump.settingY - with(density) { 240.dp.toPx() }).toInt().coerceAtLeast(0))
+            kotlinx.coroutines.delay(2600)
+        } finally { SearchJump.setting = null; SearchJump.settingY = -1f }
+    }
+
+    SubScreen(onBack, spacing = 10.dp, scrollState = scrollState) {
         Spacer(Modifier.height(12.dp))
         FitText(
             AnnotatedString("Settings"),
@@ -295,6 +310,7 @@ private fun SettingRow(item: Item, corners: List<Dp>) {
     Row(
         Modifier
             .fillMaxWidth()
+            .searchTarget(item.title, shape)
             .clip(shape)
             .background(TagColors.Surface)
             .then(
@@ -340,7 +356,7 @@ private fun SettingRow(item: Item, corners: List<Dp>) {
 private fun TypefacePicker(selected: String, onPick: (TypefacePack) -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
-    TagSectionLabel("Typeface", Modifier.padding(start = 4.dp, top = 8.dp))
+    TagSectionLabel("Typeface", Modifier.padding(start = 4.dp, top = 8.dp).searchTarget("Typeface", RoundedCornerShape(8.dp)))
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -382,7 +398,7 @@ private fun TypefacePicker(selected: String, onPick: (TypefacePack) -> Unit) {
 private fun PalettePicker(selected: String, onPick: (TagPalette) -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
-    TagSectionLabel("Palette", Modifier.padding(start = 4.dp, top = 8.dp))
+    TagSectionLabel("Palette", Modifier.padding(start = 4.dp, top = 8.dp).searchTarget("Palette", RoundedCornerShape(8.dp)))
     val state = rememberCarouselState { TagPalettes.All.size }
     HorizontalMultiBrowseCarousel(
         state = state,

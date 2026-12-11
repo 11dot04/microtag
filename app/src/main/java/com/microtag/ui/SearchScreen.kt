@@ -11,8 +11,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -26,55 +27,128 @@ import androidx.compose.ui.unit.sp
 import com.microtag.core.MicrotagLog
 import com.microtag.rules.UserRules
 
-/** Where a search result leads. There are no deep links, so a result opens the screen that holds it. */
-enum class SearchTarget { Settings, Inspect, Pin, Moments, Rules, Meds, Ai, Stats, Logs }
+import androidx.compose.foundation.border
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+/** Which screen a search result opens. */
+enum class SearchTarget { Dashboard, Settings, Inspect, Pin, Moments, Rules, Meds, Ai, Stats, Logs }
 
-private class Hit(val title: String, val sub: String, val target: SearchTarget)
+/** A result's destination, down to the tile, the setting, the rule or the log filter it points at. */
+class SearchDest(
+    val screen: SearchTarget,
+    val tile: String? = null,
+    val setting: String? = null,
+    val ruleId: String? = null,
+    val apps: Set<String> = emptySet(),
+    val query: String = ""
+)
 
-private class Entry(val title: String, val where: String, val target: SearchTarget, val words: String)
+/**
+ * What the next screen should do when it opens, set by a search result and read once. The dashboard scrolls to the tile and
+ * rings it, Settings scrolls to the row and rings it, Logs opens with the filters applied, Rules opens the rule.
+ */
+object SearchJump {
+    var tile by mutableStateOf<String?>(null)
+    var tileY by mutableFloatStateOf(-1f)
+    var setting by mutableStateOf<String?>(null)
+    var settingY by mutableFloatStateOf(-1f)
+    var logApps by mutableStateOf<Set<String>>(emptySet())
+    var logQuery by mutableStateOf("")
+    var ruleId: String? = null
+
+    fun clear() {
+        tile = null; tileY = -1f; setting = null; settingY = -1f
+        logApps = emptySet(); logQuery = ""; ruleId = null
+    }
+
+    fun go(d: SearchDest) {
+        clear()
+        tile = d.tile; setting = d.setting; ruleId = d.ruleId; logApps = d.apps; logQuery = d.query
+    }
+}
+
+/** A ring on whatever a search result pointed at, and a note of where it sits so the screen can scroll to it. */
+@Composable
+fun Modifier.searchTarget(key: String, shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val on = SearchJump.setting == key
+    return this
+        .onGloballyPositioned { if (on) SearchJump.settingY = it.positionInRoot().y }
+        .then(if (on) Modifier.border(3.dp, TagColors.Lime, shape) else Modifier)
+}
+
+private class Hit(val title: String, val sub: String, val dest: SearchDest)
+
+private class Entry(val title: String, val where: String, val dest: SearchDest, val words: String)
+
+private fun setting(title: String, block: String, words: String = "") = Entry(title, "Settings · $block", SearchDest(SearchTarget.Settings, setting = title), words)
+private fun tile(title: String, tile: String, words: String = "") = Entry(title, "Dashboard tile", SearchDest(SearchTarget.Dashboard, tile = tile), words)
+private fun screen(title: String, target: SearchTarget, words: String = "") = Entry(title, "Screen", SearchDest(target), words)
 
 private val INDEX = listOf(
-    Entry("Notification listener", "Settings", SearchTarget.Settings, "access permission read notifications"),
-    Entry("Post notifications", "Settings", SearchTarget.Settings, "permission chips live updates"),
-    Entry("Calendar", "Settings", SearchTarget.Settings, "events permission"),
-    Entry("Nearby devices", "Settings", SearchTarget.Settings, "bluetooth permission"),
-    Entry("Shizuku", "Settings", SearchTarget.Settings, "adb hide original"),
-    Entry("Pause at night", "Settings", SearchTarget.Settings, "quiet hours off from back on at schedule sleep"),
-    Entry("Pause on Battery Saver", "Settings", SearchTarget.Settings, "power"),
-    Entry("Micrographics", "Settings", SearchTarget.Settings, "dots field background"),
-    Entry("AMOLED black", "Settings", SearchTarget.Settings, "dark theme"),
-    Entry("Multicolour tiles", "Settings", SearchTarget.Settings, "colours palette accent"),
-    Entry("Reduce motion", "Settings", SearchTarget.Settings, "animation"),
-    Entry("Haptics", "Settings", SearchTarget.Settings, "vibration"),
-    Entry("Replay intro", "Settings", SearchTarget.Settings, "onboarding welcome"),
-    Entry("About TAG", "Settings", SearchTarget.Settings, "version licence source"),
-    Entry("Weather", "Dashboard tile", SearchTarget.Settings, "temperature forecast"),
-    Entry("Streaks", "Dashboard tile", SearchTarget.Settings, "duolingo days"),
-    Entry("Events", "Dashboard tile", SearchTarget.Settings, "calendar upcoming"),
-    Entry("Print in progress", "Dashboard tile", SearchTarget.Settings, "3d printer"),
-    Entry("Discord calls", "Dashboard tile", SearchTarget.Settings, "voice"),
-    Entry("Sound mode", "Dashboard tile", SearchTarget.Settings, "silent vibrate ring"),
-    Entry("Song up next", "Dashboard tile", SearchTarget.Settings, "music"),
-    Entry("Now Playing", "Dashboard tile", SearchTarget.Rules, "song music ambient"),
-    Entry("Rules", "Screen", SearchTarget.Rules, "custom regex pattern chip"),
-    Entry("Inspect", "Screen", SearchTarget.Inspect, "clipboard copy define wikipedia contexts colour"),
-    Entry("Pin", "Screen", SearchTarget.Pin, "ongoing keep"),
-    Entry("Meds", "Screen", SearchTarget.Meds, "medicine dose reminder"),
-    Entry("AI", "Screen", SearchTarget.Ai, "model key assistant"),
-    Entry("Moments", "Screen", SearchTarget.Moments, "timer countdown"),
-    Entry("Stats", "Screen", SearchTarget.Stats, "count intercepted poster"),
-    Entry("Logs", "Screen", SearchTarget.Logs, "history decisions debug")
+    setting("Notification listener", "Permissions", "access permission read notifications"),
+    setting("Post notifications", "Permissions", "permission chips live updates"),
+    setting("Calendar", "Permissions", "events permission"),
+    setting("Nearby devices", "Permissions", "bluetooth permission"),
+    setting("Shizuku", "Permissions", "adb clipboard background"),
+    setting("Read sensitive notifications", "Permissions", "otp codes redacted"),
+    setting("Pause at night", "Battery", "quiet hours off from back on at schedule sleep"),
+    setting("Pause on Battery Saver", "Battery", "power"),
+    setting("Palette", "Look and feel", "colours theme accent"),
+    setting("Typeface", "Look and feel", "font"),
+    setting("Micrographics", "Look and feel", "dots field marks background"),
+    setting("AMOLED black", "Look and feel", "dark theme pure black"),
+    setting("Appearance", "Look and feel", "light dark mode"),
+    setting("Dominant hand", "Look and feel", "left right handed side one-handed"),
+    setting("Multicolour tiles", "Look and feel", "colours accents"),
+    setting("Reduce motion", "Look and feel", "animation springs"),
+    setting("Haptics", "Look and feel", "vibration"),
+    setting("System weather notification", "Weather", "open-meteo source"),
+    setting("Replay intro", "Intro", "onboarding welcome"),
+    setting("TAG", "About", "about version licence"),
+    tile("Discord calls", "Discord", "voice call"),
+    tile("Weather", "Weather", "temperature forecast city"),
+    tile("Streaks", "Streaks", "duolingo days"),
+    tile("Strava", "Strava", "run ride activity"),
+    tile("UPI credit", "UPI", "money payment rupee"),
+    tile("Download speed", "Download", "network"),
+    tile("Upload speed", "Upload", "network"),
+    tile("OTP codes", "OTP", "2fa code verification"),
+    tile("Print in progress", "Print", "3d printer"),
+    tile("Clipboard context", "Clipboard", "copy"),
+    tile("Events", "Events", "calendar countdown upcoming"),
+    tile("Earbuds", "Earbuds", "bluetooth headphones battery"),
+    tile("Sound mode", "Sound", "silent vibrate ring"),
+    tile("Song up next", "Music", "music playing ambient now"),
+    tile("ProtonVPN sessions", "Proton", "vpn"),
+    screen("Rules", SearchTarget.Rules, "builder custom regex pattern chip"),
+    screen("Inspect", SearchTarget.Inspect, "select text define wikipedia calculations colour clipboard"),
+    screen("Pin", SearchTarget.Pin, "keep a code up ongoing"),
+    screen("Meds", SearchTarget.Meds, "medicine dose reminder"),
+    screen("AI", SearchTarget.Ai, "model key rule helper assistant"),
+    screen("Moments", SearchTarget.Moments, "timer countdown"),
+    screen("Stats", SearchTarget.Stats, "count intercepted interceptions poster"),
+    screen("Logs", SearchTarget.Logs, "history decisions debug")
 )
 
 private fun hay(vararg s: String) = s.joinToString(" ").lowercase()
 
-/** One search box over the settings and screens, the user's rules, and the recent log. */
+/** One search box over the settings, the tiles, your rules and the recent log. A result goes straight to the thing it found. */
 @Composable
-fun SearchScreen(onBack: () -> Unit, onOpen: (SearchTarget) -> Unit) {
+fun SearchScreen(onBack: () -> Unit, onOpen: (SearchDest) -> Unit) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+
+    val logs = remember { runCatching { MicrotagLog.snapshot() }.getOrDefault(emptyList()) }
+    val labels = remember {
+        val pm = context.packageManager
+        logs.map { it.pkg }.distinct().associateWith { p ->
+            runCatching { pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString() }.getOrDefault(p.substringAfterLast('.'))
+        }
+    }
+    val rulesAll = remember { runCatching { UserRules.book(context).all() }.getOrDefault(emptyList()) }
 
     val q = query.trim().lowercase()
     val terms = q.split(Regex("\\s+")).filter { it.isNotEmpty() }
@@ -82,25 +156,32 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (SearchTarget) -> Unit) {
 
     val features = if (terms.isEmpty()) emptyList() else INDEX
         .filter { matches(hay(it.title, it.where, it.words)) }
-        .take(6).map { Hit(it.title, it.where, it.target) }
-    val rules = if (terms.isEmpty()) emptyList() else runCatching { UserRules.book(context).all() }.getOrDefault(emptyList())
+        .take(8).map { Hit(it.title, it.where, it.dest) }
+    val rules = if (terms.isEmpty()) emptyList() else rulesAll
         .filter { matches(hay(it.name, it.appLabel, it.pkg, it.pill)) }
-        .take(6).map { Hit(it.name.ifBlank { it.appLabel }, "Rule · " + it.appLabel, SearchTarget.Rules) }
-    val log = if (terms.isEmpty()) emptyList() else runCatching { MicrotagLog.snapshot() }.getOrDefault(emptyList())
-        .asReversed()
-        .filter { matches(hay(it.title, it.text, it.pkg, it.reason)) }
-        .take(6).map { Hit(it.title.ifBlank { it.pkg }, "Log · " + it.pkg, SearchTarget.Logs) }
+        .take(6).map { Hit(it.name.ifBlank { it.appLabel }, "Rule · " + it.appLabel, SearchDest(SearchTarget.Rules, ruleId = it.id)) }
+    // The log, grouped by app: a match on the app's name opens its whole log, a match on the words opens the log with them typed in.
+    val log = if (terms.isEmpty()) emptyList() else logs.groupBy { it.pkg }.mapNotNull { (pkg, es) ->
+        val label = labels[pkg] ?: pkg
+        val byApp = matches(hay(label, pkg))
+        val hits = if (byApp) es else es.filter { matches(hay(it.title, it.text, it.reason)) }
+        if (hits.isEmpty()) null else Triple(pkg, label, hits to byApp)
+    }.sortedByDescending { it.third.first.size }.take(6).map { (pkg, label, p) ->
+        val n = p.first.size
+        Hit(label, "Log · " + (if (n == 1) "1 entry" else "$n entries") + (if (p.second) "" else " with \u201C$query\u201D"),
+            SearchDest(SearchTarget.Logs, apps = setOf(pkg), query = if (p.second) "" else query.trim()))
+    }
 
     SubScreen(onBack, spacing = 10.dp) {
         FormGap(12)
         FormTitle("Search")
-        FormField(query, { query = it }, "Settings, rules, tiles, recent log", modifier = Modifier.focusRequester(focus))
+        FormField(query, { query = it }, "Settings, tiles, rules, recent log", modifier = Modifier.focusRequester(focus))
         if (terms.isEmpty()) {
-            FormCaption("Type to look through settings, tiles, your rules and the recent log.")
+            FormCaption("Type to look through settings, tiles, your rules and the recent log. A result opens the thing itself.")
         } else if (features.isEmpty() && rules.isEmpty() && log.isEmpty()) {
-            FormCaption("Nothing matches “$query”.")
+            FormCaption("Nothing matches \u201C$query\u201D.")
         } else {
-            Group("Settings and screens", features, onOpen)
+            Group("Settings, tiles and screens", features, onOpen)
             Group("Rules", rules, onOpen)
             Group("Log", log, onOpen)
         }
@@ -108,7 +189,7 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (SearchTarget) -> Unit) {
 }
 
 @Composable
-private fun Group(label: String, hits: List<Hit>, onOpen: (SearchTarget) -> Unit) {
+private fun Group(label: String, hits: List<Hit>, onOpen: (SearchDest) -> Unit) {
     if (hits.isEmpty()) return
     FormLabel(label)
     hits.forEach { h ->
@@ -117,7 +198,7 @@ private fun Group(label: String, hits: List<Hit>, onOpen: (SearchTarget) -> Unit
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
                 .background(TagColors.Surface)
-                .clickable { onOpen(h.target) }
+                .clickable { onOpen(h.dest) }
                 .padding(horizontal = 18.dp, vertical = 12.dp)
         ) {
             Text(h.title, maxLines = 1, overflow = TextOverflow.Ellipsis,

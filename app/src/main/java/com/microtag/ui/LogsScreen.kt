@@ -102,14 +102,20 @@ private fun dayLabel(ms: Long): String {
 }
 
 @Composable
-fun LogsScreen(onBack: () -> Unit, onBuildRule: (MicrotagLog.Entry) -> Unit = {}, onNotThis: (MicrotagLog.Entry) -> Unit = {}) {
+fun LogsScreen(
+    onBack: () -> Unit, onBuildRule: (MicrotagLog.Entry) -> Unit = {}, onNotThis: (MicrotagLog.Entry) -> Unit = {},
+    /** From a search result: the apps and words to start with. Opening with either shows every kind of entry, noise included. */
+    initialApps: Set<String> = emptySet(), initialQuery: String = ""
+) {
     val context = LocalContext.current
     var entries by remember { mutableStateOf(MicrotagLog.snapshot()) }
     var recording by remember { mutableStateOf(MicrotagLog.enabled) }
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(initialQuery) }
     // Ignored and Unchanged drown the real entries, so they start hidden. "All" brings them back.
-    var decisions by remember { mutableStateOf(Decision.values().toSet() - setOf(Decision.IGNORED, Decision.UNCHANGED)) }
-    var apps by remember { mutableStateOf(emptySet<String>()) }
+    var decisions by remember {
+        mutableStateOf(if (initialApps.isNotEmpty() || initialQuery.isNotBlank()) emptySet<Decision>() else Decision.values().toSet() - setOf(Decision.IGNORED, Decision.UNCHANGED))
+    }
+    var apps by remember { mutableStateOf(initialApps) }
     var expanded by remember { mutableStateOf(emptySet<Int>()) }
     var armed by remember { mutableStateOf(false) }
 

@@ -91,6 +91,9 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
@@ -237,6 +240,17 @@ fun DashboardScreen(
 
     val perms = rememberPermissions()
     val scroll = rememberScrollState()
+    // Arriving from a search result: scroll the tile into view once it has settled, ring it, then let go.
+    LaunchedEffect(Unit) {
+        if (SearchJump.tile == null) return@LaunchedEffect
+        try {
+            snapshotFlow { SearchJump.tileY }.first { it >= 0f }
+            delay(450)
+            val screenPx = context.resources.displayMetrics.heightPixels
+            scroll.animateScrollTo((scroll.value + SearchJump.tileY - screenPx * 0.3f).toInt().coerceAtLeast(0))
+            delay(2600)
+        } finally { SearchJump.tile = null; SearchJump.tileY = -1f }
+    }
     val hourly = remember(count) { todayHourCounts() }
     val togglePause: () -> Unit = {
         paused = !paused
@@ -492,6 +506,33 @@ fun DashboardScreen(
             if (momentsP > 0.01f) TileTone(1) {
                 MomentsTile(Modifier.cell(4f - momentsP, own + 2f, momentsP, 1f).containerBounds("screen-Moments", TagShapes.Pill), onOpenMoments)
             }
+            // A search result pointed at a tile: a lime ring round it, and its place so the page can scroll to it.
+            SearchJump.tile?.let { key ->
+                val r: FloatArray? = when (key) {
+                    "Discord" -> floatArrayOf(0f, 0f, 2f, 2f)
+                    "Weather" -> floatArrayOf(0f, 2f, 2f, 1f)
+                    "Streaks" -> floatArrayOf(0f, 3f + streakDrop, 2f + 2f * streakSlide, 1f)
+                    "Strava" -> floatArrayOf(2f, 2f, 2f, 2f)
+                    "UPI" -> floatArrayOf(0f, b, 2f, 1f)
+                    "Download" -> floatArrayOf(2f, b, 1f, 1f)
+                    "Upload" -> floatArrayOf(3f, b, 1f, 1f)
+                    "OTP" -> floatArrayOf(0f, b + 1f, 2f, 1f)
+                    "Print" -> floatArrayOf(2f, b + 1f, 2f, 1f)
+                    "Clipboard" -> floatArrayOf(0f, b + 2f, 2f, 1f)
+                    "Events" -> floatArrayOf(2f, b + 2f, 2f, 1f)
+                    "Earbuds" -> floatArrayOf(0f, b2, 2f, 2f)
+                    "Sound" -> floatArrayOf(2f, b2, 2f, 1f)
+                    "Music" -> floatArrayOf(0f, b3, 2f, 2f)
+                    "Proton" -> floatArrayOf(2f, b3, 2f, 2f)
+                    else -> null
+                }
+                if (r != null) Box(
+                    Modifier
+                        .cell(r[0], r[1], r[2], r[3], outset = 5.dp)
+                        .onGloballyPositioned { SearchJump.tileY = it.positionInRoot().y }
+                        .border(3.dp, TagColors.Lime, RoundedCornerShape(30.dp))
+                )
+            }
         }
         // Room for the last tiles to scroll clear of the floating buttons.
         Spacer(Modifier.height(190.dp))
@@ -499,7 +540,7 @@ fun DashboardScreen(
         // Pause scrim: matches the whole section, margins and gutters included.
         Box(Modifier.matchParentSize().graphicsLayer { alpha = dimAlpha }.background(TagColors.Black))
         }
-        EasterEgg()
+        EasterEgg(bottomSpace = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
       }
 
       MonolithOverlay(

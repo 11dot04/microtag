@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.ExposedDropdownMenu
 import com.microtag.R
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.widthIn
@@ -38,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
@@ -77,9 +77,12 @@ private data class PickApp(val pkg: String, val label: String)
 fun RulesScreen(onBack: () -> Unit, onOpenAi: () -> Unit, prefill: RulePrefill? = null) {
     val context = LocalContext.current
     // Coming from a log entry, the builder opens straight away on that app and notification.
+    // A search result can open one rule directly.
+    val jumpRule = remember { SearchJump.ruleId?.let { id -> UserRules.book(context).all().firstOrNull { it.id == id } }.also { SearchJump.ruleId = null } }
     var page by remember {
         mutableStateOf<RulesPage>(
             when {
+                jumpRule != null -> RulesPage.Build(jumpRule.pkg, jumpRule.appLabel, jumpRule)
                 // "Not this one" from the log: that rule opens with the notification as a must-not-match.
                 prefill?.ruleId != null -> UserRules.book(context).all().firstOrNull { it.id == prefill.ruleId }
                     ?.let { RulesPage.Build(it.pkg, it.appLabel, it) } ?: RulesPage.Build(prefill.pkg, prefill.label, null)
@@ -544,72 +547,10 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
                         materialBusy = false
                     }
                 }
-                var expanded by remember { mutableStateOf(false) }
-                var typed by remember { mutableStateOf(materialName.replace('_', ' ')) }
-                val suggested = remember(pkg, label, sample) { com.microtag.rules.MaterialIconIndex.suggest(label, pkg, sample?.title.orEmpty(), sample?.text.orEmpty()) }
-                // The chosen name sitting in the field is not a search: the whole list is offered again.
-                val query = if (typed == materialName.replace('_', ' ')) "" else typed
-                val found = remember(query) { com.microtag.rules.MaterialIconIndex.search(query) }
-                val fieldColors = androidx.compose.material3.ExposedDropdownMenuDefaults.textFieldColors(
-                    focusedContainerColor = TagColors.Surface, unfocusedContainerColor = TagColors.Surface,
-                    focusedTextColor = TagColors.White, unfocusedTextColor = TagColors.White, cursorColor = TagColors.Lime,
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                    focusedTrailingIconColor = TagColors.Outline, unfocusedTrailingIconColor = TagColors.Outline,
-                    focusedPlaceholderColor = TagColors.Dim, unfocusedPlaceholderColor = TagColors.Dim
+                MaterialIconPicker(
+                    label = label, pkg = pkg, sampleTitle = sample?.title.orEmpty(), sampleText = sample?.text.orEmpty(),
+                    materialName = materialName, status = materialStatus, onChoose = { choose(it) }
                 )
-                // A Material 3 exposed dropdown: type in plain words, pick from a menu that floats over the page and moves nothing.
-                androidx.compose.material3.ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-                    androidx.compose.material3.TextField(
-                        value = typed, onValueChange = { typed = it; expanded = true },
-                        modifier = Modifier.fillMaxWidth().menuAnchor(androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable),
-                        singleLine = true, shape = RoundedCornerShape(18.dp), colors = fieldColors,
-                        textStyle = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = TagColors.White),
-                        placeholder = { Text("Say what it is: car, money, parcel…", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = TagColors.Dim)) },
-                        trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }
-                    )
-                    ExposedDropdownMenu(
-                        expanded = expanded, onDismissRequest = { expanded = false },
-                        shape = RoundedCornerShape(20.dp), containerColor = TagColors.Surface
-                    ) {
-                        @Composable
-                        fun Header(t: String) = Text(
-                            t.uppercase(), Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp),
-                            style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.2.sp, color = TagColors.Outline)
-                        )
-                        @Composable
-                        fun Item(e: com.microtag.rules.MaterialIconIndex.Entry) = androidx.compose.material3.DropdownMenuItem(
-                            text = {
-                                Column {
-                                    Text(e.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.White))
-                                    Text(e.words, maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono)
-                                }
-                            },
-                            onClick = { typed = e.label; expanded = false; choose(e.name) },
-                            trailingIcon = if (materialName == e.name) { { Text("✓", style = TextStyle(fontSize = 16.sp, color = TagColors.Lime)) } } else null
-                        )
-                        if (query.isBlank()) {
-                            if (suggested.isNotEmpty()) {
-                                Header("For this notification")
-                                suggested.forEach { Item(it) }
-                                Header("All icons")
-                            }
-                            com.microtag.rules.MaterialIconIndex.ALL.take(60).forEach { Item(it) }
-                            Header("Type a word to narrow it down")
-                        } else {
-                            found.take(40).forEach { Item(it) }
-                            val raw = query.trim().lowercase().replace(' ', '_')
-                            if (found.isEmpty()) Header("Nothing matches those words")
-                            if (com.microtag.rules.MaterialIcons.valid(raw) && found.none { it.name == raw }) {
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text("Use the exact name “$raw”", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.Lime)) },
-                                    onClick = { typed = raw.replace('_', ' '); expanded = false; choose(raw) }
-                                )
-                            }
-                        }
-                    }
-                }
-                materialStatus?.let { FormCaption(it) }
-                    ?: FormCaption(if (materialName.isBlank()) "The icon is fetched from Google’s Material Symbols once and kept on this phone. It is not part of the app." else "Saved on this phone: $materialName.")
             }
             FormLabel("Stays up")
             FormWrap { listOf(10, 15, 30, 60, 0).forEach { s -> FormChoice(if (s == 0) "Until gone" else "$s s", timeout == s, { timeout = s }) } }
@@ -717,11 +658,15 @@ private fun Collapsible(title: String, open: Boolean, onToggle: () -> Unit, cont
             TagIcon(R.drawable.ic_chevron_right, TagColors.Lime, Modifier.rotate(if (open) 90f else 0f), 22.dp)
         }
         Reveal(open) {
-            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-                Box(Modifier.width(2.dp).fillMaxHeight().background(TagColors.Dim))
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
-            }
+            // The rule down the left is drawn behind the column. (Measuring the column's height first would crash: the segmented
+            // buttons inside cannot be measured ahead of time.)
+            val rule = TagColors.Dim
+            Column(
+                Modifier.fillMaxWidth()
+                    .drawBehind { drawLine(rule, androidx.compose.ui.geometry.Offset(1.dp.toPx(), 0f), androidx.compose.ui.geometry.Offset(1.dp.toPx(), size.height), strokeWidth = 2.dp.toPx()) }
+                    .padding(start = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) { content() }
         }
     }
 }

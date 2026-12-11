@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -77,16 +78,26 @@ fun FloatingMenu(onSettings: () -> Unit, onStats: () -> Unit, onLogs: () -> Unit
                 .padding(bottom = bottom + 16.dp)
                 .height(BUTTON)
                 .clip(pill)
-                .background(Color.White.copy(alpha = 0.12f))
-                .border(1.dp, Color.White.copy(alpha = 0.22f), pill)
+                // Glass: lighter at the top where it catches the light, a bright rim fading round the edge, and a thin inner glow.
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.08f))))
+                .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.22f))), pill)
+                .drawBehind {
+                    val inset = 1.5.dp.toPx()
+                    drawRoundRect(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent), endY = size.height * 0.45f),
+                        topLeft = Offset(inset, inset), size = androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height - 2 * inset),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2 - inset),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())
+                    )
+                }
                 .clickable { view.tick(Tick.Press); open = false; onSearch() }
                 .semantics { contentDescription = "Search" }
                 .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            TagIcon(R.drawable.ic_search, TagColors.White.copy(alpha = 0.7f), size = 22.dp)
-            Text("Search", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = TagColors.White.copy(alpha = 0.6f)))
+            TagIcon(R.drawable.ic_search, TagColors.White.copy(alpha = 0.85f), size = 22.dp)
+            Text("Search", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = TagColors.White.copy(alpha = 0.75f)))
         }
         Column(
             Modifier.align(TagHand.major).padding(horizontal = 20.dp).padding(bottom = bottom + 16.dp),
