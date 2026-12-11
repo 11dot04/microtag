@@ -272,7 +272,7 @@ fun MonolithPoster(
                 MicroKatakana(if (paused) "オフライン" else "オンライン", color = TagColors.Outline)
             }
             MicroLayerCaption(
-                "Listener — " + (if (paused) "Disengaged" else "Engaged"),
+                "Listener — " + (if (paused) "Idle" else "Active"),
                 "Today " + today.toString().padStart(2, '0') + " | Peak " + (peakHour?.let { "%02dH".format(it) } ?: "--")
             )
         }

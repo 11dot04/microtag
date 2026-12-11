@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
  *
  * One AGSL shader on the whole scrolling layer. Each pixel's blur radius depends only on how far down it is: full for
  * the first [holdPx] from the top, easing to nothing by [bandPx]. Below that it is a single sample, so the cost is
- * small. Needs Android 13 (AGSL); older versions get a short gradient instead (see DashboardScreen).
+ * small. The bottom edge works the same way, mirrored. Needs Android 13 (AGSL); older versions get a short gradient instead (see DashboardScreen).
  */
 object ProgressiveBlur {
     private const val AGSL = """
@@ -21,9 +21,16 @@ uniform float holdPx;
 uniform float bandPx;
 uniform float maxR;
 uniform float strength;
+uniform float heightPx;
+uniform float botHoldPx;
+uniform float botBandPx;
+uniform float botStrength;
 half4 main(float2 p) {
-    float t = 1.0 - smoothstep(holdPx, bandPx, p.y);
-    float r = maxR * t * strength;
+    // The top edge (strength: the docked numeral) and the bottom edge (botStrength: the search bar) blur by their own bands.
+    float tt = (1.0 - smoothstep(holdPx, bandPx, p.y)) * strength;
+    float tb = (1.0 - smoothstep(botHoldPx, botBandPx, heightPx - p.y)) * botStrength;
+    float t = max(tt, tb);
+    float r = maxR * t;
     half4 c = content.eval(p);
     if (r < 0.6) return c;
     // Each pixel turns its sample pattern by a different amount (interleaved gradient noise), so a coarse pattern
@@ -41,7 +48,7 @@ half4 main(float2 p) {
         ws += w;
     }
     half4 b = acc / ws;
-    return b * (1.0 - 0.3 * t * strength);
+    return b * (1.0 - 0.3 * tt) * (1.0 - 0.12 * tb);
 }
 """
 
@@ -50,12 +57,20 @@ half4 main(float2 p) {
     fun newShader(): RuntimeShader? = if (supported) RuntimeShader(AGSL) else null
 
     /** Sets the effect on a layer. [strength] is 0 (nothing) to 1 (full). */
-    fun apply(scope: GraphicsLayerScope, shader: RuntimeShader, holdPx: Float, bandPx: Float, maxRadiusPx: Float, strength: Float) {
-        if (strength <= 0.001f) { scope.renderEffect = null; return }
+    fun apply(
+        scope: GraphicsLayerScope, shader: RuntimeShader, holdPx: Float, bandPx: Float, maxRadiusPx: Float, strength: Float,
+        /** The bottom edge: blur is full at the very bottom and eases out over [botBandPx]; [botStrength] 0 turns it off. */
+        botHoldPx: Float = 0f, botBandPx: Float = 1f, botStrength: Float = 0f
+    ) {
+        if (strength <= 0.001f && botStrength <= 0.001f) { scope.renderEffect = null; return }
         shader.setFloatUniform("holdPx", holdPx)
         shader.setFloatUniform("bandPx", bandPx)
         shader.setFloatUniform("maxR", maxRadiusPx)
         shader.setFloatUniform("strength", strength)
+        shader.setFloatUniform("heightPx", scope.size.height)
+        shader.setFloatUniform("botHoldPx", botHoldPx)
+        shader.setFloatUniform("botBandPx", botBandPx)
+        shader.setFloatUniform("botStrength", botStrength)
         scope.renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
     }
 }

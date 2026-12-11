@@ -35,7 +35,7 @@ import com.microtag.meds.MedScheduler
 import com.microtag.rules.RuleEngine
 import com.microtag.shizuku.ShizukuBridge
 
-private enum class Screen { Onboarding, Dashboard, Inspect, Priority, Pin, Moments, Rules, Meds, Ai, Settings, Stats, Logs }
+private enum class Screen { Onboarding, Dashboard, Inspect, Priority, Pin, Moments, Rules, Meds, Ai, Settings, Stats, Logs, Search }
 
 /** Screens opened from a dashboard tile that grow out of it. Matches the keys on the tiles. */
 private fun containerKey(s: Screen): String? = when (s) {
@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
                             fun origin(screen: Screen) = when (screen) {
                                 Screen.Stats -> TransformOrigin(if (TagHand.right) 0.15f else 0.85f, 0.78f)      // the numeral
                                 Screen.Settings -> TransformOrigin(if (TagHand.right) 0.9f else 0.1f, 0.82f)   // the floating gear
+                                Screen.Search -> TransformOrigin(if (TagHand.right) 0.4f else 0.6f, 0.95f)    // the search pill
                                 Screen.Logs -> TransformOrigin(if (TagHand.right) 0.9f else 0.1f, 0.86f)       // the floating menu
                                 Screen.Inspect -> TransformOrigin(0.80f, 0.72f)    // the Inspect tiles
                                 Screen.Priority -> TransformOrigin(0.30f, 0.30f)   // the button on Inspect
@@ -148,6 +149,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenSettings = { screen = Screen.Settings },
                                 onOpenStats = { screen = Screen.Stats },
                                 onOpenLogs = { screen = Screen.Logs },
+                                onOpenSearch = { screen = Screen.Search },
                                 onBackdropChange = { dashboardLight = it }
                             )
                             Screen.Inspect -> InspectScreen(onBack = { screen = Screen.Dashboard }, onOpenPriority = { screen = Screen.Priority })
@@ -173,6 +175,22 @@ class MainActivity : ComponentActivity() {
                                     val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(e.pkg, 0)).toString() }.getOrDefault(e.pkg)
                                     rulePrefill = RulePrefill(e.pkg, label, e.title, e.text)
                                     screen = Screen.Rules
+                                }
+                            )
+                            Screen.Search -> SearchScreen(
+                                onBack = { screen = Screen.Dashboard },
+                                onOpen = { t ->
+                                    screen = when (t) {
+                                        SearchTarget.Settings -> Screen.Settings
+                                        SearchTarget.Inspect -> Screen.Inspect
+                                        SearchTarget.Pin -> Screen.Pin
+                                        SearchTarget.Moments -> Screen.Moments
+                                        SearchTarget.Rules -> { rulePrefill = null; Screen.Rules }
+                                        SearchTarget.Meds -> Screen.Meds
+                                        SearchTarget.Ai -> { aiBack = Screen.Dashboard; Screen.Ai }
+                                        SearchTarget.Stats -> Screen.Stats
+                                        SearchTarget.Logs -> Screen.Logs
+                                    }
                                 }
                             )
                             Screen.Settings -> SettingsScreen(

@@ -12,6 +12,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,7 +53,7 @@ private val OPEN_HEIGHT = 136.dp
  * Open: the settings circle grows into a capsule holding Stats and Logs, and the two menu bars cross into a close mark.
  */
 @Composable
-fun FloatingMenu(onSettings: () -> Unit, onStats: () -> Unit, onLogs: () -> Unit) {
+fun FloatingMenu(onSettings: () -> Unit, onStats: () -> Unit, onLogs: () -> Unit, onSearch: () -> Unit = {}) {
     val view = LocalView.current
     var open by remember { mutableStateOf(false) }
     val p by animateFloatAsState(if (open) 1f else 0f, TagMotion.spatial(), label = "menu")
@@ -61,6 +67,27 @@ fun FloatingMenu(onSettings: () -> Unit, onStats: () -> Unit, onLogs: () -> Unit
         if (open) Box(
             Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { open = false }
         )
+        // The search pill: frosted glass over the blurred foot, level with the menu button, spanning to the far edge.
+        val pill = RoundedCornerShape(BUTTON / 2)
+        Row(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(start = if (TagHand.right) 20.dp else 92.dp, end = if (TagHand.right) 92.dp else 20.dp)
+                .padding(bottom = bottom + 16.dp)
+                .height(BUTTON)
+                .clip(pill)
+                .background(Color.White.copy(alpha = 0.12f))
+                .border(1.dp, Color.White.copy(alpha = 0.22f), pill)
+                .clickable { view.tick(Tick.Press); open = false; onSearch() }
+                .semantics { contentDescription = "Search" }
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            TagIcon(R.drawable.ic_search, TagColors.White.copy(alpha = 0.7f), size = 22.dp)
+            Text("Search", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = TagColors.White.copy(alpha = 0.6f)))
+        }
         Column(
             Modifier.align(TagHand.major).padding(horizontal = 20.dp).padding(bottom = bottom + 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

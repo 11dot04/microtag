@@ -153,6 +153,7 @@ fun DashboardScreen(
     onOpenSettings: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenLogs: () -> Unit,
+    onOpenSearch: () -> Unit = {},
     onBackdropChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
@@ -325,13 +326,16 @@ fun DashboardScreen(
       val blurMax = with(density) { 7.dp.toPx() }
       val blurBand = dockBarPx + with(density) { 28.dp.toPx() }
       val shortFadePx = with(density) { 24.dp.toPx() }
+      // The foot: the same blur, mirrored, under the search bar and the floating buttons.
+      val navPx = with(density) { WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().toPx() }
+      val footBand = navPx + with(density) { 150.dp.toPx() }
       Column(
           Modifier
               .fillMaxSize()
               .graphicsLayer {
                   compositingStrategy = CompositingStrategy.Offscreen
                   val p = (scroll.value / collapse).coerceIn(0f, 1f)
-                  if (blurShader != null) ProgressiveBlur.apply(this, blurShader, dockBarPx * 0.55f, blurBand, blurMax, p)
+                  if (blurShader != null) ProgressiveBlur.apply(this, blurShader, dockBarPx * 0.55f, blurBand, blurMax, p, navPx, footBand, 1f)
               }
               .drawWithContent {
                   drawContent()
@@ -513,9 +517,10 @@ fun DashboardScreen(
               .align(Alignment.BottomCenter)
               .fillMaxWidth()
               .height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 150.dp)
-              .background(Brush.verticalGradient(listOf(Color.Transparent, TagColors.Black)))
+              // With the blur the scrim is only a light veil, so the search bar still reads as glass; without it, a full fade.
+              .background(Brush.verticalGradient(listOf(Color.Transparent, TagColors.Black.copy(alpha = if (blurShader != null) 0.55f else 1f))))
       )
-      FloatingMenu(onSettings = onOpenSettings, onStats = onOpenStats, onLogs = onOpenLogs)
+      FloatingMenu(onSettings = onOpenSettings, onStats = onOpenStats, onLogs = onOpenLogs, onSearch = onOpenSearch)
     }
 
     when (sheet) {

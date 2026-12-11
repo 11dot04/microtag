@@ -145,16 +145,6 @@ private val Blocks = listOf(
         )
     ),
     TipBlockSpec(
-        "Screenshots",
-        listOf(
-            InspectTip(
-                R.drawable.ic_inspect_define, "Screenshot Inspect",
-                "Share a screenshot to Microtag from your gallery or screenshot preview. Everything it can read is outlined: UPI ids, amounts, dates, IFSC codes, links, food and QR codes. Tap an outline for its card, or tap any word to inspect it.",
-                "ryan@oksbi", chip = "Google Pay"
-            )
-        )
-    ),
-    TipBlockSpec(
         "Colour",
         listOf(
             InspectTip(
