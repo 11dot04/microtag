@@ -45,7 +45,7 @@ Every tile on the dashboard is a toggle. Lime means on, a chevron means the tile
 
 ### Inspect
 
-Select text in any app, choose **Microtag** in the text toolbar, and get a helpful result: definitions, colour swatches, unit and currency conversions, in-line arithmetic, and timespans. There's also an Inspect path for screenshots, using on-device ML Kit text recognition.
+Select text in any app, choose **Microtag** in the text toolbar, and get a helpful result: definitions, colour swatches, unit and currency conversions, in-line arithmetic, and timespans.
 
 Inspect is a side feature rather than a Live Update, so it is always on.
 
@@ -65,7 +65,7 @@ TAG works without it. With it, TAG can:
 
 - Almost everything happens on your device.
 - The only network requests are **Wikipedia and dictionary lookups** for Inspect, and the **Material icon** you pick in the Rules builder, which is downloaded once from Google's public icon repository.
-- Screenshot Inspect uses **ML Kit on-device**. Images never leave your phone.
+- Screenshot Inspect is switched off in this version. When it returns it will use **ML Kit on-device**, so images never leave your phone.
 - **No analytics. No accounts. No ads.**
 
 ### Permissions
@@ -108,6 +108,12 @@ Beyond the built-in parsers, TAG reads `assets/custom_rules.json`. Each entry ma
 - `icon_name` is a drawable name; leave it out for the default bolt.
 - `timeout_seconds` of `0` means the chip lives as long as the source notification.
 - `tile` ties the rule to a dashboard toggle, so it switches off with it. An unknown tile name drops the rule.
+
+## Roadmap
+
+- **Screenshot Inspect, second try.** A first version (share a screenshot, outline what it can read, tap for a card) shipped in the code but is switched off: its flow is weaker than Circle to Search and it misses some clearly readable data. The code is still in `inspect/ImageInspectActivity.kt` and `inspect/ScreenshotScan.kt`, but nothing in the app reaches it. The plan is a flow closer to Circle to Search, and a better detector pass over what the OCR finds.
+- Hybrid post-quantum APK signing for Android 17 (see `docs/RELEASING.md`).
+- Hiding the original notification with Shizuku, once there is a way to do it that does not stop its updates.
 
 ## Building
 
