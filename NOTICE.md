@@ -18,8 +18,8 @@ Under the **SIL Open Font License 1.1** (full text in [docs/licenses/MonomaniacO
 
 Other fonts:
 
-- **GFS Didot**: Copyright 2001 Takis Katsoulidis and George D. Matthiopoulos, Greek Font Society, <http://www.greekfontsociety-gfs.gr>.
-- **Ornable**: Copyright 2023 Casloop Studio.
+- **Gloock**: Copyright 2022 The Gloock Project Authors (Duarte Pinto), SIL Open Font Licence 1.1.
+- **Redaction 35**: Copyright Titus Kaphar and Reed Reimer, Chris Sherron (Redaction), SIL Open Font Licence 1.1. Check the licence file in the download and correct this line if it differs.
 
 ## Downloaded when used
 
