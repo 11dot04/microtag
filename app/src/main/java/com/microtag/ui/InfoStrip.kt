@@ -30,9 +30,7 @@ import androidx.compose.ui.unit.sp
 
 /**
  * The divider between the main screen's numeral and the tiles, for palettes that have a highlight colour (Graphite's
- * orange). Graphite's oddity: the strip is a product label. Everything it could say is already on the numeral, so it
- * says nothing useful, quietly: a line of regulatory-style text and a small conformity-style glyph on the right.
- * Static on purpose; no scrolling.
+ * orange). Graphite's oddity: the strip is a product label, a line of regulatory-style text.
  */
 @Composable
 fun InfoStrip(modifier: Modifier = Modifier) {
@@ -72,7 +70,7 @@ fun InfoStrip(modifier: Modifier = Modifier) {
             style = label.copy(color = colour)
         )
         Spacer(Modifier.width(10.dp))
-        // Takes the room that is left and clips, so a narrow screen can never push it into the mark.
+        // Takes the room that is left and clips on a narrow screen.
         Text(
             "USER-SERVICEABLE PARTS INSIDE",
             modifier = Modifier.weight(1f),
@@ -81,13 +79,6 @@ fun InfoStrip(modifier: Modifier = Modifier) {
             overflow = TextOverflow.Clip,
             style = label
         )
-        Spacer(Modifier.width(10.dp))
-        // The maker's mark, stamped where a regulatory mark would go. (Not a CE mark: that is a legal declaration, and this isn't one.)
-        androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(com.microtag.R.drawable.ic_tag_wordmark),
-            contentDescription = null,
-            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(ink),
-            modifier = Modifier.height(11.dp).aspectRatio(778f / 293f)
-        )
     }
 }
+
