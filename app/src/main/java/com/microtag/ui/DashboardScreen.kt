@@ -501,7 +501,7 @@ fun DashboardScreen(
         // Pause scrim: matches the whole section, margins and gutters included.
         Box(Modifier.matchParentSize().graphicsLayer { alpha = dimAlpha }.background(TagColors.Black))
         }
-        EasterEgg(bottomSpace = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
+        EasterEgg(bottomSpace = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
       }
 
       MonolithOverlay(
