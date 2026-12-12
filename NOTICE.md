@@ -18,8 +18,8 @@ Under the **SIL Open Font License 1.1** (full text in [docs/licenses/MonomaniacO
 
 Other fonts:
 
-- **Gloock**: Copyright 2022 The Gloock Project Authors (Duarte Pinto), SIL Open Font Licence 1.1.
-- **Redaction 35**: Copyright Titus Kaphar and Reed Reimer, Chris Sherron (Redaction), SIL Open Font Licence 1.1. Check the licence file in the download and correct this line if it differs.
+- **Gloock**: Copyright 2022 The Gloock Project Authors (<https://github.com/duartp/gloock>), SIL Open Font License 1.1.
+- **Redaction 35**: Copyright 2019 The Redaction Project Authors (<https://github.com/jeremymickel/Redaction>), SIL Open Font License 1.1.
 
 ## Downloaded when used
 
