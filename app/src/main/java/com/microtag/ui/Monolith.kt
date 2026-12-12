@@ -132,6 +132,12 @@ private const val CONTROLS_DP = 92f
 private const val MARK_TURN = -75f
 /** Rough height of the annotation text block, in dp, so the small mark can sit just under it. Tune to taste. */
 private const val TEXT_BLOCK_DP = 135f
+/**
+ * The least vertical room the annotation column and the small mark under it need, in dp. A short numeral (a count
+ * of one or two digits) is shorter than that, so the poster is never made shorter than this: the column would
+ * otherwise run off its foot and over the tiles.
+ */
+private const val META_SPAN_DP = 215f
 
 /** The hero numeral's typeface: res/font/style.ttf. Swap the file, never the name. */
 private fun heroTypeface(context: android.content.Context): Typeface? = ResourcesCompat.getFont(context, R.font.style)
@@ -167,19 +173,20 @@ private fun fitSize(
  * annotation column and the marks need.
  */
 fun monolithPosterHeightPx(
-    typeface: Typeface?, count: Int, wPx: Float, margin: Float, bottomMargin: Float, controlsBottom: Float
+    typeface: Typeface?, count: Int, wPx: Float, margin: Float, bottomMargin: Float, controlsBottom: Float,
+    metaSpan: Float
 ): Float {
     val ink = numeralInk(typeface, count.toString())
     val l100 = (ink.right - ink.left).toFloat().coerceAtLeast(1f)
     val h100 = (ink.bottom - ink.top).toFloat().coerceAtLeast(1f)
     val size = (wPx * NUMERAL_THICK - margin).coerceAtLeast(1f) / h100 * 100f
-    val hugging = controlsBottom + wPx * NUMERAL_TOP_GAP + l100 * size / 100f + bottomMargin
+    val hugging = controlsBottom + wPx * NUMERAL_TOP_GAP + max(l100 * size / 100f, metaSpan) + bottomMargin
     return max(hugging, controlsBottom + wPx * 0.9f)
 }
 
 /** The poster height that hugs the numeral, so the dashboard can cap the poster there and let the tiles come up. */
 fun monolithHugHeight(context: android.content.Context, count: Int, wPx: Float, density: androidx.compose.ui.unit.Density, statusTop: Dp): Dp = with(density) {
-    monolithPosterHeightPx(heroTypeface(context), count, wPx, 20.dp.toPx(), 28.dp.toPx(), (statusTop + CONTROLS_DP.dp).toPx()).toDp()
+    monolithPosterHeightPx(heroTypeface(context), count, wPx, 20.dp.toPx(), 28.dp.toPx(), (statusTop + CONTROLS_DP.dp).toPx(), META_SPAN_DP.dp.toPx()).toDp()
 }
 
 /** Where the numeral sits in the poster state (rotated -90°, starting at the bottom-left and reading upward). */
@@ -245,7 +252,9 @@ fun MonolithPoster(
         val gutter = with(density) { 16.dp.toPx() }
         val metaX = if (right) geo.x0 + gutter else margin + ruler
         val metaEnd = if (right) wPx - margin - ruler else wPx - margin - geo.capH - gutter
-        val metaTop = geo.y0 - geo.length
+        val captionTop = geo.y0 - geo.length
+        // A short numeral still gets the column's full height, so the column ends at the foot and not below it.
+        val metaTop = geo.y0 - max(geo.length, with(density) { META_SPAN_DP.dp.toPx() })
         val metaWidth = with(density) { (metaEnd - metaX).coerceAtLeast(60f).toDp() }
         val peakHour = hourly.indices.maxByOrNull { hourly[it] }?.takeIf { hourly[it] > 0 }
         if (!TagColors.MicroOn) {
@@ -254,7 +263,7 @@ fun MonolithPoster(
                 "INTERCEPTIONS SO FAR", with(density) { geo.length.toDp() },
                 Modifier.offset {
                     val x = if (right) geo.x0 + 12.dp.toPx() else wPx - margin - geo.capH - 34.dp.toPx()
-                    IntOffset(x.roundToInt(), metaTop.roundToInt())
+                    IntOffset(x.roundToInt(), captionTop.roundToInt())
                 },
                 ink
             )
@@ -707,7 +716,7 @@ fun MonolithOverlay(
                 path.transform(matrix)
             }
             val numeralFoot = posterPx - bottomMargin
-            val numeralTop = numeralFoot - l100 * s0 / 100f
+            val numeralTop = numeralFoot - max(l100 * s0 / 100f, META_SPAN_DP.dp.toPx())
             val textBottom = numeralTop + TEXT_BLOCK_DP.dp.toPx()
             // where the annotation column starts (same rule as MonolithPoster), so the small mark lines up with it
             val metaX = if (right) margin + capH + 16.dp.toPx() else margin + 54.dp.toPx()

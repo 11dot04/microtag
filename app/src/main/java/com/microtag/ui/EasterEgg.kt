@@ -97,7 +97,7 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val w = maxWidth
-        val h = maxOf(w * 0.92f, 410.dp)
+        val h = maxOf(w * 0.92f, 400.dp)
 
         Box(
             Modifier
@@ -117,14 +117,14 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
             Canvas(Modifier.fillMaxSize()) {
                 val mark = 3.dp.toPx()
                 val markColor = lerp(Poster, TagColors.White, 0.2f)
-                for ((cx, cy) in listOf(0.33f to 0.24f, 0.74f to 0.24f, 0.74f to 0.50f, 0.74f to 0.74f)) {
+                for ((cx, cy) in listOf(0.33f to 0.24f, 0.91f to 0.24f, 0.91f to 0.50f, 0.91f to 0.74f)) {
                     val x = size.width * cx
                     val y = size.height * cy
                     drawLine(markColor, Offset(x - mark, y - mark), Offset(x + mark, y + mark), 1.dp.toPx())
                     drawLine(markColor, Offset(x - mark, y + mark), Offset(x + mark, y - mark), 1.dp.toPx())
                 }
                 val ring = Stroke(1.dp.toPx())
-                for ((fx, fy) in listOf(0.88f to 0.18f, 0.74f to 0.56f, 0.74f to 0.64f, 0.02f to 0.40f)) {
+                for ((fx, fy) in listOf(0.88f to 0.18f, 0.91f to 0.58f, 0.91f to 0.66f, 0.02f to 0.52f)) {
                     drawCircle(TagColors.White, 5.dp.toPx(), Offset(size.width * fx, size.height * fy), style = ring)
                 }
                 // Dim checker strips down the left edge.
@@ -146,101 +146,105 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
                 strip(size.height * 0.14f, 12.dp.toPx())
             }
 
-            // Accent checker swatch and the small wordmark.
-            val swatchTop = h * 0.15f
-            Canvas(Modifier.padding(start = 20.dp, top = swatchTop).size(28.dp, 24.dp)) {
-                val cell = 4.dp.toPx()
-                var row = 0
-                var yy = 0f
-                while (yy < size.height) {
-                    var col = 0
-                    var xx = 0f
-                    while (xx < size.width) {
-                        if ((row + col) % 2 == 0) drawRect(TagColors.Lime, Offset(xx, yy), Size(cell, cell))
-                        xx += cell; col++
+            // Everything above the metadata is one stack with fixed gaps, so nothing can land on anything else
+            // however short the poster is. The poster's height has a floor that fits the whole stack.
+            Column(Modifier.padding(top = 56.dp)) {
+                Canvas(Modifier.padding(start = 20.dp).size(28.dp, 24.dp)) {
+                    val cell = 4.dp.toPx()
+                    var row = 0
+                    var yy = 0f
+                    while (yy < size.height) {
+                        var col = 0
+                        var xx = 0f
+                        while (xx < size.width) {
+                            if ((row + col) % 2 == 0) drawRect(TagColors.Lime, Offset(xx, yy), Size(cell, cell))
+                            xx += cell; col++
+                        }
+                        yy += cell; row++
                     }
-                    yy += cell; row++
                 }
-            }
-            Image(
-                painter = painterResource(R.drawable.ic_tag_wordmark),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(TagColors.White),
-                modifier = Modifier.padding(start = 20.dp, top = swatchTop + 32.dp).width(72.dp)
-            )
+                Image(
+                    painter = painterResource(R.drawable.ic_tag_wordmark),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(TagColors.White),
+                    modifier = Modifier.padding(start = 20.dp, top = 8.dp).width(72.dp)
+                )
 
-            // The accent bar: build number, namespace, status.
-            Row(
-                Modifier
-                    .padding(top = h * 0.29f)
-                    .fillMaxWidth(0.78f)
-                    .height(28.dp)
-                    .drawBehind {
-                        drawRect(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    TagColors.Lime,
-                                    lerp(TagColors.Lime, Color.White, 0.28f),
-                                    TagColors.Lime,
-                                    lerp(TagColors.Lime, Color.Black, 0.22f),
-                                    TagColors.Lime
+                Spacer(Modifier.height(18.dp))
+                // The accent bar: build number, namespace, status.
+                Row(
+                    Modifier
+                        .fillMaxWidth(0.78f)
+                        .height(28.dp)
+                        .drawBehind {
+                            drawRect(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        TagColors.Lime,
+                                        lerp(TagColors.Lime, Color.White, 0.28f),
+                                        TagColors.Lime,
+                                        lerp(TagColors.Lime, Color.Black, 0.22f),
+                                        TagColors.Lime
+                                    )
                                 )
                             )
-                        )
-                        val rnd = Random(11)
-                        repeat(420) {
-                            drawRect(
-                                Color.Black.copy(alpha = 0.07f),
-                                Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height),
-                                Size(1.2.dp.toPx(), 1.2.dp.toPx())
-                            )
+                            val rnd = Random(11)
+                            repeat(420) {
+                                drawRect(
+                                    Color.Black.copy(alpha = 0.07f),
+                                    Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height),
+                                    Size(1.2.dp.toPx(), 1.2.dp.toPx())
+                                )
+                            }
+                        }
+                        .padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(build, style = mono(10, TagColors.OnLime))
+                    Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(1.dp).background(TagColors.OnLime.copy(alpha = 0.7f)))
+                    Text("COM.MICROTAG", style = mono(10, TagColors.OnLime))
+                    Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(1.dp).background(TagColors.OnLime.copy(alpha = 0.7f)))
+                    Text("V$versionName", style = mono(10, TagColors.OnLime))
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        Modifier
+                            .size(10.dp)
+                            .graphicsLayer { alpha = blink }
+                            .border(1.dp, TagColors.OnLime, CircleShape)
+                    )
+                }
+
+                Spacer(Modifier.height(20.dp))
+                // Palette readout, three columns like a spec sheet.
+                Row(
+                    Modifier.padding(start = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(w * 0.12f)
+                ) {
+                    val dark = if (TagColors.IsLight) TagColors.White else TagColors.Black
+                    val light = if (TagColors.IsLight) TagColors.Black else TagColors.White
+                    listOf("ACCENT" to TagColors.Lime, "INK" to dark, "PAPER" to light).forEach { (name, color) ->
+                        val (hex, rgb) = color.hexParts()
+                        Column {
+                            Box(Modifier.size(10.dp, 2.dp).background(TagColors.White))
+                            Spacer(Modifier.height(5.dp))
+                            Text(name, style = mono(8, Faint))
+                            Text(hex, style = mono(8, Faint))
+                            Text(rgb, style = mono(8, Faint))
                         }
                     }
-                    .padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(build, style = mono(10, TagColors.OnLime))
-                Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(1.dp).background(TagColors.OnLime.copy(alpha = 0.7f)))
-                Text("COM.MICROTAG", style = mono(10, TagColors.OnLime))
-                Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(1.dp).background(TagColors.OnLime.copy(alpha = 0.7f)))
-                Text("V$versionName", style = mono(10, TagColors.OnLime))
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    Modifier
-                        .size(10.dp)
-                        .graphicsLayer { alpha = blink }
-                        .border(1.dp, TagColors.OnLime, CircleShape)
-                )
-            }
+                }
 
-            // Palette readout, three columns like a spec sheet.
-            val paletteTop = h * 0.42f
-            Row(
-                Modifier.padding(start = 20.dp, top = paletteTop),
-                horizontalArrangement = Arrangement.spacedBy(w * 0.12f)
-            ) {
-                val dark = if (TagColors.IsLight) TagColors.White else TagColors.Black
-                val light = if (TagColors.IsLight) TagColors.Black else TagColors.White
-                listOf("ACCENT" to TagColors.Lime, "INK" to dark, "PAPER" to light).forEach { (name, color) ->
-                    val (hex, rgb) = color.hexParts()
-                    Column {
-                        Box(Modifier.size(10.dp, 2.dp).background(TagColors.White))
-                        Spacer(Modifier.height(5.dp))
-                        Text(name, style = mono(8, Faint))
-                        Text(hex, style = mono(8, Faint))
-                        Text(rgb, style = mono(8, Faint))
+                Spacer(Modifier.height(12.dp))
+                // Supporting colours of the palette, if it has any.
+                if (TagColors.Extras.isNotEmpty()) {
+                    Row(
+                        Modifier.padding(start = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        TagColors.Extras.take(5).forEach { Box(Modifier.size(14.dp).background(it)) }
                     }
                 }
-            }
 
-            // Supporting colours of the palette, if it has any.
-            if (TagColors.Extras.isNotEmpty()) {
-                Row(
-                    Modifier.padding(start = 20.dp, top = paletteTop + 56.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    TagColors.Extras.take(5).forEach { Box(Modifier.size(14.dp).background(it)) }
-                }
             }
 
             // The big, dim wordmark, bleeding off the right edge.
