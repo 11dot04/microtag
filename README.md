@@ -21,7 +21,7 @@ TAG listens to the notifications your phone already receives and lifts the ones 
 
 ## What it does
 
-Every tile on the dashboard is a toggle. Lime means on, a chevron means the tile has options of its own. The pause button beside the TAG wordmark disengages everything at once, and **Search** (the pill at the bottom) finds a setting, a tile, one of your rules or an app's entries in the log and takes you straight to it.
+Every tile on the dashboard is a toggle. Lime means on, a chevron means the tile has options of its own. The pause button beside the TAG wordmark disengages everything at once.
 
 ### Live chips
 
