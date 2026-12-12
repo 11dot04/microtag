@@ -1,5 +1,6 @@
 package com.microtag.inspect
 
+import com.microtag.ui.TagLines
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -205,7 +206,7 @@ internal fun DetailRow(label: String, value: String, flashing: Boolean, accent: 
             }
             Text(
                 breakLink(value),
-                style = sans(14f, FontWeight.Medium, if (flashing) accent else TagColors.White).copy(lineHeight = 19.sp),
+                style = sans(14f, FontWeight.Medium, if (flashing) accent else TagColors.White).copy(lineHeightStyle = TagLines, lineHeight = 19.sp),
                 maxLines = 5,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -229,7 +230,7 @@ internal fun Floating(text: String, accent: Color, modifier: Modifier = Modifier
         verticalAlignment = Alignment.Top
     ) {
         Text("◆", style = sans(8f, FontWeight.Bold, accent), modifier = Modifier.padding(top = 5.dp, end = 8.dp))
-        Text(text, style = sans(13f, FontWeight.Medium, TagColors.White.copy(alpha = 0.82f)).copy(lineHeight = 18.sp))
+        Text(text, style = sans(13f, FontWeight.Medium, TagColors.White.copy(alpha = 0.82f)).copy(lineHeightStyle = TagLines, lineHeight = 18.sp))
     }
 }
 

@@ -1,5 +1,6 @@
 package com.microtag.inspect
 
+import com.microtag.ui.TagLines
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -222,7 +223,7 @@ private fun HairArrow(label: String, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (label.isNotBlank()) {
             Text(
-                label, style = sans(10.5f, FontWeight.Medium, Paper.Ink.copy(alpha = 0.8f)).copy(lineHeight = 13.sp, textAlign = TextAlign.Center),
+                label, style = sans(10.5f, FontWeight.Medium, Paper.Ink.copy(alpha = 0.8f)).copy(lineHeightStyle = TagLines, lineHeight = 13.sp, textAlign = TextAlign.Center),
                 maxLines = 3
             )
         }

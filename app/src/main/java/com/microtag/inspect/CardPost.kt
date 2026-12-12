@@ -1,5 +1,6 @@
 package com.microtag.inspect
 
+import com.microtag.ui.TagLines
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +70,7 @@ internal fun PostCard(c: CardCtx, modifier: Modifier) {
         if (p.subText.isNotBlank()) {
             Text(
                 p.subText, maxLines = 2,
-                style = sans(22f, FontWeight.Bold, Paper.Ink).copy(lineHeight = 27.sp),
+                style = sans(22f, FontWeight.Bold, Paper.Ink).copy(lineHeightStyle = TagLines, lineHeight = 27.sp),
                 modifier = Modifier.plainClick { c.onCopy(p.subText) }
             )
             Spacer(Modifier.height(14.dp))
@@ -84,7 +85,7 @@ internal fun PostCard(c: CardCtx, modifier: Modifier) {
                     style = sans(10f, FontWeight.Bold, Paper.Mute, 0.8f).copy(textAlign = TextAlign.End), maxLines = 1, softWrap = false
                 )
                 Spacer(Modifier.width(14.dp))
-                Text(v, modifier = Modifier.weight(1f), style = sans(14f, FontWeight.Medium, TagColors.White).copy(lineHeight = 19.sp), maxLines = 4)
+                Text(v, modifier = Modifier.weight(1f), style = sans(14f, FontWeight.Medium, TagColors.White).copy(lineHeightStyle = TagLines, lineHeight = 19.sp), maxLines = 4)
             }
         }
         Spacer(Modifier.height(14.dp))

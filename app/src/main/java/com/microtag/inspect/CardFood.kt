@@ -1,5 +1,6 @@
 package com.microtag.inspect
 
+import com.microtag.ui.TagLines
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -58,7 +59,7 @@ internal fun FoodCard(c: CardCtx, modifier: Modifier) {
         Spacer(Modifier.height(12.dp))
         Text(
             p.subText.ifBlank { p.title },
-            style = sans(17f, FontWeight.Medium, TagColors.White.copy(alpha = 0.78f)).copy(lineHeight = 24.sp),
+            style = sans(17f, FontWeight.Medium, TagColors.White.copy(alpha = 0.78f)).copy(lineHeightStyle = TagLines, lineHeight = 24.sp),
             maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.plainClick { c.onCopy(p.title) }
         )
         Spacer(Modifier.height(14.dp))

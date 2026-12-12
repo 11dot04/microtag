@@ -1,5 +1,6 @@
 package com.microtag.inspect
 
+import com.microtag.ui.TagLines
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -300,7 +301,7 @@ private fun StandardCard(c: CardCtx, modifier: Modifier) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     hero,
-                    style = sans(if (p.domain == "CALC") 20f else 17f, FontWeight.Medium, TagColors.White.copy(alpha = 0.78f)).copy(lineHeight = 24.sp),
+                    style = sans(if (p.domain == "CALC") 20f else 17f, FontWeight.Medium, TagColors.White.copy(alpha = 0.78f)).copy(lineHeightStyle = TagLines, lineHeight = 24.sp),
                     maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
                 )
                 if (slot == ArrowSlot.Hero) ShareArrow(c.onShare)
@@ -328,7 +329,7 @@ private fun StandardCard(c: CardCtx, modifier: Modifier) {
             Spacer(Modifier.height(10.dp))
             Text(
                 p.fullContent.take(420),
-                style = sans(13f, FontWeight.Light, TagColors.White.copy(alpha = 0.82f)).copy(lineHeight = 19.sp),
+                style = sans(13f, FontWeight.Light, TagColors.White.copy(alpha = 0.82f)).copy(lineHeightStyle = TagLines, lineHeight = 19.sp),
                 maxLines = 7, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.plainClick { c.onCopy(p.fullContent) }
             )
@@ -338,7 +339,7 @@ private fun StandardCard(c: CardCtx, modifier: Modifier) {
             // The working, like a tape: each step on its own line above the result.
             Spacer(Modifier.height(12.dp))
             p.parts.forEach { line ->
-                Text(line, style = sans(15f, FontWeight.Medium, Paper.Ink.copy(alpha = 0.85f)).copy(lineHeight = 22.sp), maxLines = 1)
+                Text(line, style = sans(15f, FontWeight.Medium, Paper.Ink.copy(alpha = 0.85f)).copy(lineHeightStyle = TagLines, lineHeight = 22.sp), maxLines = 1)
             }
         }
 

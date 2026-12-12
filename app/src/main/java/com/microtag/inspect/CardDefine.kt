@@ -1,5 +1,6 @@
 package com.microtag.inspect
 
+import com.microtag.ui.TagLines
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,7 +95,7 @@ internal fun DefineCard(c: CardCtx, modifier: Modifier) {
         Column(Modifier.weight(1f, fill = false).fadeEdges(scroll).verticalScroll(scroll)) {
             Spacer(Modifier.height(6.dp))
             if (groups.isEmpty() && p.fullContent.isNotBlank()) {
-                Text(p.fullContent, style = sans(14f, FontWeight.Medium, TagColors.White).copy(lineHeight = 20.sp))
+                Text(p.fullContent, style = sans(14f, FontWeight.Medium, TagColors.White).copy(lineHeightStyle = TagLines, lineHeight = 20.sp))
             }
             groups.forEachIndexed { gi, g ->
                 if (gi > 0) Spacer(Modifier.height(16.dp))
@@ -107,12 +108,12 @@ internal fun DefineCard(c: CardCtx, modifier: Modifier) {
                             modifier = Modifier.width(22.dp).padding(top = 3.dp)
                         )
                         Column(Modifier.weight(1f)) {
-                            Text(s.text, style = sans(14.5f, FontWeight.Medium, TagColors.White).copy(lineHeight = 20.sp))
+                            Text(s.text, style = sans(14.5f, FontWeight.Medium, TagColors.White).copy(lineHeightStyle = TagLines, lineHeight = 20.sp))
                             if (s.example.isNotBlank()) {
                                 Spacer(Modifier.height(3.dp))
                                 Text(
                                     s.example,
-                                    style = sans(13f, FontWeight.Light, Paper.Ink.copy(alpha = 0.78f)).copy(lineHeight = 18.sp, fontStyle = FontStyle.Italic)
+                                    style = sans(13f, FontWeight.Light, Paper.Ink.copy(alpha = 0.78f)).copy(lineHeightStyle = TagLines, lineHeight = 18.sp, fontStyle = FontStyle.Italic)
                                 )
                             }
                         }

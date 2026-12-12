@@ -1,5 +1,6 @@
 package com.microtag.inspect
 
+import com.microtag.ui.TagLines
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
@@ -290,7 +291,7 @@ class ImageInspectActivity : ComponentActivity() {
                 if (s.findings.isEmpty()) "Nothing recognised on its own. Tap any word to inspect it."
                 else "${s.findings.size} found. Tap an outline, or tap any word. Press and hold takes the whole line.",
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = TagColors.Outline)
+                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.Outline)
             )
             Spacer(Modifier.height(6.dp))
             Image(
@@ -369,7 +370,7 @@ class ImageInspectActivity : ComponentActivity() {
         ) {
             Text(
                 text, maxLines = 4, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp, color = TagColors.White)
+                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeightStyle = TagLines, lineHeight = 26.sp, color = TagColors.White)
             )
             Text(
                 "Nothing to look up for this.",

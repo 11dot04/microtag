@@ -1,5 +1,6 @@
 package com.microtag.inspect
 
+import com.microtag.ui.TagLines
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -71,7 +72,7 @@ internal fun PinnedCard(c: CardCtx, modifier: Modifier) {
         Text(
             p.title,
             style = sans(heroSize, FontWeight.Bold, if (c.flash == p.title) c.accent else TagColors.White, -0.5f)
-                .copy(lineHeight = (heroSize * 1.1f).sp),
+                .copy(lineHeightStyle = TagLines, lineHeight = (heroSize * 1.1f).sp),
             maxLines = 6, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().plainClick { c.onCopy(p.title) }
         )

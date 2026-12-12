@@ -1,5 +1,6 @@
 package com.microtag.inspect
 
+import com.microtag.ui.TagLines
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -373,7 +374,7 @@ private fun Poster(c: CardCtx) {
             val linesBFull = floor((footY - bTop).value / lineH).toInt().coerceAtLeast(0)
             val linesBBeside = if (stagger == null) linesBFull else floor((fy(0.80f) - bTop).value / lineH).toInt().coerceAtLeast(0)
             val blurbStyle = TextStyle(
-                fontFamily = Montserrat, fontWeight = FontWeight.Normal, fontSize = (12f * u).sp, lineHeight = lineH.sp,
+                fontFamily = Montserrat, fontWeight = FontWeight.Normal, fontSize = (12f * u).sp, lineHeightStyle = TagLines, lineHeight = lineH.sp,
                 color = Paper.Ink.copy(alpha = 0.92f), textIndent = TextIndent(firstLine = (30f * u).sp),
                 lineBreak = LineBreak.Paragraph, hyphens = Hyphens.Auto
             )
@@ -494,7 +495,7 @@ private fun Disambiguation(c: CardCtx) {
         Text("— DISAMBIGUATION", style = sans(13f, FontWeight.Normal, Paper.Ink.copy(alpha = 0.7f), 1f))
         if (p.fullContent.isNotBlank()) {
             Spacer(Modifier.height(12.dp))
-            Text(p.fullContent, style = sans(13f, FontWeight.Normal, Paper.Ink.copy(alpha = 0.85f)).copy(lineHeight = 19.sp))
+            Text(p.fullContent, style = sans(13f, FontWeight.Normal, Paper.Ink.copy(alpha = 0.85f)).copy(lineHeightStyle = TagLines, lineHeight = 19.sp))
         }
         Spacer(Modifier.height(12.dp))
         p.parts.forEachIndexed { i, line ->
@@ -503,7 +504,7 @@ private fun Disambiguation(c: CardCtx) {
                     (i + 1).toString().padStart(2, '0'), style = mono(11f, c.accent, 0.5f, FontWeight.Bold),
                     modifier = Modifier.width(28.dp).padding(top = 2.dp)
                 )
-                Text(line, style = sans(14f, FontWeight.Medium, TagColors.White).copy(lineHeight = 19.sp), modifier = Modifier.weight(1f))
+                Text(line, style = sans(14f, FontWeight.Medium, TagColors.White).copy(lineHeightStyle = TagLines, lineHeight = 19.sp), modifier = Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(14.dp))
