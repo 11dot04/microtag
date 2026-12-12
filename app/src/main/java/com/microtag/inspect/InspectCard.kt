@@ -44,9 +44,9 @@ import com.microtag.ui.tick
 import kotlin.math.abs
 
 /**
- * Drop Display.ttf into res/font as display.ttf and this resolves. Swap the file to swap the typeface.
+ * The Inspect cards' display face: Gloock, res/font/gloock_regular.ttf. Swap the file to swap the typeface.
  */
-val DisplayFont = FontFamily(Font(R.font.display))
+val DisplayFont = FontFamily(Font(R.font.gloock_regular))
 
 internal fun labelFor(p: InspectPayload): String {
     val base = when (p.domain) {
