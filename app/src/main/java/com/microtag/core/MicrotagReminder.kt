@@ -402,7 +402,14 @@ object MicrotagReminder {
             val style = styleCls.getConstructor().newInstance()
             val seg = segCls.getConstructor(Int::class.javaPrimitiveType).newInstance(100)
             // The bar is the brand colour; a meaningful tone (danger, caution...) still takes over.
-            if (tone == Tone.NONE) runCatching { segCls.getMethod("setColor", Int::class.javaPrimitiveType).invoke(seg, BRAND_COLOR) }
+            if (tone == Tone.NONE) {
+                runCatching {
+                    segCls.getMethod("setColor", Int::class.javaPrimitiveType).invoke(seg, BRAND_COLOR)
+                    // Read it back, so a phone that drops the colour can be told apart from one that never got it.
+                    val back = segCls.getMethod("getColor").invoke(seg) as Int
+                    Log.d(TAG, "progress segment colour set, reads back #${Integer.toHexString(back)}")
+                }.onFailure { Log.w(TAG, "progress segment colour not set: ${it.javaClass.simpleName} ${it.message}") }
+            }
             LiveStyles.tintSegment(seg, tone)
             styleCls.getMethod("setProgressSegments", java.util.List::class.java).invoke(style, listOf(seg))
             styleCls.getMethod("setProgress", Int::class.javaPrimitiveType).invoke(style, p)
