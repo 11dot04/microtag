@@ -142,6 +142,9 @@ Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports w
 
 ## Credits
 
+The full list of bundled fonts and libraries, with their licences, is in [NOTICE.md](NOTICE.md).
+
+
 - [**Shizuku**](https://github.com/RikkaApps/Shizuku) by RikkaApps, for privileged access without root.
 - [**Ambient Music Mod**](https://github.com/KieronQuinn/AmbientMusicMod) by Kieron Quinn, whose recognised songs TAG surfaces.
 - [**ML Kit**](https://developers.google.com/ml-kit) by Google, for the screenshot scanner that is switched off for now.
