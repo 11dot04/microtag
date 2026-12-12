@@ -339,14 +339,17 @@ private fun TipRow(tip: InspectTip, index: Int, count: Int) {
         if (tip.backwards != null) {
             // Works in reverse too: a small label on the tip rather than a tip of its own.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
+                Row(
                     Modifier
                         .clip(CircleShape)
                         .border(1.dp, TagColors.Outline, CircleShape)
-                        .padding(horizontal = 9.dp, vertical = 3.dp)
+                        .padding(start = 8.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
+                    TagIcon(R.drawable.ic_both_ways, TagColors.White, size = 13.dp)
                     Text(
-                        "↔ BACKWARDS",
+                        "BACKWARDS",
                         style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 9.sp, letterSpacing = 1.1.sp, color = TagColors.White)
                     )
                 }

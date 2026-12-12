@@ -508,29 +508,29 @@ fun DashboardScreen(
             }
             // A search result pointed at a tile: a lime ring round it, and its place so the page can scroll to it.
             SearchJump.tile?.let { key ->
-                val r: FloatArray? = when (key) {
-                    "Discord" -> floatArrayOf(0f, 0f, 2f, 2f)
-                    "Weather" -> floatArrayOf(0f, 2f, 2f, 1f)
-                    "Streaks" -> floatArrayOf(0f, 3f + streakDrop, 2f + 2f * streakSlide, 1f)
-                    "Strava" -> floatArrayOf(2f, 2f, 2f, 2f)
-                    "UPI" -> floatArrayOf(0f, b, 2f, 1f)
-                    "Download" -> floatArrayOf(2f, b, 1f, 1f)
-                    "Upload" -> floatArrayOf(3f, b, 1f, 1f)
-                    "OTP" -> floatArrayOf(0f, b + 1f, 2f, 1f)
-                    "Print" -> floatArrayOf(2f, b + 1f, 2f, 1f)
-                    "Clipboard" -> floatArrayOf(0f, b + 2f, 2f, 1f)
-                    "Events" -> floatArrayOf(2f, b + 2f, 2f, 1f)
-                    "Earbuds" -> floatArrayOf(0f, b2, 2f, 2f)
-                    "Sound" -> floatArrayOf(2f, b2, 2f, 1f)
-                    "Music" -> floatArrayOf(0f, b3, 2f, 2f)
-                    "Proton" -> floatArrayOf(2f, b3, 2f, 2f)
+                val hit: Pair<FloatArray, androidx.compose.ui.graphics.Shape>? = when (key) {
+                    "Discord" -> floatArrayOf(0f, 0f, 2f, 2f) to TagShapes.Big
+                    "Weather" -> floatArrayOf(0f, 2f, 2f, 1f) to TagShapes.Pill
+                    "Streaks" -> floatArrayOf(0f, 3f + streakDrop, 2f + 2f * streakSlide, 1f) to TagShapes.Pill
+                    "Strava" -> floatArrayOf(2f, 2f, 2f, 2f) to TagShapes.Big
+                    "UPI" -> floatArrayOf(0f, b, 2f, 1f) to TagShapes.Rect
+                    "Download" -> floatArrayOf(2f, b, 1f, 1f) to TagShapes.Rect
+                    "Upload" -> floatArrayOf(3f, b, 1f, 1f) to TagShapes.Rect
+                    "OTP" -> floatArrayOf(0f, b + 1f, 2f, 1f) to TagShapes.Rect
+                    "Print" -> floatArrayOf(2f, b + 1f, 2f, 1f) to TagShapes.Rect
+                    "Clipboard" -> floatArrayOf(0f, b + 2f, 2f, 1f) to TagShapes.Rect
+                    "Events" -> floatArrayOf(2f, b + 2f, 2f, 1f) to TagShapes.Rect
+                    "Earbuds" -> floatArrayOf(0f, b2, 2f, 2f) to TagShapes.Circle
+                    "Sound" -> floatArrayOf(2f, b2, 2f, 1f) to TagShapes.Pill
+                    "Music" -> floatArrayOf(0f, b3, 2f, 2f) to TagShapes.Big
+                    "Proton" -> floatArrayOf(2f, b3, 2f, 2f) to TagShapes.Big
                     else -> null
                 }
-                if (r != null) Box(
+                if (hit != null) Box(
                     Modifier
-                        .cell(r[0], r[1], r[2], r[3], outset = 5.dp)
+                        .cell(hit.first[0], hit.first[1], hit.first[2], hit.first[3], outset = 5.dp)
                         .onGloballyPositioned { SearchJump.tileY = it.positionInRoot().y }
-                        .border(3.dp, TagColors.Lime, RoundedCornerShape(30.dp))
+                        .border(3.dp, TagColors.Lime, hit.second)
                 )
             }
         }

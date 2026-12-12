@@ -932,7 +932,7 @@ fun TagFrame(
                     val p = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
                     layout(p.width, 0) { p.place(0, -p.height) }
                 }
-                .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp, bottomStart = 0.dp, bottomEnd = 0.dp))
+                .clip(androidx.compose.ui.graphics.RectangleShape)
                 .background(tabFill())
                 .padding(horizontal = 11.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically

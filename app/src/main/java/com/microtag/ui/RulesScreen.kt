@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -647,27 +648,23 @@ private fun ChipPreview(pkg: String, iconMode: UserRule.IconMode, text: String?,
 /** A section that opens and closes. */
 @Composable
 private fun Collapsible(title: String, open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
-    // A section, not a field: a hairline and a bold title with no plate, and what is inside hangs off a rule on the left.
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(TagColors.Dim))
+    // A plate like the settings rows, so it sits in the same family as the rest of the page: the title, a lime chevron that turns,
+    // and the fields below it with nothing drawn down the side.
+    val view = LocalView.current
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 4.dp, vertical = 16.dp),
+            Modifier
+                .fillMaxWidth()
+                .clip(TagShapes.Big)
+                .background(TagColors.Surface)
+                .clickable { view.tick(Tick.Press); onToggle() }
+                .padding(horizontal = 22.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(title, Modifier.weight(1f), style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 19.sp, color = TagColors.White))
+            Text(title, Modifier.weight(1f), style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 19.sp, color = TagColors.White))
             TagIcon(R.drawable.ic_chevron_right, TagColors.Lime, Modifier.rotate(if (open) 90f else 0f), 22.dp)
         }
-        Reveal(open) {
-            // The rule down the left is drawn behind the column. (Measuring the column's height first would crash: the segmented
-            // buttons inside cannot be measured ahead of time.)
-            val rule = TagColors.Dim
-            Column(
-                Modifier.fillMaxWidth()
-                    .drawBehind { drawLine(rule, androidx.compose.ui.geometry.Offset(1.dp.toPx(), 0f), androidx.compose.ui.geometry.Offset(1.dp.toPx(), size.height), strokeWidth = 2.dp.toPx()) }
-                    .padding(start = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) { content() }
-        }
+        Reveal(open) { content() }
     }
 }
 
