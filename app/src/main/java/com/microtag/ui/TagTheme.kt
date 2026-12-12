@@ -293,7 +293,8 @@ object TypefacePacks {
     )
 
     val Bodoni = TypefacePack("bodoni", "Bodoni Moda", display = "bodoni_moda", mono = "dm_mono")
-    val Didot = TypefacePack("didot", "GFS Didot", display = "gfs_didot", mono = "dm_mono")
+    /** Id stays "didot" so saved choices and the "rouge" palette mapping keep working. */
+    val Didot = TypefacePack("didot", "Redaction 35", display = "redaction_35", mono = "dm_mono")
     val Playfair = TypefacePack("playfair", "Playfair", display = "playfair_display", mono = "dm_mono")
     val Instrument = TypefacePack("instrument", "Instrument Serif", display = "instrument_serif", mono = "dm_mono")
 
@@ -617,7 +618,7 @@ val Montserrat: FontFamily get() = TagFonts.body
  * swap the display face (big headings) and the mono face (small data and captions).
  *
  * Drop static TTFs into res/font named <base>_<weight>.ttf, for example bodoni_moda_regular,
- * bodoni_moda_bold, bodoni_moda_black, gfs_didot_regular, xanh_mono_regular. Weights looked
+ * bodoni_moda_bold, bodoni_moda_black, redaction_35_regular, xanh_mono_regular. Weights looked
  * for: light, regular, medium, bold, black; a bare <base>.ttf also works. Nothing found means
  * Montserrat is used, so a palette never breaks for want of a file.
  */
