@@ -42,6 +42,9 @@ import androidx.compose.ui.unit.sp
  */
 
 /** The big screen title, the same as Moments and Pin. */
+/** True inside a container that is itself a plate: the fields step down to black wells so they still read as fields. */
+val LocalFormWell = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 fun FormTitle(text: String) {
     FitText(
@@ -81,7 +84,7 @@ fun FormNotice(text: String) {
 fun FormPlate(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val view = LocalView.current
     Box(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(TagColors.Surface)
+        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (LocalFormWell.current) TagColors.Black else TagColors.Surface)
             .then(if (onClick != null) Modifier.clickable { view.tick(Tick.Press); onClick() } else Modifier)
             .padding(horizontal = 18.dp, vertical = 12.dp)
     ) { content() }
@@ -102,7 +105,7 @@ fun FormField(
         modifier = modifier.fillMaxWidth(),
         decorationBox = { inner ->
             Box(
-                Modifier.fillMaxWidth().heightIn(min = minHeight.dp).clip(RoundedCornerShape(18.dp)).background(TagColors.Surface)
+                Modifier.fillMaxWidth().heightIn(min = minHeight.dp).clip(RoundedCornerShape(18.dp)).background(if (LocalFormWell.current) TagColors.Black else TagColors.Surface)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart
             ) {
@@ -201,7 +204,7 @@ fun TagSegments(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Un
                     else -> androidx.compose.material3.ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
                 colors = androidx.compose.material3.ToggleButtonDefaults.colors(
-                    containerColor = TagColors.Surface,
+                    containerColor = if (LocalFormWell.current) TagColors.Black else TagColors.Surface,
                     contentColor = TagColors.White,
                     checkedContainerColor = TagColors.Lime,
                     checkedContentColor = TagColors.OnLime

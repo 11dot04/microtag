@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -78,12 +79,9 @@ private data class PickApp(val pkg: String, val label: String)
 fun RulesScreen(onBack: () -> Unit, onOpenAi: () -> Unit, prefill: RulePrefill? = null) {
     val context = LocalContext.current
     // Coming from a log entry, the builder opens straight away on that app and notification.
-    // A search result can open one rule directly.
-    val jumpRule = remember { SearchJump.ruleId?.let { id -> UserRules.book(context).all().firstOrNull { it.id == id } }.also { SearchJump.ruleId = null } }
     var page by remember {
         mutableStateOf<RulesPage>(
             when {
-                jumpRule != null -> RulesPage.Build(jumpRule.pkg, jumpRule.appLabel, jumpRule)
                 // "Not this one" from the log: that rule opens with the notification as a must-not-match.
                 prefill?.ruleId != null -> UserRules.book(context).all().firstOrNull { it.id == prefill.ruleId }
                     ?.let { RulesPage.Build(it.pkg, it.appLabel, it) } ?: RulesPage.Build(prefill.pkg, prefill.label, null)
@@ -648,15 +646,19 @@ private fun ChipPreview(pkg: String, iconMode: UserRule.IconMode, text: String?,
 /** A section that opens and closes. */
 @Composable
 private fun Collapsible(title: String, open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
-    // A plate like the settings rows, so it sits in the same family as the rest of the page: the title, a lime chevron that turns,
-    // and the fields below it with nothing drawn down the side.
+    // A container: the plate is the section. Tapping its title opens it around its fields, which step down to black wells,
+    // so what belongs to the section is plainly inside it. (The reveal's own size animation; measuring the content ahead of time would crash.)
     val view = LocalView.current
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .clip(TagShapes.Big)
+            .background(TagColors.Surface)
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(TagShapes.Big)
-                .background(TagColors.Surface)
                 .clickable { view.tick(Tick.Press); onToggle() }
                 .padding(horizontal = 22.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -664,7 +666,11 @@ private fun Collapsible(title: String, open: Boolean, onToggle: () -> Unit, cont
             Text(title, Modifier.weight(1f), style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 19.sp, color = TagColors.White))
             TagIcon(R.drawable.ic_chevron_right, TagColors.Lime, Modifier.rotate(if (open) 90f else 0f), 22.dp)
         }
-        Reveal(open) { content() }
+        Reveal(open) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalFormWell provides true) {
+                Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+            }
+        }
     }
 }
 

@@ -156,7 +156,6 @@ fun DashboardScreen(
     onOpenSettings: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenLogs: () -> Unit,
-    onOpenSearch: () -> Unit = {},
     onBackdropChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
@@ -240,17 +239,6 @@ fun DashboardScreen(
 
     val perms = rememberPermissions()
     val scroll = rememberScrollState()
-    // Arriving from a search result: scroll the tile into view once it has settled, ring it, then let go.
-    LaunchedEffect(Unit) {
-        if (SearchJump.tile == null) return@LaunchedEffect
-        try {
-            snapshotFlow { SearchJump.tileY }.first { it >= 0f }
-            delay(450)
-            val screenPx = context.resources.displayMetrics.heightPixels
-            scroll.animateScrollTo((scroll.value + SearchJump.tileY - screenPx * 0.3f).toInt().coerceAtLeast(0))
-            delay(2600)
-        } finally { SearchJump.tile = null; SearchJump.tileY = -1f }
-    }
     val hourly = remember(count) { todayHourCounts() }
     val togglePause: () -> Unit = {
         paused = !paused
@@ -506,33 +494,6 @@ fun DashboardScreen(
             if (momentsP > 0.01f) TileTone(1) {
                 MomentsTile(Modifier.cell(4f - momentsP, own + 2f, momentsP, 1f).containerBounds("screen-Moments", TagShapes.Pill), onOpenMoments)
             }
-            // A search result pointed at a tile: a lime ring round it, and its place so the page can scroll to it.
-            SearchJump.tile?.let { key ->
-                val hit: Pair<FloatArray, androidx.compose.ui.graphics.Shape>? = when (key) {
-                    "Discord" -> floatArrayOf(0f, 0f, 2f, 2f) to TagShapes.Big
-                    "Weather" -> floatArrayOf(0f, 2f, 2f, 1f) to TagShapes.Pill
-                    "Streaks" -> floatArrayOf(0f, 3f + streakDrop, 2f + 2f * streakSlide, 1f) to TagShapes.Pill
-                    "Strava" -> floatArrayOf(2f, 2f, 2f, 2f) to TagShapes.Big
-                    "UPI" -> floatArrayOf(0f, b, 2f, 1f) to TagShapes.Rect
-                    "Download" -> floatArrayOf(2f, b, 1f, 1f) to TagShapes.Rect
-                    "Upload" -> floatArrayOf(3f, b, 1f, 1f) to TagShapes.Rect
-                    "OTP" -> floatArrayOf(0f, b + 1f, 2f, 1f) to TagShapes.Rect
-                    "Print" -> floatArrayOf(2f, b + 1f, 2f, 1f) to TagShapes.Rect
-                    "Clipboard" -> floatArrayOf(0f, b + 2f, 2f, 1f) to TagShapes.Rect
-                    "Events" -> floatArrayOf(2f, b + 2f, 2f, 1f) to TagShapes.Rect
-                    "Earbuds" -> floatArrayOf(0f, b2, 2f, 2f) to TagShapes.Circle
-                    "Sound" -> floatArrayOf(2f, b2, 2f, 1f) to TagShapes.Pill
-                    "Music" -> floatArrayOf(0f, b3, 2f, 2f) to TagShapes.Big
-                    "Proton" -> floatArrayOf(2f, b3, 2f, 2f) to TagShapes.Big
-                    else -> null
-                }
-                if (hit != null) Box(
-                    Modifier
-                        .cell(hit.first[0], hit.first[1], hit.first[2], hit.first[3], outset = 5.dp)
-                        .onGloballyPositioned { SearchJump.tileY = it.positionInRoot().y }
-                        .border(3.dp, TagColors.Lime, hit.second)
-                )
-            }
         }
         // Room for the last tiles to scroll clear of the floating buttons.
         Spacer(Modifier.height(190.dp))
@@ -561,7 +522,7 @@ fun DashboardScreen(
               // With the blur the scrim is only a light veil, so the search bar still reads as glass; without it, a full fade.
               .background(Brush.verticalGradient(listOf(Color.Transparent, TagColors.Black.copy(alpha = if (blurShader != null) 0.55f else 1f))))
       )
-      FloatingMenu(onSettings = onOpenSettings, onStats = onOpenStats, onLogs = onOpenLogs, onSearch = onOpenSearch)
+      FloatingMenu(onSettings = onOpenSettings, onStats = onOpenStats, onLogs = onOpenLogs)
     }
 
     when (sheet) {

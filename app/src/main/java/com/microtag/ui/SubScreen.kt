@@ -138,15 +138,13 @@ fun SubScreen(
     modifier: Modifier = Modifier,
     spacing: Dp = 14.dp,
     action: (@Composable () -> Unit)? = null,
-    scrollState: androidx.compose.foundation.ScrollState? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val scroll = scrollState ?: rememberScrollState()
     SubFrame(onBack, modifier, action) {
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(scroll)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(spacing)
         ) {
