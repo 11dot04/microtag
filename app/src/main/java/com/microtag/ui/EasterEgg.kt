@@ -97,8 +97,7 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val w = maxWidth
-        // Tall enough that the palette readout, its swatches and the metadata block never touch, on any width.
-        val h = maxOf(w * 1.3f, 580.dp)
+        val h = maxOf(w * 0.92f, 410.dp)
 
         Box(
             Modifier
@@ -110,7 +109,7 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(72.dp)
+                    .height(48.dp)
                     .background(Brush.verticalGradient(listOf(TagColors.Black, Poster)))
             )
 
@@ -118,18 +117,17 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
             Canvas(Modifier.fillMaxSize()) {
                 val mark = 3.dp.toPx()
                 val markColor = lerp(Poster, TagColors.White, 0.2f)
-                // Marks stay clear of the text: the left half only has them where nothing is written.
-                for ((cx, cy) in listOf(0.33f to 0.26f, 0.74f to 0.26f, 0.74f to 0.52f, 0.74f to 0.76f, 0.74f to 0.95f)) {
+                for ((cx, cy) in listOf(0.33f to 0.24f, 0.74f to 0.24f, 0.74f to 0.50f, 0.74f to 0.74f)) {
                     val x = size.width * cx
                     val y = size.height * cy
                     drawLine(markColor, Offset(x - mark, y - mark), Offset(x + mark, y + mark), 1.dp.toPx())
                     drawLine(markColor, Offset(x - mark, y + mark), Offset(x + mark, y - mark), 1.dp.toPx())
                 }
                 val ring = Stroke(1.dp.toPx())
-                for ((fx, fy) in listOf(0.88f to 0.20f, 0.74f to 0.58f, 0.74f to 0.66f, 0.02f to 0.42f)) {
+                for ((fx, fy) in listOf(0.88f to 0.18f, 0.74f to 0.56f, 0.74f to 0.64f, 0.02f to 0.40f)) {
                     drawCircle(TagColors.White, 5.dp.toPx(), Offset(size.width * fx, size.height * fy), style = ring)
                 }
-                // dim checker strips down the left edge
+                // Dim checker strips down the left edge.
                 val cell = 4.dp.toPx()
                 fun strip(top: Float, height: Float) {
                     var yy = top
@@ -144,12 +142,13 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
                         yy += cell; row++
                     }
                 }
-                strip(size.height * 0.06f, 12.dp.toPx())
-                strip(size.height * 0.16f, 12.dp.toPx())
+                strip(size.height * 0.05f, 12.dp.toPx())
+                strip(size.height * 0.14f, 12.dp.toPx())
             }
 
             // Accent checker swatch and the small wordmark.
-            Canvas(Modifier.padding(start = 20.dp, top = h * 0.185f).size(28.dp, 24.dp)) {
+            val swatchTop = h * 0.15f
+            Canvas(Modifier.padding(start = 20.dp, top = swatchTop).size(28.dp, 24.dp)) {
                 val cell = 4.dp.toPx()
                 var row = 0
                 var yy = 0f
@@ -167,13 +166,13 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
                 painter = painterResource(R.drawable.ic_tag_wordmark),
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(TagColors.White),
-                modifier = Modifier.padding(start = 20.dp, top = h * 0.185f + 36.dp).width(72.dp)
+                modifier = Modifier.padding(start = 20.dp, top = swatchTop + 32.dp).width(72.dp)
             )
 
             // The accent bar: build number, namespace, status.
             Row(
                 Modifier
-                    .padding(top = h * 0.33f)
+                    .padding(top = h * 0.29f)
                     .fillMaxWidth(0.78f)
                     .height(28.dp)
                     .drawBehind {
@@ -188,7 +187,6 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
                                 )
                             )
                         )
-                        // grain
                         val rnd = Random(11)
                         repeat(420) {
                             drawRect(
@@ -216,11 +214,11 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
             }
 
             // Palette readout, three columns like a spec sheet.
+            val paletteTop = h * 0.42f
             Row(
-                Modifier.padding(start = 20.dp, top = h * 0.5f),
+                Modifier.padding(start = 20.dp, top = paletteTop),
                 horizontalArrangement = Arrangement.spacedBy(w * 0.12f)
             ) {
-                // The dark and light ends of the palette, whichever way round this palette is.
                 val dark = if (TagColors.IsLight) TagColors.White else TagColors.Black
                 val light = if (TagColors.IsLight) TagColors.Black else TagColors.White
                 listOf("ACCENT" to TagColors.Lime, "INK" to dark, "PAPER" to light).forEach { (name, color) ->
@@ -238,7 +236,7 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
             // Supporting colours of the palette, if it has any.
             if (TagColors.Extras.isNotEmpty()) {
                 Row(
-                    Modifier.padding(start = 20.dp, top = h * 0.5f + 64.dp),
+                    Modifier.padding(start = 20.dp, top = paletteTop + 56.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     TagColors.Extras.take(5).forEach { Box(Modifier.size(14.dp).background(it)) }
@@ -252,17 +250,16 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
                 colorFilter = ColorFilter.tint(lerp(Poster, TagColors.White, 0.08f)),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(bottom = 96.dp + bottomSpace)
+                    .padding(bottom = 28.dp + bottomSpace)
                     .offset(x = w * 0.16f)
-                    .width(w * 0.95f)
+                    .width(w * 0.92f)
             )
 
             // Metadata and the handle.
             Column(
                 Modifier
                     .align(Alignment.BottomStart)
-                    // The floor of the poster runs under the search bar and buttons, so the text sits above them.
-                    .padding(start = 20.dp, bottom = 28.dp + bottomSpace),
+                    .padding(start = 20.dp, bottom = bottomSpace),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text("VERSION  $versionName", style = mono(10, Faint))
@@ -270,7 +267,7 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
                 Text("UPDATED  $updated", style = mono(10, Faint))
                 Text("TARGET   API ${android.os.Build.VERSION.SDK_INT}", style = mono(10, Faint))
                 Text("PALETTE  ${TagColors.Name.uppercase()}", style = mono(10, Faint))
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Text("GITHUB", style = mono(8, Faint))
                 Text(
                     "11DOT04",
