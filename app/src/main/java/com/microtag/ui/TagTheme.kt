@@ -628,6 +628,13 @@ val Montserrat: FontFamily get() = TagFonts.body
  * line height leaves the glyphs sitting at a different height in each face. Centre alignment splits the
  * spare leading evenly above and below, and Trim.None keeps each line exactly the height that was asked for.
  */
+/** Moves text up by [drop] em (from [TagFonts.capDrop]) so its capitals sit in the middle of the box. */
+@Composable
+fun Modifier.capLift(drop: Float, size: TextUnit): Modifier {
+    val density = LocalDensity.current
+    return offset(y = with(density) { (-drop * size.value).sp.toDp() })
+}
+
 val TagLines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
 object TagFonts {
@@ -636,6 +643,10 @@ object TagFonts {
     private var _monoFamily by mutableStateOf<ComposeFontFamily>(MontserratBase)
 
     private var _dataFamily by mutableStateOf<ComposeFontFamily>(FontFamily.Monospace)
+
+    /** Resource base name of the display face now in use, for [capDrop]. */
+    var displayBase: String? = null
+        private set
 
     val body: ComposeFontFamily get() = _bodyFamily
     val display: ComposeFontFamily get() = _displayFamily
@@ -653,12 +664,37 @@ object TagFonts {
         fun face(base: String?, axes: FlexAxes?): ComposeFontFamily? = base?.let { b ->
             (if (axes != null) variableFamily(context, b, axes) else null) ?: family(context, b)
         }
+        displayBase = p.display
         _bodyFamily = face(p.body, flex?.body) ?: MontserratBase
         _displayFamily = face(p.display, flex?.display) ?: _bodyFamily
         val customMono = face(p.mono, flex?.label)
         _monoFamily = customMono ?: _bodyFamily
         // Timestamps and log lines want a real monospace unless the palette brings a mono face of its own.
         _dataFamily = if (flex != null) FontFamily.Monospace else (customMono ?: FontFamily.Monospace)
+    }
+
+    private val dropCache = HashMap<String, Float>()
+
+    /**
+     * How far, in em, a face's capital letters sit below the middle of its line box. Fonts put their ascent and
+     * descent in different places, so a line centred by the font's own metrics still looks high or low. Measured
+     * from the real glyphs at runtime, so a face dropped into res/font needs no tuning. Lift text by this much
+     * (see [capLift]) to centre the capitals.
+     */
+    fun capDrop(context: Context, base: String?): Float {
+        val key = base ?: "montserrat"
+        return dropCache.getOrPut(key) {
+            runCatching {
+                fun res(n: String) = context.resources.getIdentifier(n, "font", context.packageName)
+                val id = listOf("${key}_black", "${key}_regular", key).map { res(it) }.firstOrNull { it != 0 }
+                    ?: return@runCatching 0f
+                val paint = android.graphics.Paint().apply { typeface = context.resources.getFont(id); textSize = 1000f }
+                val fm = paint.fontMetrics
+                val box = android.graphics.Rect().also { paint.getTextBounds("H", 0, 1, it) }
+                val cap = -box.top.toFloat()
+                (((-fm.ascent) - fm.descent) / 2f - cap / 2f) / 1000f
+            }.getOrDefault(0f)
+        }
     }
 
     /** The display face of a pack, for previews (the typeface picker). */

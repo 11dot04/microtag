@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -558,7 +560,17 @@ private fun LiftPage(cx: Dp, cy: Dp, onFinish: () -> Unit) {
                 "Sometimes when" to light, "I feel like it" to light,
                 "I’ll bring" to heavy, "some stuff" to heavy, "up here too." to heavy
             ).forEach { (line, style) ->
-                FitText(AnnotatedString(line), style, Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd)
+                // Each line gets a box of fixed height, so the stack's spacing no longer depends on the face's own metrics.
+                val boxH = if (style === heavy) 42.dp else 34.dp
+                val drop = if (style === heavy) TagFonts.capDrop(LocalContext.current, TagFonts.displayBase) else 0f
+                Box(Modifier.fillMaxWidth().height(boxH)) {
+                    FitText(
+                        AnnotatedString(line), style,
+                        Modifier.fillMaxWidth().wrapContentHeight(Alignment.CenterVertically, unbounded = true)
+                            .capLift(drop, style.fontSize),
+                        contentAlignment = Alignment.CenterEnd
+                    )
+                }
             }
         }
 

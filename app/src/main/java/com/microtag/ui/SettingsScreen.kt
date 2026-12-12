@@ -20,6 +20,7 @@ import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
@@ -372,10 +373,14 @@ private fun TypefacePicker(selected: String, onPick: (TypefacePack) -> Unit) {
                     .padding(12.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    "Aa", maxLines = 1, softWrap = false,
-                    style = TextStyle(fontFamily = family, fontWeight = FontWeight.Black, fontSize = 34.sp, color = TagColors.White, fontSynthesis = TagFonts.NoSynthesis)
-                )
+                val drop = remember(pack.id) { TagFonts.capDrop(context, pack.display) }
+                Box(Modifier.fillMaxWidth().height(36.dp)) {
+                    Text(
+                        "Aa", maxLines = 1, softWrap = false,
+                        modifier = Modifier.wrapContentHeight(Alignment.CenterVertically, unbounded = true).capLift(drop, 34.sp),
+                        style = TextStyle(fontFamily = family, fontWeight = FontWeight.Black, fontSize = 34.sp, lineHeightStyle = TagLines, lineHeight = 36.sp, color = TagColors.White, fontSynthesis = TagFonts.NoSynthesis)
+                    )
+                }
                 Text(
                     pack.name, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TagColors.Outline)
