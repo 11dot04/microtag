@@ -163,7 +163,7 @@ fun LogsScreen(onBack: () -> Unit, onBuildRule: (MicrotagLog.Entry) -> Unit = {}
                 AnnotatedString("Logs"),
                 TextStyle(
                     fontFamily = TagFonts.display, fontWeight = FontWeight.Black, fontSize = 56.sp,
-                    lineHeight = 60.sp, letterSpacing = (-1.5).sp, color = TagColors.White,
+                    lineHeightStyle = TagLines, lineHeight = 60.sp, letterSpacing = (-1.5).sp, color = TagColors.White,
                     fontSynthesis = TagFonts.NoSynthesis
                 ),
                 Modifier.fillMaxWidth()
@@ -239,7 +239,7 @@ fun LogsScreen(onBack: () -> Unit, onBuildRule: (MicrotagLog.Entry) -> Unit = {}
                         else "No entries match these filters.",
                         style = TextStyle(
                             fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp,
-                            lineHeight = 21.sp, color = TagColors.Outline
+                            lineHeightStyle = TagLines, lineHeight = 21.sp, color = TagColors.Outline
                         )
                     )
                     // the empty state's one micrographic
@@ -366,7 +366,7 @@ private fun LogCard(e: MicrotagLog.Entry, meta: AppMeta?, expanded: Boolean, onB
                         e.text, maxLines = if (expanded) 8 else 2, overflow = TextOverflow.Ellipsis,
                         style = TextStyle(
                             fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-                            lineHeight = 18.sp, color = TagColors.Outline
+                            lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.Outline
                         )
                     )
                 }
@@ -457,7 +457,7 @@ private fun Detail(label: String, value: String) {
         )
         Text(
             value, modifier = Modifier.weight(1f),
-            style = TextStyle(fontFamily = LogMono, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 15.sp, color = TagColors.Outline)
+            style = TextStyle(fontFamily = LogMono, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeightStyle = TagLines, lineHeight = 15.sp, color = TagColors.Outline)
         )
     }
 }

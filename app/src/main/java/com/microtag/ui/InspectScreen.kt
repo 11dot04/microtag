@@ -177,7 +177,7 @@ fun InspectScreen(onBack: () -> Unit, onOpenPriority: () -> Unit = {}) {
             AnnotatedString("Inspect"),
             TextStyle(
                 fontFamily = TagFonts.display, fontWeight = FontWeight.Black, fontSize = 56.sp,
-                lineHeight = 60.sp, letterSpacing = (-1.5).sp, color = TagColors.White,
+                lineHeightStyle = TagLines, lineHeight = 60.sp, letterSpacing = (-1.5).sp, color = TagColors.White,
                 fontSynthesis = TagFonts.NoSynthesis
             ),
             Modifier.fillMaxWidth()
@@ -186,7 +186,7 @@ fun InspectScreen(onBack: () -> Unit, onOpenPriority: () -> Unit = {}) {
             "Select text anywhere. The answer shows up in the status bar. Tap it for the full card.",
             style = TextStyle(
                 fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 16.sp,
-                lineHeight = 22.sp, color = TagColors.Outline
+                lineHeightStyle = TagLines, lineHeight = 22.sp, color = TagColors.Outline
             )
         )
         // The status chip: the tips below work on any selection, with nothing to switch on.
@@ -222,7 +222,7 @@ fun InspectScreen(onBack: () -> Unit, onOpenPriority: () -> Unit = {}) {
                     Text("When it could be two things", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = TagColors.White))
                     Text(
                         "Choose which answer wins when a selection fits more than one.",
-                        style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = TagColors.Outline)
+                        style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.Outline)
                     )
                 }
                 TagIcon(R.drawable.ic_chevron_right, TagColors.White, size = 24.dp)
@@ -241,7 +241,7 @@ fun InspectScreen(onBack: () -> Unit, onOpenPriority: () -> Unit = {}) {
                         Text("When you copy", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = TagColors.White))
                         Text(
                             "Off until you turn it on.",
-                            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = TagColors.Outline)
+                            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.Outline)
                         )
                     }
                     TagIcon(R.drawable.ic_chevron_right, TagColors.Lime, Modifier.rotate(if (copyOpen) 90f else 0f), 22.dp)
@@ -340,7 +340,7 @@ private fun TipRow(tip: InspectTip, index: Int, count: Int) {
                     tip.blurb,
                     style = TextStyle(
                         fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-                        lineHeight = 18.sp, color = TagColors.Outline
+                        lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.Outline
                     )
                 )
             }
@@ -383,7 +383,7 @@ private fun TipRow(tip: InspectTip, index: Int, count: Int) {
                 Text(
                     tip.backwards,
                     modifier = Modifier.weight(1f),
-                    style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, color = TagColors.Outline)
+                    style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeightStyle = TagLines, lineHeight = 16.sp, color = TagColors.Outline)
                 )
             }
         }

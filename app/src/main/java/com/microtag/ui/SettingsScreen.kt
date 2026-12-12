@@ -124,7 +124,7 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
             AnnotatedString("Settings"),
             TextStyle(
                 fontFamily = TagFonts.display, fontWeight = FontWeight.Black, fontSize = 56.sp,
-                lineHeight = 60.sp, letterSpacing = (-1.5).sp, color = TagColors.White,
+                lineHeightStyle = TagLines, lineHeight = 60.sp, letterSpacing = (-1.5).sp, color = TagColors.White,
                 fontSynthesis = TagFonts.NoSynthesis
             ),
             Modifier.fillMaxWidth()
@@ -252,7 +252,20 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
             )
         )
         Block("Intro", listOf(Item("Replay intro", "Walk through the welcome screens again.", onClick = onReplayIntro)))
-        Block("About", listOf(Item("TAG", "Version $version")))
+        Block(
+            "About",
+            listOf(
+                Item("TAG", "Version $version"),
+                Item("Open-source licences", "The fonts, libraries and data TAG uses.", onClick = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/11dot04/microtag/blob/main/NOTICE.md"))
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                })
+            )
+        )
         MicroFooter("TAG_SYS_V$version", Micro.Slashes)
         Spacer(Modifier.height(24.dp))
     }
@@ -317,7 +330,7 @@ private fun SettingRow(item: Item, corners: List<Dp>) {
                 item.sub,
                 style = TextStyle(
                     fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-                    lineHeight = 18.sp, color = TagColors.Outline
+                    lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.Outline
                 )
             )
         }

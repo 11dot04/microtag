@@ -50,7 +50,7 @@ fun FormTitle(text: String) {
     FitText(
         AnnotatedString(text),
         TextStyle(
-            fontFamily = TagFonts.display, fontWeight = FontWeight.Black, fontSize = 56.sp, lineHeight = 60.sp,
+            fontFamily = TagFonts.display, fontWeight = FontWeight.Black, fontSize = 56.sp, lineHeightStyle = TagLines, lineHeight = 60.sp,
             letterSpacing = (-1.5).sp, color = TagColors.White, fontSynthesis = TagFonts.NoSynthesis
         ),
         Modifier.fillMaxWidth()
@@ -59,7 +59,7 @@ fun FormTitle(text: String) {
 
 @Composable
 fun FormCaption(text: String, modifier: Modifier = Modifier, color: androidx.compose.ui.graphics.Color = TagColors.Outline) {
-    Text(text, modifier, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 21.sp, color = color))
+    Text(text, modifier, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeightStyle = TagLines, lineHeight = 21.sp, color = color))
 }
 
 @Composable
@@ -76,7 +76,7 @@ fun FormNotice(text: String) {
     Text(
         text,
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(TagColors.Signal).padding(horizontal = 18.dp, vertical = 12.dp),
-        style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 19.sp, color = TagColors.OnSignal)
+        style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeightStyle = TagLines, lineHeight = 19.sp, color = TagColors.OnSignal)
     )
 }
 
@@ -155,7 +155,7 @@ fun FormSwitch(title: String, sub: String?, checked: Boolean, onChange: (Boolean
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(title, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TagColors.White))
-                if (sub != null) Text(sub, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = TagColors.Outline))
+                if (sub != null) Text(sub, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.Outline))
             }
             TagSwitch(checked, onChange)
         }

@@ -2,6 +2,7 @@
 
 package com.microtag.ui
 
+import androidx.compose.ui.text.style.LineHeightStyle
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.animateColorAsState
@@ -622,6 +623,13 @@ val Montserrat: FontFamily get() = TagFonts.body
  * for: light, regular, medium, bold, black; a bare <base>.ttf also works. Nothing found means
  * Montserrat is used, so a palette never breaks for want of a file.
  */
+/**
+ * One line-height rule for every typeface. Fonts differ in built-in ascent and descent, so a bare fixed
+ * line height leaves the glyphs sitting at a different height in each face. Centre alignment splits the
+ * spare leading evenly above and below, and Trim.None keeps each line exactly the height that was asked for.
+ */
+val TagLines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
 object TagFonts {
     private var _bodyFamily by mutableStateOf<ComposeFontFamily>(MontserratBase)
     private var _displayFamily by mutableStateOf<ComposeFontFamily>(MontserratBase)
@@ -765,7 +773,7 @@ fun TagLabel(
         style = TextStyle(
             fontFamily = Montserrat,
             fontSize = size,
-            lineHeight = size * 1.12f,
+            lineHeightStyle = TagLines, lineHeight = size * 1.12f,
             letterSpacing = (-0.2).sp,
             color = color,
             textAlign = align
@@ -940,12 +948,12 @@ fun TagFrame(
         ) {
             Text(
                 text = label.uppercase(),
-                style = TextStyle(fontFamily = TagFonts.data, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 1.4.sp, color = tabInk())
+                style = TextStyle(fontFamily = TagFonts.data, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeightStyle = TagLines, lineHeight = 14.sp, letterSpacing = 1.4.sp, color = tabInk())
             )
             if (note != null) Text(
                 text = note.uppercase(),
                 modifier = Modifier.padding(start = 8.dp),
-                style = TextStyle(fontFamily = TagFonts.data, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 1.2.sp, color = tabInk().copy(alpha = 0.6f))
+                style = TextStyle(fontFamily = TagFonts.data, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeightStyle = TagLines, lineHeight = 14.sp, letterSpacing = 1.2.sp, color = tabInk().copy(alpha = 0.6f))
             )
         }
     }

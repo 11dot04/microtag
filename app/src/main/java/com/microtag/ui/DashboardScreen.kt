@@ -567,7 +567,7 @@ internal fun PermissionBanner(perms: Permissions) {
                     sub, maxLines = 2,
                     style = TextStyle(
                         fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-                        lineHeight = 17.sp, color = fg
+                        lineHeightStyle = TagLines, lineHeight = 17.sp, color = fg
                     )
                 )
             }
@@ -659,11 +659,11 @@ private fun NavBigTile(modifier: Modifier, title: String, caption: String, onCli
         Column(Modifier.align(Alignment.BottomStart).padding(start = 22.dp, end = 16.dp, bottom = 20.dp)) {
             Text(
                 title,
-                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 28.sp, letterSpacing = (-0.5).sp, color = fg)
+                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeightStyle = TagLines, lineHeight = 28.sp, letterSpacing = (-0.5).sp, color = fg)
             )
             Text(
                 caption,
-                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp, color = fg)
+                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeightStyle = TagLines, lineHeight = 18.sp, color = fg)
             )
         }
     }

@@ -42,14 +42,14 @@ fun MomentsScreen(onBack: () -> Unit) {
             AnnotatedString("Moments"),
             TextStyle(
                 fontFamily = TagFonts.display, fontWeight = FontWeight.Black, fontSize = 56.sp,
-                lineHeight = 60.sp, letterSpacing = (-1.5).sp, color = TagColors.White,
+                lineHeightStyle = TagLines, lineHeight = 60.sp, letterSpacing = (-1.5).sp, color = TagColors.White,
                 fontSynthesis = TagFonts.NoSynthesis
             ),
             Modifier.fillMaxWidth()
         )
         Text(
             "${found.size} of ${MomentsLogic.ALL.size} found. They turn up on their own: a minute on the clock, a round number, a second that only comes once.",
-            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp, color = TagColors.Outline)
+            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeightStyle = TagLines, lineHeight = 22.sp, color = TagColors.Outline)
         )
         Spacer(Modifier.height(6.dp))
 
@@ -81,7 +81,7 @@ fun MomentsScreen(onBack: () -> Unit) {
                         )
                         if (f != null) {
                             Text(
-                                m.blurb, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = TagColors.Outline)
+                                m.blurb, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.Outline)
                             )
                             Text(
                                 fmt.format(Date(f.first)) + if (f.times > 1) "  ·  ${f.times}×" else "",

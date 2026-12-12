@@ -58,18 +58,18 @@ fun PriorityScreen(onBack: () -> Unit) {
             AnnotatedString("Priority"),
             TextStyle(
                 fontFamily = TagFonts.display, fontWeight = FontWeight.Black, fontSize = 56.sp,
-                lineHeight = 60.sp, letterSpacing = (-1.5).sp, color = TagColors.White,
+                lineHeightStyle = TagLines, lineHeight = 60.sp, letterSpacing = (-1.5).sp, color = TagColors.White,
                 fontSynthesis = TagFonts.NoSynthesis
             ),
             Modifier.fillMaxWidth()
         )
         Text(
             "Some text could be two things: a number that is also a word, a name that is also a food. When it is a close call, the one higher up wins. A clear match, like a unit or a UPI id, always wins on its own.",
-            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp, color = TagColors.Outline)
+            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeightStyle = TagLines, lineHeight = 22.sp, color = TagColors.Outline)
         )
         Text(
             "Choosing “or read it as…” under a card nudges this list by itself after a couple of times. A row you move by hand stays where you put it.",
-            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = TagColors.Outline)
+            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.Outline)
         )
         Spacer(Modifier.height(6.dp))
 

@@ -199,7 +199,7 @@ fun StatsScreen(prefs: MicrotagPrefs, onBack: () -> Unit) {
             AnnotatedString("Interceptions"),
             TextStyle(
                 fontFamily = TagFonts.display, fontWeight = FontWeight.Black, fontSize = 48.sp,
-                lineHeight = 52.sp, letterSpacing = (-1.2).sp, color = TagColors.White,
+                lineHeightStyle = TagLines, lineHeight = 52.sp, letterSpacing = (-1.2).sp, color = TagColors.White,
                 fontSynthesis = TagFonts.NoSynthesis
             ),
             Modifier.fillMaxWidth()
@@ -365,7 +365,7 @@ private fun PosterPicker(
                 Text(
                     "Share as",
                     style = TextStyle(
-                        fontFamily = TagFonts.display, fontWeight = FontWeight.Black, fontSize = 40.sp, lineHeight = 44.sp,
+                        fontFamily = TagFonts.display, fontWeight = FontWeight.Black, fontSize = 40.sp, lineHeightStyle = TagLines, lineHeight = 44.sp,
                         letterSpacing = (-1).sp, color = TagColors.White, fontSynthesis = TagFonts.NoSynthesis
                     )
                 )
@@ -808,7 +808,7 @@ private fun Sources(rows: List<Pair<String, Int>>) {
             "Nothing logged on these days yet. Promotions show up here as they happen.",
             style = TextStyle(
                 fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 14.sp,
-                lineHeight = 20.sp, color = TagColors.Outline
+                lineHeightStyle = TagLines, lineHeight = 20.sp, color = TagColors.Outline
             )
         )
         return
@@ -820,7 +820,7 @@ private fun Sources(rows: List<Pair<String, Int>>) {
             "One notification is one interception, however many times it updates.",
             style = TextStyle(
                 fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 12.sp,
-                lineHeight = 16.sp, color = TagColors.Outline
+                lineHeightStyle = TagLines, lineHeight = 16.sp, color = TagColors.Outline
             )
         )
         rows.forEachIndexed { rank, (label, n) ->

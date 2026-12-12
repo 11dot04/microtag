@@ -356,7 +356,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
                         sample.title.ifBlank { "(no title)" }, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = TagColors.White)
                     )
-                    Text(sample.text, maxLines = 5, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 19.sp, color = TagColors.Outline))
+                    Text(sample.text, maxLines = 5, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeightStyle = TagLines, lineHeight = 19.sp, color = TagColors.Outline))
                 }
             }
         }
@@ -369,7 +369,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
                 if (i != chosen) FormPlate(onClick = { chosen = i; picks.clear(); moreSamples = false }) {
                     Column {
                         Text(s.title.ifBlank { "(no title)" }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.White))
-                        Text(s.text, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = TagColors.Outline))
+                        Text(s.text, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.Outline))
                     }
                 }
             }
@@ -601,7 +601,7 @@ private fun ChatBubble(fromPerson: Boolean, text: String, dim: Boolean = false) 
                 .background(if (fromPerson) TagColors.Lime else TagColors.Surface)
                 .padding(horizontal = 16.dp, vertical = 11.dp),
             style = TextStyle(
-                fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 21.sp,
+                fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeightStyle = TagLines, lineHeight = 21.sp,
                 color = if (fromPerson) TagColors.OnLime else if (dim) TagColors.Outline else TagColors.White
             )
         )

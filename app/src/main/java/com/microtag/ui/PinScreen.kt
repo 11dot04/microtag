@@ -64,14 +64,14 @@ fun PinScreen(onBack: () -> Unit) {
             AnnotatedString("Pin"),
             TextStyle(
                 fontFamily = TagFonts.display, fontWeight = FontWeight.Black, fontSize = 56.sp,
-                lineHeight = 60.sp, letterSpacing = (-1.5).sp, color = TagColors.White,
+                lineHeightStyle = TagLines, lineHeight = 60.sp, letterSpacing = (-1.5).sp, color = TagColors.White,
                 fontSynthesis = TagFonts.NoSynthesis
             ),
             Modifier.fillMaxWidth()
         )
         Text(
             "Keep a gate number, a locker code or a password on your status bar. Tap the pin on any card, or use the Pin clipboard tile in Quick Settings.",
-            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp, color = TagColors.Outline)
+            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeightStyle = TagLines, lineHeight = 22.sp, color = TagColors.Outline)
         )
         Spacer(Modifier.height(6.dp))
 
@@ -109,7 +109,7 @@ fun PinScreen(onBack: () -> Unit) {
             }
             Text(
                 "A pin sits on the status bar for the first 30 minutes. If it lasts longer it carries on in the notification shade.",
-                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, color = TagColors.Outline)
+                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeightStyle = TagLines, lineHeight = 16.sp, color = TagColors.Outline)
             )
         }
 

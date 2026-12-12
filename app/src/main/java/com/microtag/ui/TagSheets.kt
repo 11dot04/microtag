@@ -432,7 +432,7 @@ fun CitySheet(settings: TagSettings, onDismiss: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text(
             "City search switches on once the weather service is connected. Until then, whatever you type is used as typed.",
-            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = TagColors.Outline)
+            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.Outline)
         )
         Spacer(Modifier.height(16.dp))
         if (query.isNotBlank()) {

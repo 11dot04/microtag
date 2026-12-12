@@ -65,7 +65,7 @@ private val Faint: Color get() = TagColors.Dim
 private val Mono: FontFamily get() = TagFonts.data
 
 private fun mono(size: Int, color: Color, weight: FontWeight = FontWeight.Medium) =
-    TextStyle(fontFamily = Mono, fontWeight = weight, fontSize = size.sp, lineHeight = (size + 3).sp, color = color)
+    TextStyle(fontFamily = Mono, fontWeight = weight, fontSize = size.sp, lineHeightStyle = TagLines, lineHeight = (size + 3).sp, color = color)
 
 private fun Color.hexParts(): Pair<String, String> {
     val c = toArgb()

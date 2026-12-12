@@ -405,7 +405,7 @@ private fun VerticalCaption(text: String, length: Dp, modifier: Modifier, color:
 }
 
 private fun mono(size: Int, color: Color, weight: FontWeight, spacing: Float) = TextStyle(
-    fontFamily = Mono, fontWeight = weight, fontSize = size.sp, lineHeight = (size + 4).sp,
+    fontFamily = Mono, fontWeight = weight, fontSize = size.sp, lineHeightStyle = TagLines, lineHeight = (size + 4).sp,
     letterSpacing = spacing.sp, color = color
 )
 

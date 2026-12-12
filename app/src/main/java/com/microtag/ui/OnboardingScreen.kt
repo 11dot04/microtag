@@ -181,7 +181,7 @@ private fun PermissionPage(perms: Permissions, cx: Dp, cy: Dp, mirrored: Boolean
                     text = AnnotatedString("I’ll live here"),
                     style = TextStyle(
                         fontFamily = TagFonts.display, fontWeight = FontWeight.Black,
-                        fontSize = 52.sp, lineHeight = 56.sp, letterSpacing = (-1.5).sp, color = TagColors.OnLime,
+                        fontSize = 52.sp, lineHeightStyle = TagLines, lineHeight = 56.sp, letterSpacing = (-1.5).sp, color = TagColors.OnLime,
                         fontSynthesis = TagFonts.NoSynthesis
                     ),
                     modifier = Modifier.fillMaxWidth(),
@@ -191,7 +191,7 @@ private fun PermissionPage(perms: Permissions, cx: Dp, cy: Dp, mirrored: Boolean
                     text = AnnotatedString("if you let me"),
                     style = TextStyle(
                         fontFamily = Montserrat, fontWeight = FontWeight.Light,
-                        fontSize = 34.sp, lineHeight = 38.sp, letterSpacing = (-0.5).sp, color = TagColors.OnLime
+                        fontSize = 34.sp, lineHeightStyle = TagLines, lineHeight = 38.sp, letterSpacing = (-0.5).sp, color = TagColors.OnLime
                     ),
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.CenterEnd
@@ -352,7 +352,7 @@ private fun HandPage(onNext: () -> Unit) {
                 text = AnnotatedString("Which hand"),
                 style = TextStyle(
                     fontFamily = TagFonts.display, fontWeight = FontWeight.Black,
-                    fontSize = 52.sp, lineHeight = 56.sp, letterSpacing = (-1.5).sp, color = TagColors.OnLime,
+                    fontSize = 52.sp, lineHeightStyle = TagLines, lineHeight = 56.sp, letterSpacing = (-1.5).sp, color = TagColors.OnLime,
                     fontSynthesis = TagFonts.NoSynthesis
                 ),
                 modifier = Modifier.fillMaxWidth(),
@@ -362,7 +362,7 @@ private fun HandPage(onNext: () -> Unit) {
                 text = AnnotatedString("holds me more?"),
                 style = TextStyle(
                     fontFamily = Montserrat, fontWeight = FontWeight.Light,
-                    fontSize = 34.sp, lineHeight = 38.sp, letterSpacing = (-0.5).sp, color = TagColors.OnLime
+                    fontSize = 34.sp, lineHeightStyle = TagLines, lineHeight = 38.sp, letterSpacing = (-0.5).sp, color = TagColors.OnLime
                 ),
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.CenterEnd
@@ -406,7 +406,7 @@ private fun HandPage(onNext: () -> Unit) {
                 "Back and the main button of each screen go on your side, so your thumb reaches them. You can change this in Settings.",
                 style = TextStyle(
                     fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-                    lineHeight = 18.sp, color = TagColors.OnLime
+                    lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.OnLime
                 )
             )
             Spacer(Modifier.height(24.dp))
@@ -547,11 +547,11 @@ private fun LiftPage(cx: Dp, cy: Dp, onFinish: () -> Unit) {
         ) {
             val light = TextStyle(
                 fontFamily = Montserrat, fontWeight = FontWeight.Light, fontSize = 28.sp,
-                lineHeight = 32.sp, letterSpacing = (-0.6).sp, color = TagColors.OnLime
+                lineHeightStyle = TagLines, lineHeight = 32.sp, letterSpacing = (-0.6).sp, color = TagColors.OnLime
             )
             val heavy = TextStyle(
                 fontFamily = TagFonts.display, fontWeight = FontWeight.Black, fontSize = 40.sp,
-                lineHeight = 42.sp, letterSpacing = (-1).sp, color = TagColors.OnLime,
+                lineHeightStyle = TagLines, lineHeight = 42.sp, letterSpacing = (-1).sp, color = TagColors.OnLime,
                 fontSynthesis = TagFonts.NoSynthesis
             )
             listOf(

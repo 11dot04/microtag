@@ -381,7 +381,7 @@ fun MicroLabel(
         fontFamily = TagFonts.data,
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
         fontSize = size.coerceAtLeast(10).sp,
-        lineHeight = (size.coerceAtLeast(10) + 4).sp,
+        lineHeightStyle = TagLines, lineHeight = (size.coerceAtLeast(10) + 4).sp,
         letterSpacing = 0.6.sp,
         color = color
     )
@@ -463,7 +463,7 @@ private fun MicroLabelsSameSize(lines: List<String>, fitAgainst: List<String> = 
         val maxW = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
         fun styleAt(size: Float) = TextStyle(
             fontFamily = TagFonts.data, fontWeight = FontWeight.Medium, fontSize = size.sp,
-            lineHeight = (size + 4f).sp, letterSpacing = 0.6.sp, color = TagColors.Outline
+            lineHeightStyle = TagLines, lineHeight = (size + 4f).sp, letterSpacing = 0.6.sp, color = TagColors.Outline
         )
         val size = remember(fitAgainst, maxW) {
             var s = 10f
@@ -544,7 +544,7 @@ fun MicroKatakana(text: String, modifier: Modifier = Modifier, color: Color = Ta
         text.forEach { ch ->
             Text(
                 ch.toString(),
-                style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 13.sp, color = color)
+                style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeightStyle = TagLines, lineHeight = 13.sp, color = color)
             )
         }
     }
