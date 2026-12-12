@@ -35,8 +35,9 @@ fun MaterialIconPicker(
     // The chosen name sitting in the field is not a search: the whole list is offered again.
     val query = if (typed == materialName.replace('_', ' ')) "" else typed
     val found = remember(query) { com.microtag.rules.MaterialIconIndex.search(query) }
+    val well = if (LocalFormWell.current) TagColors.Black else TagColors.Surface
     val fieldColors = androidx.compose.material3.ExposedDropdownMenuDefaults.textFieldColors(
-        focusedContainerColor = TagColors.Surface, unfocusedContainerColor = TagColors.Surface,
+        focusedContainerColor = well, unfocusedContainerColor = well,
         focusedTextColor = TagColors.White, unfocusedTextColor = TagColors.White, cursorColor = TagColors.Lime,
         focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
         focusedTrailingIconColor = TagColors.Outline, unfocusedTrailingIconColor = TagColors.Outline,

@@ -98,6 +98,7 @@ private val Blocks = listOf(
         listOf(
             InspectTip(R.drawable.ic_inspect_calc, "Calculations", "Select a sum, percentages included. The card shows the working.", "567 + 15%", pill = "CALC", chip = "652.05"),
             InspectTip(R.drawable.ic_inspect_convert, "Units", "Select a measurement and see it in the other system.", "51 lb", chip = "23.13 kg"),
+            InspectTip(R.drawable.ic_inspect_convert, "Currency", "Select an amount and see it in your own currency.", "money", pill = "MONEY", chip = "₹3,420"),
             InspectTip(
                 R.drawable.ic_equals, "Numbers", "Select a big number for its words, and now and then a fact about it.", "3,100,000,000",
                 backwards = "Select the words (three lakh fifty thousand) to get the digits.", pill = "NUMBER", chip = "3.1 B"
@@ -113,9 +114,8 @@ private val Blocks = listOf(
         )
     ),
     TipBlockSpec(
-        "Money and India",
+        "India",
         listOf(
-            InspectTip(R.drawable.ic_inspect_convert, "Currency", "Select an amount and see it in your own currency.", "money", pill = "MONEY", chip = "₹3,420"),
             InspectTip(R.drawable.ic_upi_rupee, "UPI IDs", "Copy a UPI ID to see which app it belongs to, scan it as a QR, or jump straight to paying.", "ryan@oksbi", chip = "Google Pay"),
             InspectTip(R.drawable.ic_upi_rupee, "Bank codes", "Select an IFSC code for the bank, branch and what it supports.", "SBIN0001234", pill = "IFSC", make = { InspectSamples.bank() }, chip = "State Bank"),
             InspectTip(R.drawable.ic_inspect_convert, "PIN codes", "Select a six-digit PIN for the place it covers.", "400001", make = { InspectSamples.post() }, chip = "Mumbai")
@@ -189,9 +189,35 @@ fun InspectScreen(onBack: () -> Unit, onOpenPriority: () -> Unit = {}) {
                 lineHeight = 22.sp, color = TagColors.Outline
             )
         )
-        // A real button: a plate with a chevron, and a line saying what is behind it.
-        FormPlate(onClick = onOpenPriority) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        // The status chip: the tips below work on any selection, with nothing to switch on.
+        Box(
+            Modifier
+                .clip(CircleShape)
+                .border(2.dp, TagColors.Lime, CircleShape)
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+        ) {
+            Text(
+                "ALWAYS ON",
+                style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp, color = TagColors.AccentText)
+            )
+        }
+        val view = LocalView.current
+        // Two plates that interlock like the tips below: a big radius outside, a tight one where they meet. The first is a button
+        // that opens its own screen. The second opens in place, and its inner corners round out as it does.
+        var copyOpen by remember { mutableStateOf(false) }
+        val copyP by androidx.compose.animation.core.animateFloatAsState(if (copyOpen) 1f else 0f, TagMotion.spatial(), label = "copyOpen")
+        val big = 22.dp
+        val inner = 6.dp + (big - 6.dp) * copyP
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = big, topEnd = big, bottomStart = inner, bottomEnd = inner))
+                    .background(TagColors.Surface)
+                    .clickable { view.tick(Tick.Press); onOpenPriority() }
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
                     Text("When it could be two things", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = TagColors.White))
                     Text(
@@ -201,43 +227,44 @@ fun InspectScreen(onBack: () -> Unit, onOpenPriority: () -> Unit = {}) {
                 }
                 TagIcon(R.drawable.ic_chevron_right, TagColors.White, size = 24.dp)
             }
-        }
-        Spacer(Modifier.height(2.dp))
-
-        // The two groups fold the same way, so the page can be as short as you like.
-        var copyOpen by remember { mutableStateOf(true) }
-        var alwaysOpen by remember { mutableStateOf(true) }
-        SectionHeader("When you copy", copyOpen, tag = "OFF UNTIL YOU TURN IT ON") { copyOpen = !copyOpen }
-        Fold(copyOpen) {
-            FormCaption("Selecting text always works. These two look up a copied word or short name on their own, so they are off until you turn them on. The pill is brief, and you can turn them off again here.")
-            var autoDefine by remember { mutableStateOf(PillConfig.AUTO_DEFINE) }
-            var autoWiki by remember { mutableStateOf(PillConfig.AUTO_WIKI) }
-            FormSwitch("Define a copied word", "A single word, looked up in the dictionary.", autoDefine) {
-                autoDefine = it; PillConfig.set("AUTODEFINE", if (it) "ON" else "OFF")
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = inner, topEnd = inner, bottomStart = big, bottomEnd = big))
+                    .background(TagColors.Surface)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { view.tick(Tick.Press); copyOpen = !copyOpen }.padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("When you copy", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = TagColors.White))
+                        Text(
+                            "Off until you turn it on.",
+                            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = TagColors.Outline)
+                        )
+                    }
+                    TagIcon(R.drawable.ic_chevron_right, TagColors.Lime, Modifier.rotate(if (copyOpen) 90f else 0f), 22.dp)
+                }
+                Fold(copyOpen) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalFormWell provides true) {
+                        Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FormCaption("Selecting text always works. These two look up a copied word or short name on their own. The pill is brief, and you can turn them off again here.")
+                            var autoDefine by remember { mutableStateOf(PillConfig.AUTO_DEFINE) }
+                            var autoWiki by remember { mutableStateOf(PillConfig.AUTO_WIKI) }
+                            FormSwitch("Define a copied word", "A single word, looked up in the dictionary.", autoDefine) {
+                                autoDefine = it; PillConfig.set("AUTODEFINE", if (it) "ON" else "OFF")
+                            }
+                            FormSwitch("Wikipedia for a copied name", "Up to four words that read like a title.", autoWiki) {
+                                autoWiki = it; PillConfig.set("AUTOWIKI", if (it) "ON" else "OFF")
+                            }
+                        }
+                    }
+                }
             }
-            FormSwitch("Wikipedia for a copied name", "Up to four words that read like a title.", autoWiki) {
-                autoWiki = it; PillConfig.set("AUTOWIKI", if (it) "ON" else "OFF")
-            }
         }
-        SectionHeader("Always on", alwaysOpen, tag = "SELECT TEXT ANYWHERE") { alwaysOpen = !alwaysOpen }
-        Fold(alwaysOpen) { Blocks.forEach { TipBlock(it) } }
+        Blocks.forEach { TipBlock(it) }
         Spacer(Modifier.height(24.dp))
-    }
-}
-
-/** A group heading that folds: the name in bold, a small note of what it covers, and a chevron. */
-@Composable
-private fun SectionHeader(label: String, open: Boolean, tag: String, onToggle: () -> Unit) {
-    val view = LocalView.current
-    Row(
-        Modifier.fillMaxWidth().padding(top = 10.dp).clickable { view.tick(Tick.Press); onToggle() }.padding(horizontal = 4.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 22.sp, color = TagColors.White))
-            Text(tag, style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.2.sp, color = TagColors.AccentText))
-        }
-        TagIcon(R.drawable.ic_chevron_right, TagColors.Lime, Modifier.rotate(if (open) 90f else 0f), 22.dp)
     }
 }
 
@@ -249,7 +276,7 @@ private fun Fold(visible: Boolean, content: @Composable () -> Unit) {
         enter = androidx.compose.animation.expandVertically(TagMotion.spatial()) + androidx.compose.animation.fadeIn(TagMotion.effects()),
         exit = androidx.compose.animation.shrinkVertically(TagMotion.fastEffects()) + androidx.compose.animation.fadeOut(TagMotion.fastEffects())
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+        Column { content() }
     }
 }
 

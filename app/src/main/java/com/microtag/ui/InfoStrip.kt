@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -73,7 +74,7 @@ fun InfoStrip(modifier: Modifier = Modifier) {
         Spacer(Modifier.width(10.dp))
         // Takes the room that is left and clips, so a narrow screen can never push it into the mark.
         Text(
-            "NO USER-SERVICEABLE PARTS",
+            "USER-SERVICEABLE PARTS INSIDE",
             modifier = Modifier.weight(1f),
             maxLines = 1,
             softWrap = false,
@@ -81,18 +82,12 @@ fun InfoStrip(modifier: Modifier = Modifier) {
             style = label
         )
         Spacer(Modifier.width(10.dp))
-        // A conformity-style mark: an open arc, then three bars. Reads as a stamp, claims nothing.
-        Canvas(Modifier.size(width = 26.dp, height = 14.dp)) {
-            val w = 1.8.dp.toPx()
-            val h = size.height
-            val stroke = Stroke(w, cap = StrokeCap.Butt)
-            drawArc(ink, startAngle = 50f, sweepAngle = 260f, useCenter = false, topLeft = Offset(w / 2f, w / 2f), size = Size(h - w, h - w), style = stroke)
-            val x0 = h + 3.dp.toPx()
-            val x1 = size.width
-            listOf(0.12f, 0.5f, 0.88f).forEach { f ->
-                drawLine(ink, Offset(x0, h * f), Offset(if (f == 0.5f) x1 - 3.dp.toPx() else x1, h * f), w)
-            }
-            drawLine(ink, Offset(x0, h * 0.12f), Offset(x0, h * 0.88f), w)
-        }
+        // The maker's mark, stamped where a regulatory mark would go. (Not a CE mark: that is a legal declaration, and this isn't one.)
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(com.microtag.R.drawable.ic_tag_wordmark),
+            contentDescription = null,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(ink),
+            modifier = Modifier.height(11.dp).aspectRatio(778f / 293f)
+        )
     }
 }
