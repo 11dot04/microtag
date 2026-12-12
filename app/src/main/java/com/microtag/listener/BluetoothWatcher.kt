@@ -171,7 +171,7 @@ object BluetoothWatcher {
             },
             notificationId = ID,
             timeoutSeconds = if (battery == null) 4 else 6,
-            iconName = "ic_earbuds",
+            iconName = "ic_capsule_earbuds",
             contentIntent = settingsIntent(ctx),
             showAppName = false
         )

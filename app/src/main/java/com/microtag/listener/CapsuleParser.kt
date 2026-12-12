@@ -47,7 +47,7 @@ object CapsuleParser {
     private const val ICON_AMBIENT = "ic_ambient_music"
     private const val ICON_CALENDAR = "ic_calendar_countdown"
     private const val ICON_BOLT = "ic_capsule_bolt"
-    private const val ICON_BLUETOOTH = "ic_earbuds"
+    private const val ICON_BLUETOOTH = "ic_capsule_earbuds"
     private const val ICON_DND = "ic_ringer_silent"
     private const val ICON_WEATHER = "ic_weather"
     private const val ICON_RUN = "ic_capsule_run"
