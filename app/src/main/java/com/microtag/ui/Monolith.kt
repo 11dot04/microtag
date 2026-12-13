@@ -893,7 +893,8 @@ fun MonolithOverlay(
         )
 
         // dock caption, on the numeral's inner side
-        val dockInkW = with(density) { (lengthRatio * dockInk).toDp() }
+        // the dock shows only the real digits, so the caption sits against their length, not the padded one
+        val dockInkW = with(density) { ((lPlain / h100) * dockInk).toDp() }
         Text(
             "INTERCEPTIONS",
             modifier = Modifier
