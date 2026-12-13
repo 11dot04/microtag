@@ -4,6 +4,7 @@
     android:viewportWidth="24"
     android:viewportHeight="24"
     android:tint="?android:attr/colorControlNormal">
+    <group android:pivotX="12" android:pivotY="12" android:scaleX="1.2272" android:scaleY="1.2272" android:translateX="-0.000" android:translateY="0.373">
   <path
       android:fillColor="@android:color/white"
       android:pathData="M12 12.3 L9.83 6.89 A2.34 2.34 0 1 1 14.17 6.89 Z
@@ -11,4 +12,5 @@
     M12 12.3 L16.94 15.4 A2.34 2.34 0 1 1 13.42 17.95 Z
     M12 12.3 L10.58 17.95 A2.34 2.34 0 1 1 7.06 15.4 Z
     M12 12.3 L6.18 12.69 A2.34 2.34 0 1 1 7.53 8.56 Z"/>
+    </group>
 </vector>

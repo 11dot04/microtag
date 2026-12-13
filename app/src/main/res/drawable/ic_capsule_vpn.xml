@@ -3,6 +3,7 @@
     android:height="24dp"
     android:viewportWidth="192"
     android:viewportHeight="192">
+    <group android:pivotX="96" android:pivotY="96" android:scaleX="1.1432" android:scaleY="1.1432" android:translateX="-0.713" android:translateY="-7.238">
 
     <path
         android:strokeColor="#FFFFFF"
@@ -11,4 +12,5 @@
         android:strokeLineJoin="round"
         android:pathData="m33.386,63.659 88.008,10.183c5.61,0.649 8.569,6.98 5.468,11.701l-35.461,53.986 -4.67,7.018c-1.89,2.843 -6.123,2.668 -7.774,-0.322m4.813,8.718c4.969,9.003 17.73,9.49 23.372,0.893l52.605,-80.166c5.578,-8.501 0.24,-19.9 -9.861,-21.058l-103.4,-11.856c-11.024,-1.264 -18.873,10.45 -13.511,20.165z" />
 
+    </group>
 </vector>
