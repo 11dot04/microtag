@@ -123,10 +123,6 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
                     drawLine(markColor, Offset(x - mark, y - mark), Offset(x + mark, y + mark), 1.dp.toPx())
                     drawLine(markColor, Offset(x - mark, y + mark), Offset(x + mark, y - mark), 1.dp.toPx())
                 }
-                val ring = Stroke(1.dp.toPx())
-                for ((fx, fy) in listOf(0.88f to 0.18f, 0.91f to 0.58f, 0.91f to 0.66f, 0.02f to 0.52f)) {
-                    drawCircle(TagColors.White, 5.dp.toPx(), Offset(size.width * fx, size.height * fy), style = ring)
-                }
                 // Dim checker strips down the left edge.
                 val cell = 4.dp.toPx()
                 fun strip(top: Float, height: Float) {
@@ -258,6 +254,14 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
                     .offset(x = w * 0.16f)
                     .width(w * 0.92f)
             )
+
+            // The outlined circles sit in front of the faint wordmark, not behind it.
+            Canvas(Modifier.fillMaxSize()) {
+                val ring = Stroke(1.dp.toPx())
+                for ((fx, fy) in listOf(0.88f to 0.18f, 0.91f to 0.58f, 0.91f to 0.66f, 0.02f to 0.52f)) {
+                    drawCircle(TagColors.White, 5.dp.toPx(), Offset(size.width * fx, size.height * fy), style = ring)
+                }
+            }
 
             // Metadata and the handle.
             Column(
