@@ -27,7 +27,7 @@ Every tile on the dashboard is a toggle. Lime means on, a chevron means the tile
 
 | Feature | What the chip shows |
 | --- | --- |
-| **Discord calls** | Voice state: On VC, Muted, Deafened, Connecting |
+| **Discord calls** | Voice state: On VC, Muted, Deafened, Connecting (off by default, since Discord now posts its own call card) |
 | **Strava workouts** | Pace, time or distance, your choice, with Pause/Stop actions on the card |
 | **ProtonVPN sessions** | The country you're connected to |
 | **Weather** | The current temperature, refreshed at an interval you choose |
@@ -170,3 +170,5 @@ TAG is an independent project. Discord, Strava, Proton VPN, Google and other nam
 ## License
 
 [GPL-3.0](LICENSE)
+
+**Artwork.** The TAG mark and the TAG wordmark are drawn by 11dot04. The GPL covers the code; the name "TAG" / "MicroTAG", the mark and the wordmark are not licensed for use as the identity of another app. If you fork the project, please give your fork its own name and icon. Third-party fonts and assets are listed in [NOTICE.md](NOTICE.md).
