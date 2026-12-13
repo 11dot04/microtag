@@ -116,7 +116,7 @@ On first launch, follow the two onboarding pages: grant the permissions, optiona
 
 ## Customising
 
-**Settings** has a palette carousel, AMOLED black, appearance (system, light or dark), multicolour tiles, micrographics, reduce motion, haptics, and a replayable intro. Under Battery, TAG can pause itself overnight and while Battery Saver is on. OTP codes still come through.
+**Settings** has a palette carousel, AMOLED black, appearance (system, light or dark), micrographics, reduce motion, haptics, and a replayable intro. Under Battery, TAG can pause itself overnight and while Battery Saver is on. OTP codes still come through.
 
 ### Rules, built in and your own
 
