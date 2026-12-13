@@ -275,7 +275,7 @@ fun EasterEgg(bottomSpace: androidx.compose.ui.unit.Dp = 0.dp) {
                 Text("GITHUB", style = mono(8, Faint))
                 Text(
                     "11DOT04",
-                    style = mono(15, TagColors.White, FontWeight.Bold).copy(textDecoration = TextDecoration.Underline),
+                    style = mono(15, TagColors.White, FontWeight.Bold),
                     modifier = Modifier
                         .clip(CircleShape)
                         .clickable {

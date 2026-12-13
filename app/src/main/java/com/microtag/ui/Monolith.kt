@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.heightIn
@@ -147,6 +148,20 @@ private const val META_SPAN_DP = 215f
 private fun heroTypeface(context: android.content.Context): Typeface? = ResourcesCompat.getFont(context, R.font.style)
 private val Mono: FontFamily get() = TagFonts.data
 
+/** The numeral always has at least this many digits ("0001"), so the poster keeps one height until a count reaches five. */
+private const val NUMERAL_MIN_DIGITS = 4
+/** How visible the leading zeros are next to the real digits. */
+private const val LEAD_DIM = 0.22f
+
+private fun numeralText(count: Int): String = count.toString().padStart(NUMERAL_MIN_DIGITS, '0')
+
+/** How many of the leading characters are padding zeros. The last digit is always real, even when it is a zero. */
+private fun leadingZeros(s: String): Int {
+    var n = 0
+    while (n < s.length - 1 && s[n] == '0') n++
+    return n
+}
+
 private fun numeralInk(typeface: Typeface?, text: String): Rect {
     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.typeface = typeface
@@ -180,7 +195,7 @@ fun monolithPosterHeightPx(
     typeface: Typeface?, count: Int, wPx: Float, margin: Float, bottomMargin: Float, controlsBottom: Float,
     metaSpan: Float
 ): Float {
-    val ink = numeralInk(typeface, count.toString())
+    val ink = numeralInk(typeface, numeralText(count))
     val l100 = (ink.right - ink.left).toFloat().coerceAtLeast(1f)
     val h100 = (ink.bottom - ink.top).toFloat().coerceAtLeast(1f)
     val size = (wPx * NUMERAL_THICK - margin).coerceAtLeast(1f) / h100 * 100f
@@ -189,8 +204,8 @@ fun monolithPosterHeightPx(
 }
 
 /** The poster height that hugs the numeral, so the dashboard can cap the poster there and let the tiles come up. */
-fun monolithHugHeight(context: android.content.Context, count: Int, wPx: Float, density: androidx.compose.ui.unit.Density, statusTop: Dp): Dp = with(density) {
-    monolithPosterHeightPx(heroTypeface(context), count, wPx, 20.dp.toPx(), 28.dp.toPx(), (statusTop + CONTROLS_DP.dp).toPx(), max(META_SPAN_DP, RULER_SPAN_DP).dp.toPx()).toDp()
+fun monolithHugHeight(context: android.content.Context, count: Int, wPx: Float, density: androidx.compose.ui.unit.Density, statusTop: Dp, topPush: Dp = 0.dp): Dp = with(density) {
+    monolithPosterHeightPx(heroTypeface(context), count, wPx, 20.dp.toPx(), 28.dp.toPx(), (statusTop + CONTROLS_DP.dp + topPush).toPx(), max(META_SPAN_DP, RULER_SPAN_DP).dp.toPx()).toDp()
 }
 
 /** Where the numeral sits in the poster state (rotated -90°, starting at the bottom-left and reading upward). */
@@ -199,7 +214,7 @@ private class NumeralGeo(val size: Float, val capH: Float, val length: Float, va
 private fun numeralGeo(
     typeface: Typeface?, count: Int, wPx: Float, posterPx: Float, margin: Float, bottomMargin: Float, controlsBottom: Float
 ): NumeralGeo {
-    val ink = numeralInk(typeface, count.toString())
+    val ink = numeralInk(typeface, numeralText(count))
     val l100 = (ink.right - ink.left).toFloat().coerceAtLeast(1f)
     val h100 = (ink.bottom - ink.top).toFloat().coerceAtLeast(1f)
     val size = fitSize(l100, h100, wPx, posterPx, margin, bottomMargin, controlsBottom)
@@ -223,7 +238,11 @@ fun MonolithPoster(
     /** When a timed pause ends (epoch ms), or 0. */
     pausedUntil: Long = 0L,
     /** Pause for this many minutes; 0 means until it is turned back on. */
-    onPauseFor: (Int) -> Unit = {}
+    onPauseFor: (Int) -> Unit = {},
+    /** How far the permission banner has pushed the numeral and everything under it down. */
+    topPush: Dp = 0.dp,
+    /** Reports the banner's full height (spacer included) in px, so the page can make room for it. */
+    onBannerHeight: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -241,7 +260,7 @@ fun MonolithPoster(
         val posterPx = constraints.maxHeight.toFloat()
         val margin = with(density) { 20.dp.toPx() }
         val bottomMargin = with(density) { 28.dp.toPx() }
-        val controlsBottom = with(density) { (statusTop + CONTROLS_DP.dp).toPx() }
+        val controlsBottom = with(density) { (statusTop + CONTROLS_DP.dp + topPush).toPx() }
         val geo = remember(count, wPx, posterPx, typeface, controlsBottom) {
             numeralGeo(typeface, count, wPx, posterPx, margin, bottomMargin, controlsBottom)
         }
@@ -311,7 +330,7 @@ fun MonolithPoster(
                 enter = expandVertically(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
                 exit = shrinkVertically() + fadeOut()
             ) {
-                Column {
+                Column(Modifier.onSizeChanged { onBannerHeight(it.height) }) {
                     Spacer(Modifier.height(16.dp))
                     PermissionBanner(perms)
                 }
@@ -344,33 +363,27 @@ private fun PauseSplitButton(
     val fmt = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
 
     Box {
-        // Two plain pills side by side, each with its own tap target. (The library split button dropped taps on its
-        // trailing half now and then, so this does the same job with nothing between the finger and the click.)
-        val lead = RoundedCornerShape(topStart = 30.dp, bottomStart = 30.dp, topEnd = 6.dp, bottomEnd = 6.dp)
-        val trail = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 30.dp, bottomEnd = 30.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            Box(
-                Modifier
-                    .size(width = 64.dp, height = 58.dp)
-                    .clip(lead)
-                    .background(colors.containerColor)
-                    .clickable(role = Role.Button) { view.tick(Tick.Press); onTogglePause() },
-                contentAlignment = Alignment.Center
-            ) {
-                EngageMark(paused, tint, 30.dp)
+        androidx.compose.material3.SplitButtonLayout(
+            leadingButton = {
+                androidx.compose.material3.SplitButtonDefaults.LeadingButton(
+                    onClick = { view.tick(Tick.Press); onTogglePause() },
+                    modifier = Modifier.heightIn(min = 54.dp),
+                    colors = colors
+                ) {
+                    EngageMark(paused, tint, 30.dp)
+                }
+            },
+            trailingButton = {
+                androidx.compose.material3.SplitButtonDefaults.TrailingButton(
+                    checked = menuOpen,
+                    onCheckedChange = { view.tick(Tick.Press); menuOpen = it },
+                    modifier = Modifier.heightIn(min = 54.dp).semantics { contentDescription = "Disengage options" },
+                    colors = colors
+                ) {
+                    TagIcon(R.drawable.ic_chevron_right, tint, Modifier.rotate(chevron), 20.dp)
+                }
             }
-            Box(
-                Modifier
-                    .size(width = 52.dp, height = 58.dp)
-                    .clip(trail)
-                    .background(colors.containerColor)
-                    .semantics { contentDescription = "Disengage options" }
-                    .clickable(role = Role.Button) { view.tick(Tick.Press); menuOpen = !menuOpen },
-                contentAlignment = Alignment.Center
-            ) {
-                TagIcon(R.drawable.ic_chevron_right, tint, Modifier.rotate(chevron), 20.dp)
-            }
-        }
+        )
         androidx.compose.material3.DropdownMenu(
             expanded = menuOpen, onDismissRequest = { menuOpen = false },
             modifier = Modifier.background(TagColors.Surface)
@@ -558,7 +571,8 @@ fun MonolithOverlay(
     posterHeight: Dp,
     collapseDistance: Float,
     onStats: () -> Unit,
-    onTogglePause: () -> Unit
+    onTogglePause: () -> Unit,
+    topPush: Dp = 0.dp
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -613,7 +627,7 @@ fun MonolithOverlay(
         kick.snapTo(1.07f)
         kick.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium))
     }
-    val digits = (if (spun) count else (count * spin.value).roundToInt()).toString()
+    val digits = numeralText(if (spun) count else (count * spin.value).roundToInt())
     var lastCount by remember { mutableIntStateOf(count) }
     LaunchedEffect(count) {
         if (spun && count > lastCount && TagMotion.enabled) {
@@ -630,7 +644,7 @@ fun MonolithOverlay(
         val margin = with(density) { 20.dp.toPx() }
         val bottomMargin = with(density) { 28.dp.toPx() }
         val statusTop = with(density) { topDp.toPx() }
-        val controlsBottom = statusTop + with(density) { CONTROLS_DP.dp.toPx() }
+        val controlsBottom = statusTop + with(density) { (CONTROLS_DP.dp + topPush).toPx() }
         val dockInk = with(density) { 30.dp.toPx() }
         val dockDist = collapseDistance
 
@@ -652,7 +666,11 @@ fun MonolithOverlay(
         // Everything on screen is drawn from `shown`, the same value the roll animation is keyed to.
         // The size comes from the final number so the numeral doesn't breathe while it spins up.
         val ink = remember(shown, typeface) { numeralInk(typeface, shown) }
-        val inkSize = remember(count, typeface) { numeralInk(typeface, count.toString()) }
+        val inkSize = remember(count, typeface) { numeralInk(typeface, numeralText(count)) }
+        // In the dock only the real digits show, so that is the length the dock lays out for.
+        val lPlain = remember(count, typeface) {
+            val r = numeralInk(typeface, count.toString()); (r.right - r.left).toFloat().coerceAtLeast(1f)
+        }
         val l100 = (inkSize.right - inkSize.left).toFloat().coerceAtLeast(1f)
         val h100 = (inkSize.bottom - inkSize.top).toFloat().coerceAtLeast(1f)
         val targetSize = fitSize(l100, h100, wPx, posterPx, margin, bottomMargin, controlsBottom)
@@ -684,7 +702,7 @@ fun MonolithOverlay(
             val capH = h100 * sizePx / 100f
             val x0 = if (TagHand.right) margin + capH else wPx - margin
             val y0 = posterPx - bottomMargin
-            val dockX = if (TagHand.right) margin else wPx - margin - dockInk * l100 / h100
+            val dockX = if (TagHand.right) margin else wPx - margin - dockInk * lPlain / h100
             val dockY = statusTop + with(density) { 12.dp.toPx() } + dockInk
             val sEnd = dockInk / capH
             return Pose(
@@ -782,11 +800,17 @@ fun MonolithOverlay(
                 n.translate(pose.ox, pose.oy)
                 n.rotate(pose.angle)
                 n.scale(pose.scale, pose.scale)
-                var x = -inkLeft
+                // Padding zeros are dimmed and fade out as the numeral docks; the real digits slide to the origin.
+                val lead = leadingZeros(shown)
+                var leadW = 0f
+                for (k in 0 until lead) leadW += paint.measureText(shown[k].toString())
+                val fullAlpha = paint.alpha
+                var x = -inkLeft - leadW * p
                 val adv = capH * 1.25f
                 shown.forEachIndexed { i, ch ->
                     val str = ch.toString()
                     val w = paint.measureText(str)
+                    paint.alpha = if (i < lead) (fullAlpha * LEAD_DIM * (1f - p)).toInt() else fullAlpha
                     val oldIndex = previous.length - (shown.length - i)
                     val old = if (oldIndex >= 0) previous[oldIndex] else null
                     if (rolling && old != ch) {
@@ -807,13 +831,18 @@ fun MonolithOverlay(
                     }
                     x += w
                 }
+                paint.alpha = fullAlpha
                 n.restore()
 
                 // --- overprint: where numeral and band overlap, the two colours mix
                 if (!paused && !rolling && bandAlpha > 0.05f) {
                     paint.style = Paint.Style.FILL
                     glyph.rewind()
-                    paint.getTextPath(shown, 0, shown.length, -inkLeft, 0f, glyph)
+                    // only the real digits take part; the dimmed padding zeros stay plain
+                    val leadN = leadingZeros(shown)
+                    var leadX = 0f
+                    for (k in 0 until leadN) leadX += paint.measureText(shown[k].toString())
+                    paint.getTextPath(shown, leadN, shown.length, -inkLeft + leadX - leadX * p, 0f, glyph)
                     matrix.reset()
                     matrix.postScale(pose.scale, pose.scale)
                     matrix.postRotate(pose.angle)
@@ -837,7 +866,7 @@ fun MonolithOverlay(
         fun box(): IntArray {
             val pose = poseAt(dockProgress(), 1f)
             val capH = h100 * sizePx / 100f * pose.scale
-            val len = capH * lengthRatio
+            val len = capH * (lengthRatio + (lPlain / h100 - lengthRatio) * dockProgress())
             val a = Math.toRadians(pose.angle.toDouble())
             val ca = kotlin.math.cos(a).toFloat()
             val sa = kotlin.math.sin(a).toFloat()

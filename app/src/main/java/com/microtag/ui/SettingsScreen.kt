@@ -106,7 +106,6 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
     var typeface by remember { mutableStateOf(settings.typeface.ifEmpty { TypefacePacks.legacyFor(settings.palette) }) }
     var micro by remember { mutableStateOf(settings.micro) }
     var amoled by remember { mutableStateOf(settings.amoled) }
-    var multicolour by remember { mutableStateOf(settings.multicolour) }
     var appearance by remember { mutableStateOf(settings.appearance) }
     var rightHanded by remember { mutableStateOf(settings.rightHanded) }
     var reducedMotion by remember { mutableStateOf(settings.reducedMotion) }
@@ -224,11 +223,6 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
                     },
                     value = if (rightHanded) "Right" else "Left"
                 ),
-                Item("Multicolour tiles", "Give neighbouring tiles different accents. Needs a palette with more than one.", multicolour, {
-                    multicolour = it
-                    settings.multicolour = it
-                    TagColors.useMulticolour(it)
-                }),
                 Item("Reduce motion", "Skip the springs, flood fills and entrances.", reducedMotion, {
                     reducedMotion = it
                     settings.reducedMotion = it

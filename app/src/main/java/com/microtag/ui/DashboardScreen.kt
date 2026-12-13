@@ -274,7 +274,16 @@ fun DashboardScreen(
     BoxWithConstraints(Modifier.fillMaxSize().background(TagColors.Black)) {
         // The poster fills the screen except for a strip of tiles that peeks out below it.
         // Tall enough for the numeral and no taller: what is left of the screen goes to the tiles, which rise to fill it.
-        val hug = monolithHugHeight(LocalContext.current, count, constraints.maxWidth.toFloat(), LocalDensity.current, WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+        // The permission banner sits at the top of the poster. When it shows, the numeral and the rest move down by its height.
+        val showBanner = !perms.hasListener || !perms.hasNotif
+        var bannerPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        val bannerDp = with(LocalDensity.current) { bannerPx.toDp() }
+        val push by androidx.compose.animation.core.animateDpAsState(
+            if (showBanner) bannerDp else 0.dp,
+            androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
+            label = "bannerPush"
+        )
+        val hug = monolithHugHeight(LocalContext.current, count, constraints.maxWidth.toFloat(), LocalDensity.current, WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), push)
         val posterH = minOf(maxHeight - 150.dp, hug).coerceAtLeast(380.dp)
         val density = LocalDensity.current
         val view = LocalView.current
@@ -365,7 +374,9 @@ fun DashboardScreen(
             onTogglePause = togglePause,
             pausedUntil = pausedUntil,
             onPauseFor = pauseFor,
-            active = posterVisible
+            active = posterVisible,
+            topPush = push,
+            onBannerHeight = { bannerPx = it }
         )
         // Graphite's orange strip: a divider that is also a ticker. Other palettes have no highlight and skip it.
         InfoStrip()
@@ -511,7 +522,8 @@ fun DashboardScreen(
           posterHeight = posterH,
           collapseDistance = collapse,
           onStats = onOpenStats,
-          onTogglePause = togglePause
+          onTogglePause = togglePause,
+          topPush = push
       )
       // The same fade the other screens put under their floating buttons, so the buttons never sit on a bare tile.
       Box(

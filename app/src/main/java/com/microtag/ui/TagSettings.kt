@@ -153,11 +153,6 @@ class TagSettings(context: Context) {
         get() = sp.getString("appearance", "native") ?: "native"
         set(v) = sp.edit { putString("appearance", v) }
 
-    /** Give neighbouring dashboard tiles different accents (needs a palette with more than one). */
-    var multicolour: Boolean
-        get() = sp.getBoolean("multicolour", false)
-        set(v) = sp.edit { putBoolean("multicolour", v) }
-
     /** Id of the chosen TypefacePack ("sans", "flex", "bodoni", ...). Empty until chosen: older installs inherit their old palette's face. */
     var typeface: String
         get() = sp.getString("typeface", "") ?: ""
@@ -223,7 +218,7 @@ class TagSettings(context: Context) {
 }
 
 /**
- * Applies every look-and-feel setting: palette, appearance, multicolour, micrographics and AMOLED.
+ * Applies every look-and-feel setting: palette, appearance, micrographics and AMOLED.
  * MainActivity calls it, and so must any activity that can start without MainActivity ever running
  * (the Inspect card and image activities), because TagColors lives in the process, not in the activity.
  */
@@ -236,7 +231,7 @@ fun TagColors.applySettings(context: Context, settings: TagSettings) {
     TagPalettes.migrate(settings.palette).let { if (it != settings.palette) settings.palette = it }
     usePalette(context, settings.palette)
     useTypeface(context, settings.typeface)
-    useMulticolour(settings.multicolour)
+    useMulticolour(false)
     useAppearance(settings.appearance)
     useMicro(settings.micro)
     useAmoled(settings.amoled)
