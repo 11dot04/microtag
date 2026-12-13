@@ -1,1 +1,25 @@
-
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <!--
+        Backed up: settings, rules, streaks, medication reminders and the interception count and history.
+        Left out: the activity log (it is only useful on the phone it was written on), the saved AI key (it is
+        encrypted with a key that stays on this phone, so a restored copy could never be opened), pins, and the
+        remembered dismissals. Those are all short-lived or tied to this device.
+    -->
+    <cloud-backup>
+        <exclude domain="file" path="microtag_log.json" />
+        <exclude domain="sharedpref" path="microtag_log_prefs.xml" />
+        <exclude domain="sharedpref" path="microtag_ai.xml" />
+        <exclude domain="sharedpref" path="microtag_pins.xml" />
+        <exclude domain="sharedpref" path="microtag_dismissed.xml" />
+        <exclude domain="sharedpref" path="microtag_calendar_countdown.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="microtag_log.json" />
+        <exclude domain="sharedpref" path="microtag_log_prefs.xml" />
+        <exclude domain="sharedpref" path="microtag_ai.xml" />
+        <exclude domain="sharedpref" path="microtag_pins.xml" />
+        <exclude domain="sharedpref" path="microtag_dismissed.xml" />
+        <exclude domain="sharedpref" path="microtag_calendar_countdown.xml" />
+    </device-transfer>
+</data-extraction-rules>

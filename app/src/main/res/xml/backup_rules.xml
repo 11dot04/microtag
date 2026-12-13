@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. Same rules as data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="file" path="microtag_log.json" />
+    <exclude domain="sharedpref" path="microtag_log_prefs.xml" />
+    <exclude domain="sharedpref" path="microtag_ai.xml" />
+    <exclude domain="sharedpref" path="microtag_pins.xml" />
+    <exclude domain="sharedpref" path="microtag_dismissed.xml" />
+    <exclude domain="sharedpref" path="microtag_calendar_countdown.xml" />
+</full-backup-content>
