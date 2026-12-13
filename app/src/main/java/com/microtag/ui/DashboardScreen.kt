@@ -705,8 +705,10 @@ private fun InspectGroup(modifier: Modifier, onOpen: () -> Unit) {
         val at: (Float, Float) -> Modifier = { fx, fy ->
             Modifier.offset(x = maxWidth * fx - icon / 2f, y = maxHeight * fy - icon / 2f).size(icon)
         }
-        val paper = TagColors.Paper
-        val ink = TagColors.PaperInk
+        // In a light palette the paper colour is the page colour, so the cookie would vanish: flip it to the dark ink there.
+        val flip = TagColors.IsLight
+        val paper = if (flip) TagColors.PaperInk else TagColors.Paper
+        val ink = if (flip) TagColors.Paper else TagColors.PaperInk
         Box(Modifier.fillMaxSize().clip(cookie).background(paper).clickable(
             interactionSource = remember { MutableInteractionSource() }, indication = null
         ) { view.tick(Tick.Press); onOpen() })
