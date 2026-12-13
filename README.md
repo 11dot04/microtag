@@ -125,6 +125,9 @@ Your own rules (above) are stored on the phone. Rules that ship with TAG live in
 ## Roadmap
 
 - **Screenshot Inspect, second try.** A first version (share a screenshot, outline what it can read, tap for a card) shipped in the code but is switched off: its flow is weaker than Circle to Search and it misses some clearly readable data. The code is still in `inspect/ImageInspectActivity.kt` and `inspect/ScreenshotScan.kt`, but nothing in the app reaches it. The plan is a flow closer to Circle to Search, and a better detector pass over what the OCR finds.
+- **Essential Chats.** Discord now posts its own native call notifications, so TAG's Discord call interception is no longer needed. It will be swapped out for an extensive Essential Chats feature that lifts the conversations that matter to you.
+- **Shareable Inspect cards.** Share an Inspect card as an image.
+- **Profile screen.** A local-only screen that reminds you about your personal things, medication included, with greetings and a bit more room to customise the app. Nothing leaves the phone.
 - Hybrid post-quantum APK signing for Android 17 (see `docs/RELEASING.md`).
 - Hiding the original notification with Shizuku, once there is a way to do it that does not stop its updates.
 
