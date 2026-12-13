@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -130,6 +131,9 @@ private const val CONTROLS_DP = 92f
 
 /** The big mark under the numeral is turned this far clockwise (90 points its apex right; -90 points it left, the way the numeral's tops point). */
 private const val MARK_TURN = -75f
+/** The hour ruler is 23 steps of 14dp tall plus its end caps; the poster must leave it clear of the buttons above. */
+private const val RULER_SPAN_DP = 23 * 14f + 8f + 12f
+
 /** Rough height of the annotation text block, in dp, so the small mark can sit just under it. Tune to taste. */
 private const val TEXT_BLOCK_DP = 135f
 /**
@@ -186,7 +190,7 @@ fun monolithPosterHeightPx(
 
 /** The poster height that hugs the numeral, so the dashboard can cap the poster there and let the tiles come up. */
 fun monolithHugHeight(context: android.content.Context, count: Int, wPx: Float, density: androidx.compose.ui.unit.Density, statusTop: Dp): Dp = with(density) {
-    monolithPosterHeightPx(heroTypeface(context), count, wPx, 20.dp.toPx(), 28.dp.toPx(), (statusTop + CONTROLS_DP.dp).toPx(), META_SPAN_DP.dp.toPx()).toDp()
+    monolithPosterHeightPx(heroTypeface(context), count, wPx, 20.dp.toPx(), 28.dp.toPx(), (statusTop + CONTROLS_DP.dp).toPx(), max(META_SPAN_DP, RULER_SPAN_DP).dp.toPx()).toDp()
 }
 
 /** Where the numeral sits in the poster state (rotated -90°, starting at the bottom-left and reading upward). */
@@ -340,27 +344,33 @@ private fun PauseSplitButton(
     val fmt = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
 
     Box {
-        androidx.compose.material3.SplitButtonLayout(
-            leadingButton = {
-                androidx.compose.material3.SplitButtonDefaults.LeadingButton(
-                    onClick = { view.tick(Tick.Press); onTogglePause() },
-                    modifier = Modifier.heightIn(min = 54.dp),
-                    colors = colors
-                ) {
-                    EngageMark(paused, tint, 30.dp)
-                }
-            },
-            trailingButton = {
-                androidx.compose.material3.SplitButtonDefaults.TrailingButton(
-                    checked = menuOpen,
-                    onCheckedChange = { view.tick(Tick.Press); menuOpen = it },
-                    modifier = Modifier.heightIn(min = 54.dp).semantics { contentDescription = "Disengage options" },
-                    colors = colors
-                ) {
-                    TagIcon(R.drawable.ic_chevron_right, tint, Modifier.rotate(chevron), 20.dp)
-                }
+        // Two plain pills side by side, each with its own tap target. (The library split button dropped taps on its
+        // trailing half now and then, so this does the same job with nothing between the finger and the click.)
+        val lead = RoundedCornerShape(topStart = 30.dp, bottomStart = 30.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+        val trail = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 30.dp, bottomEnd = 30.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Box(
+                Modifier
+                    .size(width = 64.dp, height = 58.dp)
+                    .clip(lead)
+                    .background(colors.containerColor)
+                    .clickable(role = Role.Button) { view.tick(Tick.Press); onTogglePause() },
+                contentAlignment = Alignment.Center
+            ) {
+                EngageMark(paused, tint, 30.dp)
             }
-        )
+            Box(
+                Modifier
+                    .size(width = 52.dp, height = 58.dp)
+                    .clip(trail)
+                    .background(colors.containerColor)
+                    .semantics { contentDescription = "Disengage options" }
+                    .clickable(role = Role.Button) { view.tick(Tick.Press); menuOpen = !menuOpen },
+                contentAlignment = Alignment.Center
+            ) {
+                TagIcon(R.drawable.ic_chevron_right, tint, Modifier.rotate(chevron), 20.dp)
+            }
+        }
         androidx.compose.material3.DropdownMenu(
             expanded = menuOpen, onDismissRequest = { menuOpen = false },
             modifier = Modifier.background(TagColors.Surface)
