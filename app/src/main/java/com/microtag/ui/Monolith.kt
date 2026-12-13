@@ -905,8 +905,10 @@ fun MonolithOverlay(
         )
 
         // disengage, once the poster has scrolled away
+        // It is only in the tree while it can be used. Left in place and merely disabled, it sat invisibly over the
+        // poster's own Disengage buttons and swallowed taps on their upper half.
         val dockShown by remember { derivedStateOf { scroll.value > dockDist * 0.6f } }
-        Box(
+        if (dockShown) Box(
             Modifier
                 .align(if (TagHand.right) Alignment.TopEnd else Alignment.TopStart)
                 .padding(top = topDp + 4.dp)
@@ -914,7 +916,7 @@ fun MonolithOverlay(
                 .size(48.dp)
                 .graphicsLayer { alpha = dockProgress() }
                 .clip(CircleShape)
-                .clickable(enabled = dockShown) { view.tick(Tick.Press); onTogglePause() },
+                .clickable { view.tick(Tick.Press); onTogglePause() },
             contentAlignment = Alignment.Center
         ) {
             EngageMark(paused, if (paused) TagColors.AccentText else TagColors.White, 30.dp)
