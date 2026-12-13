@@ -19,7 +19,7 @@ class MicrotagPrefs(context: Context) {
         interceptCount += 1
     }
 
-    fun isAppEnabled(key: String, default: Boolean = true): Boolean {
+    fun isAppEnabled(key: String, default: Boolean = key != KEY_DISCORD): Boolean {
         return prefs.getBoolean("app_toggle_$key", default)
     }
 
