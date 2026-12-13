@@ -690,6 +690,7 @@ fun MonolithOverlay(
         val apart by animateFloatAsState(if (paused) 1f else 0f, TagMotion.spatial(), label = "markSplit")
         val plateA = remember { NativePath() }
         val plateB = remember { NativePath() }
+        val arrowBase = remember { InspectArrowShape.build() }
         val glyph = remember { NativePath() }
         val tmp = remember { NativePath() }
         val matrix = remember { Matrix() }
@@ -734,13 +735,13 @@ fun MonolithOverlay(
             // The numeral lies the same way in both hands (its tops point left), so the mark is turned the same way too.
             val turn = MARK_TURN
             TagMark.buildSplit(plateBase, apart)
-            fun place(path: NativePath, cx: Float, cy: Float, scale: Float, angle: Float) {
+            fun place(path: NativePath, src: NativePath, srcW: Float, srcH: Float, cx: Float, cy: Float, scale: Float, angle: Float) {
                 matrix.reset()
-                matrix.postTranslate(-TagMark.WIDTH / 2f, -TagMark.HEIGHT / 2f)
+                matrix.postTranslate(-srcW / 2f, -srcH / 2f)
                 matrix.postScale(scale, scale)
                 matrix.postRotate(angle)
                 matrix.postTranslate(cx, cy)
-                path.set(plateBase)
+                path.set(src)
                 path.transform(matrix)
             }
             val numeralFoot = posterPx - bottomMargin
@@ -751,9 +752,10 @@ fun MonolithOverlay(
             val ax = (if (right) wPx * 0.20f else wPx * 0.80f) - side * slide * wPx * 0.30f
             val ay = numeralFoot + wPx * 0.03f - unitA / 2f + sy + slide * posterPx * 0.05f
             val bx = metaX + unitB / 2f + side * slide * wPx * 0.30f
-            val by = textBottom + 28.dp.toPx() + unitB * TagMark.HEIGHT / 2f + sy - slide * posterPx * 0.05f
-            place(plateA, ax, ay, unitA, turn)
-            place(plateB, bx, by, unitB, 0f)
+            val by = textBottom + 28.dp.toPx() + unitB * InspectArrowShape.HEIGHT / 2f + sy - slide * posterPx * 0.05f
+            place(plateA, plateBase, TagMark.WIDTH, TagMark.HEIGHT, ax, ay, unitA, turn)
+            // The small impression is the Inspect arrow, our other signature mark, so the TAG mark is not printed three times.
+            place(plateB, arrowBase, InspectArrowShape.WIDTH, InspectArrowShape.HEIGHT, bx, by, unitB, 0f)
             val bandAlpha = (1f - p) * (if (paused) 0.22f else 1f)
             val c1 = TagColors.Lime
             val c2 = if (TagColors.HasTones) TagColors.Secondary else TagColors.Lime.copy(alpha = 0.55f)
