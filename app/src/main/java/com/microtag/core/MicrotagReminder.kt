@@ -245,11 +245,14 @@ object MicrotagReminder {
                 // The shown value drops at the moment diffMillis falls to (minsLeft - 1) minutes.
                 val delayToNextMinute = diffMillis - (minsLeft - 1) * 60000L + 50L
                 val task = Runnable {
+                    // Everything is passed on, or the first minute's refresh would quietly drop the app name, tone and delete intent.
                     showCapsule(
                         context, pillText, title, content, notificationId,
                         timeoutSeconds, iconName, customIcon, detailPayload,
                         chronometerTargetMillis, actions, contentIntent,
-                        sourcePackage, sourceIntent, sourceKey = sourceKey
+                        sourcePackage, sourceIntent,
+                        promote = promote, secret = secret, deleteIntent = deleteIntent, showAppName = showAppName,
+                        progress = progress, sourceKey = sourceKey, tone = tone, metrics = metrics
                     )
                 }
                 tickerTasks[notificationId] = task
