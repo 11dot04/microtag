@@ -57,7 +57,9 @@ object MomentsWatcher {
         PillPrefs.attach(ctx)
         val now = System.currentTimeMillis()
         val cal = Calendar.getInstance()
-        for (id in MomentsLogic.clock(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))) {
+        // A clock moment is only found when you could actually see it: with the screen off, 11:11 at night would be found for you.
+        val awake = (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
+        if (awake) for (id in MomentsLogic.clock(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))) {
             found(ctx, id, announce = true)
         }
         if (MomentsLogic.epochReached(now) && "epoch" !in MomentsStore.found()) found(ctx, "epoch", announce = true)
