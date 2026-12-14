@@ -725,7 +725,7 @@ fun MonolithOverlay(
 
             // --- the TAG mark, printed twice a little out of register. A big one lies on its side across the foot of
             // the numeral and bleeds off the left edge; a small upright one sits under the annotation text on the
-            // right. Both scroll away with the poster and slide into register each time the numeral spins up.
+            // right. Both scroll away with the poster; the big one slides into register each time the numeral spins up.
             val sy = -scroll.value.toFloat()
             val unitA = wPx * 0.46f
             val unitB = wPx * 0.12f
@@ -751,14 +751,16 @@ fun MonolithOverlay(
             val metaX = if (right) margin + capH + 16.dp.toPx() else margin + 54.dp.toPx()
             val ax = (if (right) wPx * 0.20f else wPx * 0.80f) - side * slide * wPx * 0.30f
             val ay = numeralFoot + wPx * 0.03f - unitA / 2f + sy + slide * posterPx * 0.05f
-            val bx = metaX + unitB / 2f + side * slide * wPx * 0.30f
-            val by = textBottom + 28.dp.toPx() + unitB * InspectArrowShape.HEIGHT / 2f + sy - slide * posterPx * 0.05f
+            // The arrow does not slide in: it stays put under the annotation text with the rest of the micrographics.
+            val bx = metaX + unitB / 2f
+            val by = textBottom + 28.dp.toPx() + unitB * InspectArrowShape.HEIGHT / 2f + sy
             place(plateA, plateBase, TagMark.WIDTH, TagMark.HEIGHT, ax, ay, unitA, turn)
             // The small impression is the Inspect arrow, our other signature mark, so the TAG mark is not printed three times.
             place(plateB, arrowBase, InspectArrowShape.WIDTH, InspectArrowShape.HEIGHT, bx, by, unitB, 0f)
             val bandAlpha = (1f - p) * (if (paused) 0.22f else 1f)
             val c1 = TagColors.Lime
-            val c2 = if (TagColors.HasTones) TagColors.Secondary else TagColors.Lime.copy(alpha = 0.55f)
+            // The arrow is printed in the surface grey the cards and buttons use, not in an accent.
+            val c2 = TagColors.Surface
             val numeralColor = TagColors.White
             fun mixOf(plate: Color): Color = if (TagColors.IsLight) {
                 // multiply, like ink printed over ink
