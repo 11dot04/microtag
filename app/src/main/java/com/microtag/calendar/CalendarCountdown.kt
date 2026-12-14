@@ -27,7 +27,9 @@ import java.util.Date
  */
 object CalendarCountdown {
     private const val TAG = "CalendarCountdown"
-    private const val NOTIFICATION_ID = 7_300_001
+    /** Public: the dismiss receiver needs it to tell this capsule from the others. */
+    const val NOTIFICATION_ID = 7_300_001
+    private const val PREFS = "microtag_calendar_countdown"
     private const val GRACE_MS = 60_000L   // keep "Now" for a minute after the start
     private const val RECHECK_MS = 60_000L
 
@@ -37,6 +39,21 @@ object CalendarCountdown {
     private var shownSignature: String? = null
 
     private val tick = Runnable { refresh() }
+    private val lateLook = Runnable { refresh() }
+
+    // The event the person dismissed. Remembered (not in memory only), so a calendar sync, the flip to "Now" or a restart
+    // does not put the capsule back. Another event, or the same one moved to another time, is a different key and shows again.
+    private fun keyOf(event: Event) = "${event.id}@${event.begin}"
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** The capsule was swiped away or dismissed: stay quiet about the event it showed. */
+    @Synchronized
+    fun onDismissed(context: Context) {
+        val p = prefs(context.applicationContext)
+        val shown = p.getString("shown", null) ?: return
+        p.edit().putString("dismissed", shown).apply()
+        shownSignature = null
+    }
 
     fun hasPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
@@ -55,6 +72,7 @@ object CalendarCountdown {
     @Synchronized
     fun stop() {
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(lateLook)
         unregisterObserver()
         val ctx = appContext
         if (ctx != null) MicrotagReminder.cancelCapsule(ctx, NOTIFICATION_ID)
@@ -90,10 +108,20 @@ object CalendarCountdown {
             return
         }
 
+        val key = keyOf(event)
+        if (key == prefs(ctx).getString("dismissed", null)) {
+            // Dismissed by the person: nothing to show for this event, but keep watching for the next one.
+            if (shownSignature != null) MicrotagReminder.cancelCapsule(ctx, NOTIFICATION_ID)
+            shownSignature = null
+            handler.postDelayed(tick, RECHECK_MS)
+            return
+        }
+
         val started = event.begin <= now
         val signature = "${event.id}|${event.begin}|${event.title}|${event.location}|$started"
         if (signature != shownSignature) {
             shownSignature = signature
+            prefs(ctx).edit().putString("shown", key).apply()
             val timeText = DateFormat.getTimeFormat(ctx).format(Date(event.begin))
             MicrotagReminder.showCapsule(
                 context = ctx,
@@ -178,10 +206,15 @@ object CalendarCountdown {
             override fun onChange(selfChange: Boolean) {
                 shownSignature = null // force a fresh post if the event was edited
                 refresh()
+                // The provider rewrites an event's instances a moment after the event row changes, so a time edit is only
+                // visible on a second look.
+                handler.removeCallbacks(lateLook)
+                handler.postDelayed(lateLook, 2_500L)
             }
         }
         try {
-            ctx.contentResolver.registerContentObserver(CalendarContract.Events.CONTENT_URI, true, o)
+            // The whole calendar authority: events and their instances.
+            ctx.contentResolver.registerContentObserver(CalendarContract.CONTENT_URI, true, o)
             observer = o
         } catch (e: Exception) {
             Log.w(TAG, "Could not observe calendar: ${e.message}")
