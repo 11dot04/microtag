@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Release builds strip resources nothing in the code names. Icons and fonts are also looked up by name at run time:
+    the built-in rules (assets/custom_rules.json), the rule builder and the typeface packs. Keep them all.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/*,@font/*" />
