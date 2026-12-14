@@ -464,6 +464,13 @@ class MicrotagNotificationService : NotificationListenerService() {
             TileGate.ruleAllowed(applicationContext, prefs, settings, rule)
         }
         if (match != null) {
+            // Messaging apps route to the OTP tile, which quiet hours let through for codes. A rule of the person's own on such an
+            // app is not a code, so it waits like everything else.
+            if (userMatch != null && settings.quietReason() != null) {
+                if (capsuleIds.containsKey(sbn.key)) clearCapsule(sbn.key)
+                logDecision(sbn, "RULE", Decision.SKIPPED, "quiet: ${settings.quietReason()}", match.pillText, match.iconName)
+                return
+            }
             if (match.timeoutSeconds == 0 && Dismissals.isMuted(applicationContext, id)) {
                 logDecision(sbn, "RULE", Decision.SKIPPED, "you dismissed this one", match.pillText, match.iconName)
                 return
@@ -558,7 +565,7 @@ class MicrotagNotificationService : NotificationListenerService() {
             val now = System.currentTimeMillis()
             val headlineSame = lastShown[sbn.key] == headline
             val contentSame = lastContent[sbn.key] == content
-            val recentlyPosted = now - (lastShownAt[sbn.key] ?: 0L) < CONTENT_REFRESH_MS
+            val recentlyPosted = now - (lastShownAt[sbn.key] ?: 0L) < contentRefreshMs(parsed.tile)
             if (headlineSame && (contentSame || recentlyPosted)) {
                 logDecision(sbn, "PARSER", Decision.UNCHANGED,
                     if (contentSame) "same as last shown" else "same pill, content refresh throttled",
@@ -674,6 +681,17 @@ class MicrotagNotificationService : NotificationListenerService() {
     private fun remember(key: String, pkg: String, tile: String?) {
         pkgs[key] = pkg
         if (tile != null) tiles[key] = tile else tiles.remove(key)
+    }
+
+    /**
+     * How soon a content-only change may be posted again. Strava's and the VPN's cards carry live numbers (pace, speeds), so
+     * while the screen is on they follow the source second by second; everything else, and the screen being off, waits.
+     */
+    private fun contentRefreshMs(tile: String?): Long {
+        val live = tile == MicrotagPrefs.KEY_STRAVA || tile == MicrotagPrefs.KEY_PROTON
+        if (!live) return CONTENT_REFRESH_MS
+        val on = (getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
+        return if (on) LIVE_REFRESH_MS else CONTENT_REFRESH_MS
     }
 
     // ---- Refresh interval (weather) -------------------------------------------------------------
@@ -918,6 +936,7 @@ class MicrotagNotificationService : NotificationListenerService() {
         private const val IDLE_POLL_MS = 10_000L    // screen off
         private const val QUIET_POLL_MS = 30_000L   // night hours / Battery Saver
         private const val CONTENT_REFRESH_MS = 10_000L
+        private const val LIVE_REFRESH_MS = 1_000L     // Strava and VPN numbers, screen on
         private const val RINGER_CAPSULE_ID = 7_300_002
     }
 }
