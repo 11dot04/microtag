@@ -24,6 +24,8 @@ import com.microtag.core.MicrotagLog
 import com.microtag.core.MicrotagLog.Decision
 import com.microtag.core.MicrotagPrefs
 import com.microtag.core.MicrotagReminder
+import com.microtag.inspect.InspectEngine
+import com.microtag.meds.MedicationReceiver
 import com.microtag.core.TileGate
 import com.microtag.ai.Ai
 import com.microtag.rules.MatchResult
@@ -83,9 +85,10 @@ class MicrotagNotificationService : NotificationListenerService() {
         override fun run() {
             val power = getSystemService(Context.POWER_SERVICE) as PowerManager
             val delay = when {
-                // Night hours / Battery Saver: take every capsule down (OTP aside) and check back slowly.
+                // Disengaged: everything comes down. Night hours / Battery Saver: the same, OTP aside. Check back slowly.
                 settings.quietReason() != null -> {
-                    tiles.filter { it.value != MicrotagPrefs.KEY_OTP }.keys.toList().forEach(::clearCapsule)
+                    val keepOtp = !settings.paused
+                    tiles.filter { !(keepOtp && it.value == MicrotagPrefs.KEY_OTP) }.keys.toList().forEach(::clearCapsule)
                     QUIET_POLL_MS
                 }
                 !power.isInteractive -> { pollActiveNotifications(); IDLE_POLL_MS }
@@ -111,8 +114,9 @@ class MicrotagNotificationService : NotificationListenerService() {
         return timeoutSeconds > 0 && headlineChanged && tile != MicrotagPrefs.KEY_DOWNLOADS && tile != TagKeys.UPLOADS
     }
 
-    /** OTP codes still come through at night; everything else waits. */
-    private fun quiet(tile: String?): Boolean = tile != MicrotagPrefs.KEY_OTP && settings.quietReason() != null
+    /** OTP codes still come through at night and on Battery Saver; a manual Disengage stops them too. Everything else waits. */
+    private fun quiet(tile: String?): Boolean =
+        if (tile == MicrotagPrefs.KEY_OTP) settings.paused else settings.quietReason() != null
 
     override fun onCreate() {
         super.onCreate()
@@ -297,7 +301,13 @@ class MicrotagNotificationService : NotificationListenerService() {
                 }
             }
             key == "calendar_lead_min" || key == "calendar_excluded" -> CalendarCountdown.refresh()
-            key in TagSettings.QUIET_KEYS -> { handler.removeCallbacks(pollTask); handler.post(pollTask) }
+            key in TagSettings.QUIET_KEYS -> {
+                handler.removeCallbacks(pollTask); handler.post(pollTask)
+                // The things TAG starts by itself follow the same switch.
+                CalendarCountdown.refresh()
+                if (settings.quietReason() != null) MicrotagReminder.cancelCapsule(applicationContext, InspectEngine.CLIPBOARD_ID)
+                MedicationReceiver.refresh(applicationContext)
+            }
         }
     }
 

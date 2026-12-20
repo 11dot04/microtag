@@ -1,5 +1,6 @@
 package com.microtag.inspect
 
+import com.microtag.ui.TagSettings
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.PendingIntent
@@ -130,6 +131,7 @@ object PinEngine {
         val app = context.applicationContext
         PillPrefs.attach(app)
         if (PillConfig.get("PINPROMPT") != "ON") return
+        if (TagSettings(app).quietReason() != null) return
         val t = text.trim()
         if (InspectEngine.isSelfCopy(t) || !PinLogic.looksPinnable(t)) return
         val now = System.currentTimeMillis()

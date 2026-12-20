@@ -206,9 +206,17 @@ class TagSettings(context: Context) {
         else -> null
     }
 
+    /** Whether a manual Disengage silences medication reminders too. Off by default: a muted reminder is a missed dose. */
+    var medsIgnoreDisengage: Boolean
+        get() = sp.getBoolean("meds_ignore_disengage", false)
+        set(v) = sp.edit { putBoolean("meds_ignore_disengage", v) }
+
+    /** True when medication reminders should stay down right now. Only a manual Disengage can do it, and only if asked to. */
+    fun medsSilenced(): Boolean = paused && medsIgnoreDisengage
+
     companion object {
         /** Changing any of these should make the listener re-evaluate straight away. */
-        val QUIET_KEYS = setOf("night_pause", "night_start_min", "night_end_min", "pause_battery_saver", "master_paused", "master_paused_until")
+        val QUIET_KEYS = setOf("night_pause", "night_start_min", "night_end_min", "pause_battery_saver", "master_paused", "master_paused_until", "meds_ignore_disengage")
 
         private fun currentMinuteOfDay(): Int {
             val c = Calendar.getInstance()

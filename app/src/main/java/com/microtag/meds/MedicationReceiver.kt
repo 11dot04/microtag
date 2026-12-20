@@ -51,6 +51,11 @@ class MedicationReceiver : BroadcastReceiver() {
             val zone = MedStore.zone()
             val due = MedLogic.pending(book.all(), book.log(), nowMs, zone)
             val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            // Only when the person chose it: a manual Disengage silences reminders too. They come back on Engage.
+            if (com.microtag.ui.TagSettings(ctx).medsSilenced()) {
+                nm.cancel(ID_DUE); nm.cancel(ID_REFILL)
+                return
+            }
             if (due.isEmpty()) nm.cancel(ID_DUE)
             else {
                 val first = due.first()

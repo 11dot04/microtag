@@ -114,6 +114,7 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
     var nightStart by remember { mutableStateOf(settings.nightStartMin) }
     var nightEnd by remember { mutableStateOf(settings.nightEndMin) }
     var batterySaver by remember { mutableStateOf(settings.pauseOnBatterySaver) }
+    var medsOff by remember { mutableStateOf(settings.medsIgnoreDisengage) }
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "dev"
     }
@@ -157,6 +158,10 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
         Block(
             "Battery",
             buildList {
+                add(Item("Disengage silences medication", "Off: medication reminders still come through while TAG is disengaged.", medsOff, {
+                    medsOff = it
+                    settings.medsIgnoreDisengage = it
+                }))
                 add(Item("Pause at night", "No chips overnight. OTP codes still come through.", nightPause, {
                     nightPause = it
                     settings.nightPause = it

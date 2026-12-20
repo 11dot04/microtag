@@ -92,6 +92,13 @@ object CalendarCountdown {
         registerObserver(ctx)
 
         val settings = TagSettings(ctx)
+        // Disengaged, night hours or Battery Saver: no countdown. The next look picks it up again.
+        if (settings.quietReason() != null) {
+            if (shownSignature != null) MicrotagReminder.cancelCapsule(ctx, NOTIFICATION_ID)
+            shownSignature = null
+            handler.postDelayed(tick, RECHECK_MS)
+            return
+        }
         val now = System.currentTimeMillis()
         val leadMs = settings.calendarLeadMin * 60_000L
         val event = try {

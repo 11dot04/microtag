@@ -1,5 +1,6 @@
 package com.microtag.inspect
 
+import com.microtag.ui.TagSettings
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -28,7 +29,7 @@ import java.util.concurrent.Executors
 object InspectEngine {
     private const val TAG = "MicrotagInspect"
     private const val SELECTION_ID = 9003
-    private const val CLIPBOARD_ID = 9004
+    const val CLIPBOARD_ID = 9004
     private const val SELF_COPY_MS = 10_000L
 
     private val pool = Executors.newFixedThreadPool(2) { r -> Thread(r, "inspect-engine").apply { isDaemon = true } }
@@ -117,6 +118,8 @@ object InspectEngine {
     private fun run(app: Context, rawText: String, source: Source) {
         val text = Detectors.normalize(rawText)
         if (text.isEmpty()) return
+        // Copying something is not asking: Disengage, night hours and Battery Saver silence the clipboard. Selecting is asking.
+        if (source == Source.CLIPBOARD && TagSettings(app).quietReason() != null) return
         val id = if (source == Source.SELECTION) SELECTION_ID else CLIPBOARD_ID
         val env = Env(Locale.getDefault(), Clock.systemDefaultZone(), ratesFor(app), dictionary)
 
