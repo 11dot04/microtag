@@ -4,24 +4,19 @@
 
 TAG listens to the notifications your phone already receives and lifts the ones that deserve it into Android 16 Live Updates: a short, glanceable chip in the status bar and a clean card in the shade. A song changes, a call connects, a code arrives, a workout runs, and the chip shows the one thing you need to know.
 
-<!-- Add real captures in docs/screenshots/ (dashboard.png, stats.png, settings.png, onboarding.png), then uncomment:
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" width="23%" alt="Dashboard">
-  <img src="docs/screenshots/stats.png" width="23%" alt="Interceptions stats">
-  <img src="docs/screenshots/settings.png" width="23%" alt="Settings">
-  <img src="docs/screenshots/onboarding.png" width="23%" alt="Onboarding">
+  <img src="docs/screenshots/showcase.png" alt="Showcase">
 </p>
--->
 
 ## Requirements
 
-- **Android 16 (API 36) or newer.** Live Updates and promoted ongoing notifications don't exist on earlier versions, so TAG has nothing to promote to.
+- **Android 16 (API 36) or newer.** Live Updates and promoted ongoing notifications don't exist on earlier versions, so TAG has nothing to promote to — though minSDK is 26 for those of you who just want to appreciate the UI.
 - Notification Listener access and notification permission (both are asked for during onboarding).
 - [Shizuku](https://shizuku.rikka.app/) is **optional**. See below.
 
 ## What it does
 
-Every tile on the dashboard is a toggle. Lime means on, a chevron means the tile has options of its own. The pause button beside the TAG wordmark disengages everything at once.
+Every tile on the dashboard is a toggle. Accent means on, a chevron means the tile has options of its own. The pause button beside the TAG wordmark disengages everything at once.
 
 ### Live chips
 
@@ -130,8 +125,8 @@ Your own rules (above) are stored on the phone. Rules that ship with TAG live in
 
 - **Screenshot Inspect, second try.** A first version (share a screenshot, outline what it can read, tap for a card) shipped in the code but is switched off: its flow is weaker than Circle to Search and it misses some clearly readable data. The code is still in `inspect/ImageInspectActivity.kt` and `inspect/ScreenshotScan.kt`, but nothing in the app reaches it. The plan is a flow closer to Circle to Search, and a better detector pass over what the OCR finds.
 - **Never miss a day.** Streaks today show your number in the status bar for a little while. In future TAG will do more than display it and work to make sure you never miss a day.
-- **One tile per kind of app.** The 2×2 tiles for specific apps will each cover a whole family. If Discord becomes an extensive tile for all messaging apps, then: Strava will take Google Fit and other health apps along with it, and ProtonVPN will take other popular VPN apps, with a fallback to the system VPN notification.
 - **Essential Chats.** Discord now posts its own native call notifications, so TAG's Discord call interception is no longer needed. It will be swapped out for an extensive Essential Chats feature that lifts the conversations that matter to you.
+- **One tile per kind of app.** The 2×2 tiles for specific apps will each cover a whole family. If Discord becomes an extensive tile for all messaging apps, then: Strava will take Google Fit and other health apps along with it, and ProtonVPN will take other popular VPN apps, with a fallback to the system VPN notification.
 - **Shareable Inspect cards.** Share an Inspect card as an image.
 - **Profile screen.** A local-only screen that reminds you about your personal things, medication included, with greetings and a bit more room to customise the app. Nothing leaves the phone.
 - Hybrid post-quantum APK signing for Android 17 (see `docs/RELEASING.md`).
@@ -162,7 +157,6 @@ The full list of bundled fonts and libraries, with their licences, is in [NOTICE
 - [**Monomaniac One**](https://fonts.google.com/specimen/Monomaniac+One), a display face (SIL Open Font License, see `docs/licenses`).
 - Definitions from [Wiktionary](https://www.wiktionary.org/) and summaries from [Wikipedia](https://www.wikipedia.org/), under CC BY-SA, are fetched on request and shown with their source.
 - [**Open-Meteo**](https://open-meteo.com/) for weather data.
-- Micrographic design language inspired by the Nothing OS clock face and community micrographics packs.
 - Everyone whose notifications taught the parsers their manners.
 
 TAG is an independent project. Discord, Strava, Proton VPN, Google and other names are trademarks of their owners and are used only to describe compatibility.
