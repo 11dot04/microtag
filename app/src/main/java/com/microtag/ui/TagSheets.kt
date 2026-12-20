@@ -347,8 +347,10 @@ fun CalendarSheet(settings: TagSettings, onDismiss: () -> Unit) {
                 style = TextStyle(fontFamily = TagFonts.data, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 1.2.sp, color = TagColors.Dim)
             )
             Spacer(Modifier.height(10.dp))
+            // The list fades into the sheet at the foot, so it never ends on a hard cut.
+            Box(Modifier.weight(1f, fill = false)) {
             LazyColumn(
-                Modifier.weight(1f, fill = false),
+                Modifier,
                 contentPadding = PaddingValues(bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
@@ -383,6 +385,11 @@ fun CalendarSheet(settings: TagSettings, onDismiss: () -> Unit) {
                         })
                     }
                 }
+            }
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(48.dp)
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, TagColors.Black)))
+            )
             }
         }
     }

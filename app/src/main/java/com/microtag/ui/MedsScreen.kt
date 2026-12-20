@@ -248,8 +248,8 @@ private fun MedEditorPage(existing: Medication?, onDone: (changed: Boolean) -> U
         }
 
         FormLabel("Pills")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FormField(pills, { pills = it.filter(Char::isDigit) }, "Pills left (optional)", Modifier.weight(1f), number = true)
+        Row(verticalAlignment = Alignment.Top) {
+            FormField(pills, { pills = it.filter(Char::isDigit) }, "Pills left", Modifier.weight(1f), number = true)
             FormGapW()
             FormField(perDose, { perDose = it.filter(Char::isDigit) }, "Pills per dose", Modifier.width(150.dp), number = true)
         }
@@ -259,7 +259,7 @@ private fun MedEditorPage(existing: Medication?, onDone: (changed: Boolean) -> U
             FormButton("Restocked: add $packN", { pills = ((pills.toIntOrNull() ?: 0) + packN).toString() }, filled = false)
             FormCaption("Adds one pack to the pills left. Save to keep it.")
         }
-        FormCaption("With pills counted, TAG tells you when about 5 days are left.")
+        FormCaption("Both counts are optional. With pills counted, TAG tells you when about 5 days are left.")
 
         FormLabel("Privacy")
         FormSwitch("Discreet", "The chip says “Meds” instead of the name.", discreet) { discreet = it }
