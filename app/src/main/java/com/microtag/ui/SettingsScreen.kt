@@ -114,6 +114,8 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
     var nightStart by remember { mutableStateOf(settings.nightStartMin) }
     var nightEnd by remember { mutableStateOf(settings.nightEndMin) }
     var batterySaver by remember { mutableStateOf(settings.pauseOnBatterySaver) }
+    var updates by remember { mutableStateOf(settings.updateChecks) }
+    var updateStatus by remember { mutableStateOf<String?>(null) }
     var icon by remember { mutableStateOf(AppIcon.current(context)) }
     var medsOff by remember { mutableStateOf(settings.medsIgnoreDisengage) }
     val version = remember {
@@ -260,6 +262,27 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
                     weatherSystem,
                     { weatherSystem = it; settings.weatherFromSystem = it }
                 )
+            )
+        )
+        Block(
+            "Updates",
+            listOf(
+                Item("Check for updates", "Once a day TAG asks GitHub whether a newer release exists. Nothing about you is sent. Off means never.", updates, {
+                    updates = it
+                    settings.updateChecks = it
+                    com.microtag.update.UpdateJob.sync(context)
+                }),
+                Item("Check now", "Looks right away.", onClick = {
+                    updateStatus = "Checking…"
+                    Thread {
+                        updateStatus = when (com.microtag.update.UpdateChecker.check(context.applicationContext)) {
+                            com.microtag.update.UpdateChecker.Outcome.NEWER -> "Found one: reopen TAG"
+                            com.microtag.update.UpdateChecker.Outcome.CURRENT -> "Up to date"
+                            com.microtag.update.UpdateChecker.Outcome.OFFLINE -> "No connection"
+                            com.microtag.update.UpdateChecker.Outcome.FAILED -> "Could not check"
+                        }
+                    }.start()
+                }, value = updateStatus ?: "Check", valueMuted = updateStatus != "Found one: reopen TAG" && updateStatus != null)
             )
         )
         Block("Intro", listOf(Item("Replay intro", "Walk through the welcome screens again.", onClick = onReplayIntro)))

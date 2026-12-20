@@ -206,6 +206,11 @@ class TagSettings(context: Context) {
         else -> null
     }
 
+    /** The daily look for a newer release on GitHub. On by default; one request a day, nothing is sent about the person. */
+    var updateChecks: Boolean
+        get() = sp.getBoolean("update_checks", true)
+        set(v) = sp.edit { putBoolean("update_checks", v) }
+
     /** Whether a manual Disengage silences medication reminders too. Off by default: a muted reminder is a missed dose. */
     var medsIgnoreDisengage: Boolean
         get() = sp.getBoolean("meds_ignore_disengage", false)

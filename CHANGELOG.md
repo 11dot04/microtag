@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+- **Updates inside the app.** TAG looks once a day for a newer release and shows a banner on the main screen with an Update button. It checks the download against the release before handing it to Android. Settings > Updates turns the check off.
+- **Two app icons.** The brand icon (black mark on lime) is now the default. The earlier icon, which follows your system colours and themed icons, is a choice in Settings > App icon. Some launchers drop the home-screen icon when it changes; add TAG again from the app drawer if that happens.
+- **Disengage means it.** It now stops everything TAG does by itself: the events countdown, clipboard Inspect, Pin offers and OTP codes, and takes down chips already showing. Medication reminders still come through, unless you turn on Settings > Disengage silences medication. Night hours and Battery Saver still let OTP codes through.
+- **Medicines.** One repeat choice (every day, certain weekdays, or every few days) instead of two that fought each other. Pills per pack and a Restocked button, also on the refill chip.
+- **Rules builder.** Save and Delete float beside Back, and Back asks before discarding changes.
+- **Wikipedia card.** One text colour for both passages, the same gap under the title as above it, fuller subtitles and no empty strip at the foot.
+
 ## 1.0.0
 
 The first public release.

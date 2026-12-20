@@ -581,6 +581,11 @@ private fun LiftPage(cx: Dp, cy: Dp, onFinish: () -> Unit) {
                 .navigationBarsPadding()
                 .padding(horizontal = 34.dp)
         ) {
+            Text(
+                "TAG looks on GitHub once a day for a newer version. You can turn that off in Settings.",
+                Modifier.padding(bottom = 10.dp),
+                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, color = TagColors.OnLime.copy(alpha = 0.7f))
+            )
             PageDots(2)
             BlackPill("Got it") {
                 if (!launched) {

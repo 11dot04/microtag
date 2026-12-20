@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The in-app updater hands the downloaded release to Android's installer (the person still confirms) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Lets the Stats screen notice a screenshot and offer to share the poster instead. API 34+; a normal permission. -->
     <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -169,6 +171,13 @@
         <receiver
             android:name=".core.CapsuleCopyReceiver"
             android:exported="false" />
+
+        <!-- In-app updater: a daily check, and the installer's answer -->
+        <service
+            android:name=".update.UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name=".update.UpdateInstallReceiver" android:exported="false" />
 
         <!-- Medication reminders -->
         <receiver android:name=".meds.MedicationReceiver" android:exported="false" />

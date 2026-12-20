@@ -24,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the release notes can fall back to commit titles since the last tag
 
       - uses: actions/setup-java@v4
         with:
@@ -71,6 +73,12 @@ jobs:
             # No such section: fall back to GitHub's generated notes.
             VER="${GITHUB_REF_NAME#v}"
             awk -v v="$VER" '/^## /{f=($2==v); next} f' CHANGELOG.md | sed '/./,$!d' > notes.md
+            # Still none: the commit titles since the previous tag, one bullet each (merges and file uploads left out).
+            if [ ! -s notes.md ]; then
+              git fetch --tags --force --quiet || true
+              PREV=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+              git log ${PREV:+$PREV..}"${GITHUB_REF_NAME}" --no-merges --pretty='- %s' | grep -vi '^- Add files via upload' > notes.md || true
+            fi
             if [ -s notes.md ]; then NOTES=(--notes-file notes.md); else NOTES=(--generate-notes); fi
             # Re-runnable: if the release is already there (an earlier run, a re-run), replace its APK and notes instead of failing.
             gh release create "$GITHUB_REF_NAME" "$APK" --title "MicroTAG ${GITHUB_REF_NAME}" "${NOTES[@]}" \

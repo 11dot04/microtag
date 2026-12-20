@@ -82,7 +82,7 @@ TAG works without it. With it, TAG can:
 ## Privacy
 
 - Almost everything happens on your device. Rules, the log and your settings never leave it.
-- The only network requests are **Wikipedia and dictionary lookups** for Inspect, the **weather** (Open-Meteo, for the Weather tile unless you use the system's), and the **Material icon** you pick in the Rules builder, which is downloaded once from Google's public icon repository.
+- The only network requests are a **once-a-day check for a newer release** on GitHub (Settings > Updates turns it off; nothing about you is sent), **Wikipedia and dictionary lookups** for Inspect, the **weather** (Open-Meteo, for the Weather tile unless you use the system's), and the **Material icon** you pick in the Rules builder, which is downloaded once from Google's public icon repository.
 - The **AI helper is optional and off by default**. If you turn it on with your own key, only a scrubbed copy of a notification is sent (long numbers, emails and names masked first), to the provider you chose.
 - Screenshot Inspect is switched off in this version. When it returns it will use ML Kit's text and barcode models, delivered by Google Play services the first time they are used, so none of it is in the APK and images are processed on the phone.
 - **No analytics. No accounts. No ads.**
@@ -93,6 +93,7 @@ TAG works without it. With it, TAG can:
 | --- | --- |
 | Notification Listener | Reads notifications so TAG knows what to promote |
 | Post notifications | Shows its chips |
+| Install unknown apps | Only for the in-app updater: lets TAG hand a downloaded release to Android's installer, which still asks you to confirm |
 | Promoted notifications | Requests the Live Update treatment on Android 16 |
 | Calendar (read) | Event countdowns |
 | Nearby devices | Reads the Bluetooth device's name |

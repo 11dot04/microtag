@@ -29,6 +29,7 @@ class BootReceiver : BroadcastReceiver() {
                     Log.w("MicrotagBoot", "Rebind request failed: ${e.message}")
                 }
                 ShizukuBridge.init(context.applicationContext)
+                com.microtag.update.UpdateJob.sync(context.applicationContext)
             }
         }
     }
