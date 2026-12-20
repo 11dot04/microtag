@@ -128,7 +128,6 @@ Your own rules (above) are stored on the phone. Rules that ship with TAG live in
 - **Never miss a day.** Streaks today show your number in the status bar for a little while. In future TAG will do more than display it and work to make sure you never miss a day.
 - **Essential Chats.** Discord now posts its own native call notifications, so TAG's Discord call interception is no longer needed. It will be swapped out for an extensive Essential Chats feature that lifts the conversations that matter to you.
 - **One tile per kind of app.** The 2×2 tiles for specific apps will each cover a whole family. If Discord becomes an extensive tile for all messaging apps, then: Strava will take Google Fit and other health apps along with it, and ProtonVPN will take other popular VPN apps, with a fallback to the system VPN notification.
-- **Shareable Inspect cards.** Share an Inspect card as an image.
 - **Profile screen.** A local-only screen that reminds you about your personal things, medication included, with greetings and a bit more room to customise the app. Nothing leaves the phone.
 - Hybrid post-quantum APK signing for Android 17 (see `docs/RELEASING.md`).
 - Hiding the original notification with Shizuku, once there is a way to do it that does not stop its updates.

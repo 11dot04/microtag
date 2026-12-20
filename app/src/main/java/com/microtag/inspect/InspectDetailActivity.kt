@@ -36,6 +36,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
@@ -49,7 +54,9 @@ import com.microtag.ui.applySettings
 import com.microtag.ui.TagTheme
 import com.microtag.ui.Tick
 import com.microtag.ui.tick
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -149,6 +156,30 @@ class InspectDetailActivity : ComponentActivity() {
         try {
             val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id)
             startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+            return
+        }
+        finish()
+    }
+
+    /** The card as a picture, with its text beside it. Falls back to the text alone if the picture cannot be made. */
+    private suspend fun shareAsImage(p: InspectPayload, layer: GraphicsLayer) {
+        val uri = withContext(Dispatchers.Default) {
+            runCatching {
+                // The layer's bitmap can be hardware-backed; a software copy can be drawn on and written out.
+                val card = layer.toImageBitmap().asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                CardShare.save(applicationContext, CardShare.frame(card))
+            }.getOrNull()
+        }
+        if (uri == null) { share(p); return }
+        try {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, p.shareText())
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Exception) {
             return
         }
@@ -296,6 +327,7 @@ class InspectDetailActivity : ComponentActivity() {
             )
         }
 
+        val cardLayer = rememberGraphicsLayer()
         Box(
             Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { dismiss() }
         ) {
@@ -306,13 +338,18 @@ class InspectDetailActivity : ComponentActivity() {
                     .padding(horizontal = 14.dp)
                     .padding(bottom = 12.dp)
                     .offset { IntOffset(0, off.value.roundToInt()) }
+                    // Records the card as it is drawn, so Share can turn it into a picture.
+                    .drawWithContent {
+                        cardLayer.record { this@drawWithContent.drawContent() }
+                        drawLayer(cardLayer)
+                    }
             ) {
                 InspectCard(
                     p = p,
                     busy = busy,
                     flash = flash,
                     onCopy = onCopy,
-                    onShare = { share(p) },
+                    onShare = { scope.launch { shareAsImage(p, cardLayer) } },
                     onOpen = { openLink(p.url) },
                     onCheck = { runCheck(p) },
                     onResolve = { runResolve(p) },

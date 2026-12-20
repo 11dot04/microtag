@@ -1,5 +1,9 @@
 # Changelog
 
+## Next
+
+- **Share an Inspect card as a picture.** The share arrow on a card now sends the card as an image (kept in Pictures/TAG), with its text beside it.
+
 ## 1.1.0
 
 - **Updates inside the app.** TAG looks once a day for a newer release and shows a banner on the main screen with an Update button. It checks the download against the release before handing it to Android. Settings > Updates turns the check off.
