@@ -114,6 +114,7 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
     var nightStart by remember { mutableStateOf(settings.nightStartMin) }
     var nightEnd by remember { mutableStateOf(settings.nightEndMin) }
     var batterySaver by remember { mutableStateOf(settings.pauseOnBatterySaver) }
+    var icon by remember { mutableStateOf(AppIcon.current(context)) }
     var medsOff by remember { mutableStateOf(settings.medsIgnoreDisengage) }
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "dev"
@@ -186,6 +187,16 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
                 nowMin = remember { Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) } }
             )
         }
+        Block(
+            "App icon",
+            listOf(
+                Item("Brand", "Black mark on lime, like the other apps.", onClick = { AppIcon.set(context, AppIcon.Style.BRAND); icon = AppIcon.Style.BRAND },
+                    value = if (icon == AppIcon.Style.BRAND) "In use" else "Use", valueMuted = icon != AppIcon.Style.BRAND),
+                Item("Themed", "The mark in your system colours. Follows themed icons.", onClick = { AppIcon.set(context, AppIcon.Style.THEMED); icon = AppIcon.Style.THEMED },
+                    value = if (icon == AppIcon.Style.THEMED) "In use" else "Use", valueMuted = icon != AppIcon.Style.THEMED)
+            )
+        )
+        FormCaption("Some launchers take a moment to change, or drop the home-screen icon. If it goes missing, add TAG from the app drawer again.")
         PalettePicker(selected = palette) { p ->
             palette = p.id
             settings.palette = p.id

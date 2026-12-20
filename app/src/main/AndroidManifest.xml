@@ -66,12 +66,35 @@
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <!-- The two launcher icons. Exactly one is enabled at a time (see AppIcon.kt). Brand is the default. -->
+        <activity-alias
+            android:name=".ui.LauncherBrand"
+            android:targetActivity=".ui.MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_brand"
+            android:roundIcon="@mipmap/ic_launcher_brand_round"
+            android:label="Microtag">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.LauncherThemed"
+            android:targetActivity=".ui.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:label="Microtag">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Monograph Inspect Detail Viewer -->
         <!-- Own task and affinity: opens over the user's current screen and closes back to it,

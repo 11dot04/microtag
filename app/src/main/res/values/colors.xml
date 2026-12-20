@@ -5,4 +5,8 @@
 
     <!-- Foreground glyph: sysca1 tone ~30 equivalent -->
     <color name="icon_on_surface">@android:color/system_accent1_700</color>
+
+    <!-- The brand icon: the same lime and black as the other apps. -->
+    <color name="brand_lime">#FFCCFF00</color>
+    <color name="brand_black">#FF000000</color>
 </resources>
