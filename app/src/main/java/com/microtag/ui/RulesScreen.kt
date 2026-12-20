@@ -484,6 +484,9 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
                 })
                 FormCaption("Turn on the AI helper in the AI settings to describe it in your own words instead.", color = TagColors.Dim)
             }
+        } else {
+            // No sample yet: the step stays in place, dimmed, so the three-step flow is always visible.
+            StepHeader("02", "Describe it", "needs a sample first", Modifier.alpha(0.4f))
         }
 
         // ---- 03 what you get
