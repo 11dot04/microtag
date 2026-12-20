@@ -19,6 +19,11 @@ class MedicationReceiver : BroadcastReceiver() {
         val now = System.currentTimeMillis()
         val book = MedStore.book(ctx)
         val zone = MedStore.zone()
+        if (intent.action == ACTION_RESTOCK) {
+            intent.getStringExtra(EXTRA_MED)?.let { book.restock(it) }
+            (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(ID_REFILL)
+            return
+        }
         val key = intent.getStringExtra(EXTRA_DOSE)
         if (key != null) {
             val dose = MedLogic.between(book.all(), now - 2 * 86_400_000L, now + 86_400_000L, zone).firstOrNull { it.key == key }
@@ -40,7 +45,9 @@ class MedicationReceiver : BroadcastReceiver() {
         const val ACTION_TAKEN = "com.microtag.meds.TAKEN"
         const val ACTION_SKIP = "com.microtag.meds.SKIP"
         const val ACTION_SNOOZE = "com.microtag.meds.SNOOZE"
+        const val ACTION_RESTOCK = "com.microtag.meds.RESTOCK"
         const val EXTRA_DOSE = "dose"
+        const val EXTRA_MED = "med"
         private const val ID_DUE = 0x4D3D0
         private const val ID_REFILL = 0x4D3D1
 
@@ -75,6 +82,11 @@ class MedicationReceiver : BroadcastReceiver() {
                 context = ctx, pillText = "Refill", title = "Running low",
                 content = low.joinToString(", ") { it.name + " · " + (MedLogic.daysOfSupply(it) ?: 0) + " d left" },
                 notificationId = ID_REFILL, timeoutSeconds = 20, iconName = icon(ctx), promote = false,
+                actions = low.firstOrNull { it.packSize != null }?.let { m ->
+                    listOf(Notification.Action.Builder(null as Icon?, "Restocked", PendingIntent.getBroadcast(
+                        ctx, 4, Intent(ctx, MedicationReceiver::class.java).setAction(ACTION_RESTOCK).putExtra(EXTRA_MED, m.id),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build())
+                } ?: emptyList(),
                 secret = low.any { it.discreet }
             )
         }

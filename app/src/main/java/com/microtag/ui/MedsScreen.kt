@@ -190,11 +190,15 @@ private fun MedEditorPage(existing: Medication?, onDone: (changed: Boolean) -> U
     var dose by remember { mutableStateOf(existing?.dose ?: "") }
     val times = remember { mutableStateListOf<Int>().also { it.addAll(existing?.minutes ?: listOf(480)) } }
     val days = remember { mutableStateListOf<Int>().also { it.addAll(existing?.weekdays ?: emptySet()) } }
-    var every by remember { mutableIntStateOf(existing?.everyNDays ?: 1) }
+    var every by remember { mutableIntStateOf(existing?.everyNDays?.coerceAtLeast(2) ?: 2) }
+    // One way to repeat: every day, on certain weekdays, or every N days. Older medicines that mixed weekdays with every-N-days
+    // keep working; they open as weekdays, and saving drops the every-N part.
+    var repeat by remember { mutableIntStateOf(when { existing == null -> 0; existing.weekdays.isNotEmpty() -> 1; existing.everyNDays > 1 -> 2; else -> 0 }) }
     val startDay = existing?.startDay ?: MedLogic.today(System.currentTimeMillis(), MedStore.zone())
     var course by remember { mutableIntStateOf(existing?.endDay?.let { (it - startDay + 1).toInt() } ?: 0) }
     var pills by remember { mutableStateOf(existing?.pillsLeft?.toString() ?: "") }
     var perDose by remember { mutableStateOf((existing?.perDose ?: 1).toString()) }
+    var pack by remember { mutableStateOf(existing?.packSize?.toString() ?: "") }
     var discreet by remember { mutableStateOf(existing?.discreet ?: false) }
     var note by remember { mutableStateOf(existing?.note ?: "") }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -206,7 +210,7 @@ private fun MedEditorPage(existing: Medication?, onDone: (changed: Boolean) -> U
     SubScreen({ onDone(false) }, spacing = 10.dp) {
         FormGap(12)
         FormTitle(if (existing == null) "New" else "Edit")
-        FormField(name, { name = it }, "Name")
+        FormField(name, { name = it }, "Name, as on the pack")
         FormField(dose, { dose = it }, "Dose, e.g. 500 mg")
 
         FormLabel("Times")
@@ -220,11 +224,22 @@ private fun MedEditorPage(existing: Medication?, onDone: (changed: Boolean) -> U
         }
         FormButton("Add a time", { pickTime(1200) { n -> if (n !in times) times.add(n) } }, filled = false)
 
-        FormLabel("Days")
-        FormWrap { MED_DAYS.forEach { (n, l) -> FormChoice(l, n in days, { if (n in days) days.remove(n) else days.add(n) }) } }
-        FormCaption("None picked means every day.")
         FormLabel("Repeat")
-        FormWrap { listOf(1 to "Daily", 2 to "Every 2 days", 3 to "Every 3 days").forEach { (n, l) -> FormChoice(l, every == n, { every = n }) } }
+        FormWrap { listOf(0 to "Every day", 1 to "Certain weekdays", 2 to "Every few days").forEach { (n, l) -> FormChoice(l, repeat == n, { repeat = n }) } }
+        if (repeat == 1) {
+            FormWrap { MED_DAYS.forEach { (n, l) -> FormChoice(l, n in days, { if (n in days) days.remove(n) else days.add(n) }) } }
+            FormCaption("Pick at least one day.")
+        }
+        if (repeat == 2) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FormButton("−", { if (every > 2) every-- }, filled = false)
+                FormGapW()
+                Text("Every $every days", style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TagColors.White))
+                FormGapW()
+                FormButton("+", { if (every < 30) every++ }, filled = false)
+            }
+            FormCaption("Counted from the day you add it.")
+        }
         FormLabel("Course")
         FormWrap {
             (listOf(0, 7, 14, 30) + listOfNotNull(course.takeIf { it > 0 && it !in listOf(7, 14, 30) })).forEach { n ->
@@ -236,7 +251,13 @@ private fun MedEditorPage(existing: Medication?, onDone: (changed: Boolean) -> U
         Row(verticalAlignment = Alignment.CenterVertically) {
             FormField(pills, { pills = it.filter(Char::isDigit) }, "Pills left (optional)", Modifier.weight(1f), number = true)
             FormGapW()
-            FormField(perDose, { perDose = it.filter(Char::isDigit) }, "Per dose", Modifier.width(110.dp), number = true)
+            FormField(perDose, { perDose = it.filter(Char::isDigit) }, "Pills per dose", Modifier.width(150.dp), number = true)
+        }
+        FormField(pack, { pack = it.filter(Char::isDigit) }, "Pills per pack (optional)", number = true)
+        val packN = pack.toIntOrNull()?.takeIf { it > 0 }
+        if (existing != null && packN != null) {
+            FormButton("Restocked: add $packN", { pills = ((pills.toIntOrNull() ?: 0) + packN).toString() }, filled = false)
+            FormCaption("Adds one pack to the pills left. Save to keep it.")
         }
         FormCaption("With pills counted, TAG tells you when about 5 days are left.")
 
@@ -250,11 +271,12 @@ private fun MedEditorPage(existing: Medication?, onDone: (changed: Boolean) -> U
             FormButton("Save", {
                 val m = Medication(
                     id = existing?.id ?: java.util.UUID.randomUUID().toString().take(8), name = name.trim(), dose = dose.trim(),
-                    minutes = times.distinct().sorted(), weekdays = days.toSet(), everyNDays = every, startDay = startDay,
+                    minutes = times.distinct().sorted(), weekdays = if (repeat == 1) days.toSet() else emptySet(), everyNDays = if (repeat == 2) every else 1, startDay = startDay,
                     endDay = if (course > 0) startDay + course - 1 else null, note = if (discreet) "" else note.trim(), discreet = discreet,
-                    active = existing?.active ?: true, pillsLeft = pills.toIntOrNull(), perDose = perDose.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                    active = existing?.active ?: true, pillsLeft = pills.toIntOrNull(), perDose = perDose.toIntOrNull()?.coerceAtLeast(1) ?: 1,
+                    packSize = pack.toIntOrNull()?.takeIf { it > 0 }
                 )
-                val e = book.upsert(m)
+                val e = if (repeat == 1 && days.isEmpty()) "Pick at least one weekday." else book.upsert(m)
                 if (e == null) onDone(true) else problem = e
             })
             if (existing != null) { FormGapW(); FormButton("Delete", { book.delete(existing.id); onDone(true) }, filled = false, danger = true) }

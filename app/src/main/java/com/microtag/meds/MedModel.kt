@@ -30,7 +30,9 @@ data class Medication(
     val active: Boolean = true,
     /** Pills left, or null when not tracked. */
     val pillsLeft: Int? = null,
-    val perDose: Int = 1
+    val perDose: Int = 1,
+    /** Pills in a full pack, so "Restocked" can add one. Null when not set. */
+    val packSize: Int? = null
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("name", name); put("dose", dose)
@@ -38,7 +40,7 @@ data class Medication(
         put("wd", JSONArray().also { a -> weekdays.sorted().forEach { a.put(it) } })
         put("n", everyNDays); put("start", startDay); endDay?.let { put("end", it) }
         put("note", note); put("disc", discreet); put("on", active)
-        pillsLeft?.let { put("left", it) }; put("per", perDose)
+        pillsLeft?.let { put("left", it) }; put("per", perDose); packSize?.let { put("pack", it) }
     }
 
     companion object {
@@ -55,7 +57,8 @@ data class Medication(
                 everyNDays = o.optInt("n", 1).coerceAtLeast(1), startDay = o.optLong("start", 0L),
                 endDay = if (o.has("end")) o.optLong("end", 0L) else null,
                 note = o.optString("note"), discreet = o.optBoolean("disc", false), active = o.optBoolean("on", true),
-                pillsLeft = if (o.has("left")) o.optInt("left", 0) else null, perDose = o.optInt("per", 1).coerceAtLeast(1)
+                pillsLeft = if (o.has("left")) o.optInt("left", 0) else null, perDose = o.optInt("per", 1).coerceAtLeast(1),
+                packSize = if (o.has("pack")) o.optInt("pack", 0).takeIf { it > 0 } else null
             )
         }
     }
@@ -297,6 +300,14 @@ class MedBook(private val dir: File) {
         val tmp = File(dir, "$MEDS_FILE.tmp")
         val json = JSONArray().also { a -> meds.forEach { a.put(it.toJson()) } }.toString()
         runCatching { tmp.writeText(json); if (!tmp.renameTo(medsFile)) { medsFile.writeText(json); tmp.delete() } }
+    }
+
+    /** A new pack came home: adds its pills to what is left. Does nothing without a pack size. */
+    fun restock(id: String): Boolean = synchronized(lock) {
+        val m = get(id) ?: return false
+        val pack = m.packSize ?: return false
+        upsertQuiet(m.copy(pillsLeft = (m.pillsLeft ?: 0) + pack))
+        true
     }
 
     /** Records what happened to [d]. Taking a dose counts a pill off when pills are tracked. */
