@@ -230,10 +230,25 @@ internal fun splitBlurbWhole(
     }
     if (used == 0) return splitBlurb(tm, text, styleA, widthA, linesA)
     var b = ""
+    var usedB = 0
     if (linesB > 0) {
         for (x in sentences.drop(used)) {
             val next = if (b.isEmpty()) x else "$b $x"
-            if (lines(next, styleB, widthB) <= linesB) b = next else break
+            if (lines(next, styleB, widthB) <= linesB) { b = next; usedB++ } else break
+        }
+        // Three or more lines left empty at the foot: run on into the next sentence as far as it fits and close it with an
+        // ellipsis, rather than leave a hole.
+        val rest = sentences.drop(used + usedB).firstOrNull()
+        val spare = linesB - (if (b.isEmpty()) 0 else lines(b, styleB, widthB))
+        if (rest != null && spare >= 3) {
+            val head = if (b.isEmpty()) "" else "$b "
+            var cut = ""
+            for (w in rest.split(' ').filter { it.isNotEmpty() }) {
+                val next = if (cut.isEmpty()) w else "$cut $w"
+                if (lines("$head$next…", styleB, widthB) <= linesB) cut = next else break
+            }
+            val trimmed = cut.trimEnd(',', ';', ':', '–', '-', ' ', '.')
+            if (trimmed.split(' ').size >= 4) b = "$head$trimmed…"
         }
     }
     return a to b
@@ -369,7 +384,9 @@ private fun Poster(c: CardCtx) {
             val arrowBottom = bandTop - fy(0.014f)
             val aBottom = maxOf(arrowBottom, titleTop - gap)
             val linesA = floor((aBottom - blurbTop).value / lineH).toInt().coerceAtLeast(3)
-            val bTop = titleBottom + gap
+            // The same air under the title as above it. Measured from the letters, not the line box, which is why the
+            // second passage used to sit tighter than the first.
+            val bTop = titleBottom + fy(0.085f)
             val footY = fy(0.968f)
             val linesBFull = floor((footY - bTop).value / lineH).toInt().coerceAtLeast(0)
             val linesBBeside = if (stagger == null) linesBFull else floor((fy(0.80f) - bTop).value / lineH).toInt().coerceAtLeast(0)
@@ -418,7 +435,7 @@ private fun Poster(c: CardCtx) {
                 }
                 Text(
                     partB,
-                    style = styleB.copy(color = if (bOnPhoto) Color.White.copy(alpha = 0.94f) else Paper.Ink.copy(alpha = 0.92f)),
+                    style = styleB,
                     maxLines = linesB, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.offset(x = fx(0.37f), y = bTop).width(fx(0.56f)).plainClick { c.onCopy(blurb) }
                 )
