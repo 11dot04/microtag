@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -234,7 +235,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val book = remember { UserRules.book(context) }
-    BackHandler(onBack = onDone)
+    // Back with unsaved changes asks first; the handler is installed below, once the draft exists.
 
     // What this app has sent lately, plus one the person types or pastes.
     val seen = remember {
@@ -330,12 +331,51 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
     val rule = draft()
     val err = remember(regex, pill, field, ignoreCase) { if (regex.isBlank()) null else book.validate(rule) }
     val ruleOk = regex.isNotBlank() && err == null
+
+    // Edits not saved yet: Back asks before throwing them away.
+    val baseline = remember { draft().copy(id = "", createdAt = 0L) }
+    val dirty = draft().copy(id = "", createdAt = 0L) != baseline
+    var confirmDiscard by remember { mutableStateOf(false) }
+    var deleteArmed by remember { mutableStateOf(false) }
+    val leave: () -> Unit = { if (dirty) { confirmDiscard = true } else { onDone() } }
+    BackHandler(onBack = leave)
+    if (confirmDiscard) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text("Discard changes?") },
+            text = { Text("This rule has changes that are not saved.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmDiscard = false; onDone() }) { Text("Discard") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } }
+        )
+    }
+    val save = {
+        val e = book.upsert(draft())
+        if (e == null) onDone() else problem = e
+    }
     val previewMode = if (pillMode == UserRule.PillMode.AI) UserRule.PillMode.FIT else pillMode
     val previewText = if (ruleOk) sample?.let { book.preview(rule.copy(pillMode = previewMode), it.title, it.text, shape = it.shape) } else null
     // Ready-made rules for the notification in use: from how it was posted and from what its words contain.
     val smart = remember(sample) { sample?.let { RuleSuggester.presets(it.title, it.text, it.shape) }.orEmpty() }
 
-    SubScreen(onDone, spacing = 10.dp) {
+    SubScreen(
+        leave, spacing = 10.dp,
+        action = {
+            // Save and Delete float beside Back, so they are in reach however far the page has scrolled.
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (existing != null) {
+                    FloatingButton(
+                        filled = deleteArmed, accent = if (deleteArmed) TagColors.Signal else TagColors.Lime,
+                        onAccent = if (deleteArmed) TagColors.OnSignal else TagColors.White,
+                        onClick = { if (deleteArmed) { book.delete(existing.id); onDone() } else deleteArmed = true }
+                    ) { tint -> TagIcon(R.drawable.ic_trash, tint, size = 26.dp) }
+                }
+                FloatingButton(
+                    filled = true, modifier = Modifier.alpha(if (regex.isNotBlank()) 1f else 0.4f),
+                    onClick = { if (regex.isNotBlank()) save() }
+                ) { tint -> TagIcon(R.drawable.ic_check, tint, size = 26.dp) }
+            }
+        }
+    ) {
         FormGap(12)
         Row(verticalAlignment = Alignment.CenterVertically) {
             RuleAppGlyph(pkg, 44)
@@ -452,13 +492,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
         note?.let { FormCaption(it, color = TagColors.White) }
         problem?.let { FormNotice(it) }
         err?.let { FormNotice(it) }
-        Row {
-            FormButton("Save", {
-                val e = book.upsert(draft())
-                if (e == null) onDone() else problem = e
-            }, enabled = regex.isNotBlank())
-            if (existing != null) { FormGapW(); FormButton("Delete", { book.delete(existing.id); onDone() }, filled = false, danger = true) }
-        }
+        if (deleteArmed) FormCaption("Tap the bin again to delete this rule.", color = TagColors.Dim)
 
         // The test: every sample through the rule, and a way to say "not this one" so the helper can fix it.
         if (ruleOk && samples.isNotEmpty()) {
