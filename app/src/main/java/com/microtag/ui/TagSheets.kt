@@ -253,8 +253,9 @@ fun StreaksSheet(settings: TagSettings, onDismiss: () -> Unit) {
                 style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Light, fontSize = 15.sp, color = TagColors.Outline)
             )
         }
+        Box(Modifier.weight(1f, fill = false)) {
         LazyColumn(
-            Modifier.weight(1f, fill = false),
+            Modifier,
             contentPadding = PaddingValues(bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -279,7 +280,18 @@ fun StreaksSheet(settings: TagSettings, onDismiss: () -> Unit) {
                 }
             }
         }
+        SheetFoot(Modifier.align(Alignment.BottomCenter))
+        }
     }
+}
+
+/** A list in a sheet fades into the sheet at its foot instead of ending on a hard cut. */
+@Composable
+private fun SheetFoot(modifier: Modifier = Modifier) {
+    Box(
+        modifier.fillMaxWidth().height(48.dp)
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, TagColors.Black)))
+    )
 }
 
 // ==========================================================
@@ -386,10 +398,7 @@ fun CalendarSheet(settings: TagSettings, onDismiss: () -> Unit) {
                     }
                 }
             }
-            Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(48.dp)
-                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, TagColors.Black)))
-            )
+            SheetFoot(Modifier.align(Alignment.BottomCenter))
             }
         }
     }
