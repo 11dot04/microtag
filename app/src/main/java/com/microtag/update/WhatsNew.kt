@@ -11,6 +11,7 @@ object WhatsNew {
     class Section(val version: String, val items: List<Item>)
 
     private val HEADING = Regex("""^##\s+v?(\d+(?:\.\d+)*)\s*$""")
+    private val NEXT = Regex("""(?i)^##\s+next\s*$""")
     private val BOLD = Regex("""^\*\*(.+?)\*\*\s*(.*)$""")
 
     /** Every numbered section, newest first as written. "## Next" and prose outside a section are ignored. */
@@ -23,7 +24,8 @@ object WhatsNew {
             val line = raw.trim()
             if (line.startsWith("## ")) {
                 flush()
-                version = HEADING.matchEntire(line)?.groupValues?.get(1)
+                // "## Next" is kept as "next": never part of an update's list, but a preview can show it.
+                version = HEADING.matchEntire(line)?.groupValues?.get(1) ?: if (NEXT.matches(line)) "next" else null
             } else if (version != null) {
                 when {
                     line.startsWith("- ") -> items.add(item(line.removePrefix("- ").trim()))

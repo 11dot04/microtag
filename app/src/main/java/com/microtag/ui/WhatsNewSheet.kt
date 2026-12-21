@@ -75,6 +75,12 @@ fun whatsNewFor(context: Context, settings: TagSettings): List<WhatsNew.Section>
     return sections
 }
 
+/** The newest few sections, whatever was seen: for the debug build's preview button. */
+fun previewSections(context: Context): List<WhatsNew.Section> {
+    val text = runCatching { context.assets.open("CHANGELOG.md").bufferedReader().use { it.readText() } }.getOrNull() ?: return emptyList()
+    return WhatsNew.parse(text).filter { it.items.isNotEmpty() }.take(3)
+}
+
 /**
  * What changed since the last version the person saw. The sheet's bottom corner (on the side of the hand that holds the
  * phone) is cut away, and two round buttons sit in the cut: the release page on GitHub, and a tick that closes it.
@@ -137,7 +143,7 @@ fun WhatsNewSheet(settings: TagSettings, sections: List<WhatsNew.Section>, onDis
                                 ) {
                                     sections.forEachIndexed { i, sec ->
                                         if (sections.size > 1) item(key = "h${sec.version}") {
-                                            Text("VERSION ${sec.version}", style = sans(11f, FontWeight.Bold, TagColors.Lime, 1.8f), modifier = Modifier.padding(top = if (i == 0) 0.dp else 10.dp))
+                                            Text(if (sec.version == "next") "COMING NEXT" else "VERSION ${sec.version}", style = sans(11f, FontWeight.Bold, TagColors.Lime, 1.8f), modifier = Modifier.padding(top = if (i == 0) 0.dp else 10.dp))
                                         }
                                         items(sec.items, key = { "${sec.version}/${it.title}/${it.body.hashCode()}" }) { it -> Entry(it) }
                                     }

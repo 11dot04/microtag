@@ -118,6 +118,7 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
     var updates by remember { mutableStateOf(settings.updateChecks) }
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var updateTick by remember { mutableIntStateOf(0) }
+    var whatsNewPreview by remember { mutableStateOf<List<com.microtag.update.WhatsNew.Section>?>(null) }
     var icon by remember { mutableStateOf(AppIcon.current(context)) }
     var medsOff by remember { mutableStateOf(settings.medsIgnoreDisengage) }
     val version = remember {
@@ -285,8 +286,13 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
                         }
                     }.start()
                 }, value = updateStatus ?: "Check", valueMuted = updateStatus != "Update found" && updateStatus != null)
-            )
+            ) + (if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
+                listOf(Item("Preview what's new", "Debug builds only: shows the sheet that follows an update, with the newest changelog sections.", onClick = {
+                    whatsNewPreview = previewSections(context).takeIf { it.isNotEmpty() }
+                }))
+            else emptyList())
         )
+        whatsNewPreview?.let { WhatsNewSheet(settings, it) { whatsNewPreview = null } }
         UpdateBanner(refresh = updateTick)
         Block("Intro", listOf(Item("Replay intro", "Walk through the welcome screens again.", onClick = onReplayIntro)))
         Block(
