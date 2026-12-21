@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+
+- **Streak notices.** A "streak extended" notice from an app was being read as a lost streak. It now reads as the new count.
+- **Wikipedia card.** A short description that starts with a lone adjective, such as "Thin, flat object", keeps its short phrase as the subtitle instead of one word.
+- **Streaks list.** The app list in the Streaks sheet now fades out at the bottom instead of ending on a hard cut.
+- **Rules builder.** Step 02 stays in view, dimmed, until there is a sample, so the numbering no longer skips.
+
 ## 1.1.0
 
 - **Updates inside the app.** TAG looks once a day for a newer release and shows a banner on the main screen with an Update button. It checks the download against the release before handing it to Android. Settings > Updates turns the check off.
