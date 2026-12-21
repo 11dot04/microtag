@@ -2,6 +2,7 @@
 
 ## Next
 
+- **Smoother sheets.** The notch at the bottom of the sheets has rounded corners now.
 - **OPEN on long labels.** The OPEN button on a Wikipedia disambiguation card is no longer clipped.
 - **Share an Inspect card as a picture.** The share arrow on a card now sends the card as an image (kept in Pictures/TAG), with its text beside it.
 

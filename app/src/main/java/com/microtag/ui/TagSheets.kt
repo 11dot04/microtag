@@ -498,10 +498,26 @@ private class SheetShape(
             arc(w - 2 * t, 0f, t, 270f, this)             // top right
             lineTo(w, h - b)
             arc(w - 2 * b, h - 2 * b, b, 0f, this)        // bottom right
-            lineTo(cx + nw / 2f + d, h)
-            lineTo(cx + nw / 2f, h - d)                   // up the chamfer
-            lineTo(cx - nw / 2f, h - d)                   // across
-            lineTo(cx - nw / 2f - d, h)                   // down the chamfer
+            if (d <= 0.5f) {
+                lineTo(cx - nw / 2f - d, h)               // flat bottom (button navigation)
+            } else {
+                // The notch: two 45° chamfers and a floor, with every corner rounded off.
+                val k = minOf(with(density) { 9.dp.toPx() }, d * 0.6f)
+                val pts = listOf(
+                    cx + nw / 2f + d to h, cx + nw / 2f to h - d,
+                    cx - nw / 2f to h - d, cx - nw / 2f - d to h
+                )
+                var prev = w - b to h
+                for (i in pts.indices) {
+                    val (px, py) = pts[i]
+                    val (nx, ny) = if (i + 1 < pts.size) pts[i + 1] else (b to h)
+                    val l1 = kotlin.math.hypot(prev.first - px, prev.second - py)
+                    val l2 = kotlin.math.hypot(nx - px, ny - py)
+                    lineTo(px + (prev.first - px) / l1 * k, py + (prev.second - py) / l1 * k)
+                    quadraticBezierTo(px, py, px + (nx - px) / l2 * k, py + (ny - py) / l2 * k)
+                    prev = px to py
+                }
+            }
             lineTo(b, h)
             arc(0f, h - 2 * b, b, 90f, this)              // bottom left
             close()
