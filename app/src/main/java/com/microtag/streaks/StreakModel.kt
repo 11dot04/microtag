@@ -38,6 +38,8 @@ object StreakParse {
     private val lost = Regex("""(?i)\b(?:lost|broke|broken|ended|reset|missed)\s+(?:your\s+|the\s+|a\s+)?(?:\d+[- ]?days?\s+)?streak|streak\s+(?:was\s+)?(?:lost|broken|ended|reset)|you broke""")
     private val risk = Regex("""(?i)at risk|in danger|don'?t (?:lose|break|miss)|about to (?:lose|end|break)|(?:ends?|expires?|ending|running out) (?:in|soon|tonight|today)|last chance|keep your streak|save your streak|protect your streak|still time|hours? left|before midnight|today to keep""")
     private val record = Regex("""(?i)(?:longest|best|record|personal best|all[- ]time|highest)\s+(?:current\s+)?streak|streak\s+record|new record""")
+    // "A streak freeze saved your streak. Practice today to keep it going." The freeze covered a missed day, so today is still open.
+    private val freezeSaved = Regex("""(?i)freeze[sd]?\b.*\b(?:today|tonight|keep (?:it|your streak|the streak)|continue|practi[cs]e)|\b(?:today|tonight|keep it going|practi[cs]e)\b.*freeze""")
     private val freeze = Regex("""(?i)streak\s+(?:freeze|repair|shield|saver|protect)|freeze[sd]?\b|repair\b""")
     private val hours = listOf(
         Regex("""(?i)(\d{1,2})\s*(?:hours?|hrs?|h)\s*(?:left|remaining|to go)"""),
@@ -50,6 +52,7 @@ object StreakParse {
         val n = counts.asSequence().mapNotNull { it.find(all)?.groupValues?.get(1)?.toIntOrNull() }.firstOrNull()
         val h = hours.asSequence().mapNotNull { it.find(all)?.groupValues?.get(1)?.toIntOrNull() }.firstOrNull()
         return when {
+            freezeSaved.containsMatchIn(all) && !lost.containsMatchIn(all) -> StreakEvent(StreakKind.AT_RISK, n, h)
             freeze.containsMatchIn(all) && !lost.containsMatchIn(all) && n == null -> StreakEvent(StreakKind.FREEZE, null, null)
             record.containsMatchIn(all) && !risk.containsMatchIn(all) -> StreakEvent(StreakKind.RECORD, n, null)
             lost.containsMatchIn(all) -> StreakEvent(StreakKind.LOST, n, null)

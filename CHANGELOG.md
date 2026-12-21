@@ -2,6 +2,7 @@
 
 ## Next
 
+- **Streak freeze reminders.** A notice like "A streak freeze saved your streak. Practice today to keep it going" now shows as a reminder for today, not as a plain freeze.
 - **What's new after an update.** The first time you open TAG after updating, a sheet lists what changed since the version you last had, with a button to the release page on GitHub and a tick to close it.
 - **Smoother sheets.** The notch at the bottom of the sheets has rounded corners now.
 - **OPEN on long labels.** The OPEN button on a Wikipedia disambiguation card is no longer clipped.
