@@ -26,9 +26,9 @@ import com.microtag.update.UpdateInstaller
 
 /** Shown on the main screen when the last check found a newer release. One button: download, check, install. */
 @Composable
-fun UpdateBanner(modifier: Modifier = Modifier) {
+fun UpdateBanner(modifier: Modifier = Modifier, refresh: Int = 0) {
     val context = LocalContext.current
-    val release = remember { UpdateChecker.pending(context) } ?: return
+    val release = remember(refresh) { UpdateChecker.pending(context) } ?: return
     var state by remember { mutableStateOf<UpdateInstaller.State>(UpdateInstaller.State.Idle) }
     val busy = state is UpdateInstaller.State.Downloading || state is UpdateInstaller.State.Installing
     Row(

@@ -124,7 +124,9 @@ private fun TagSheet(
         val threshold = with(density) { 110.dp.toPx() }
         // Floats a little off the edges, rounded all round, with a chamfered notch bitten out of the bottom edge where the
         // gesture bar lives: the same language as the Inspect cards' chamfers and notches.
-        val topShape = remember { SheetShape(top = 36.dp, bottom = 30.dp, notchWidth = 112.dp, notchDepth = 16.dp) }
+        // The notch is for the gesture bar. With three-button navigation the buttons fill that edge, so the bottom stays flat.
+        val gestureNav = androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(density) < with(density) { 36.dp.toPx() }
+        val topShape = remember(gestureNav) { SheetShape(top = 36.dp, bottom = 30.dp, notchWidth = 112.dp, notchDepth = if (gestureNav) 16.dp else 0.dp) }
 
         Box(
             Modifier
@@ -256,7 +258,7 @@ fun StreaksSheet(settings: TagSettings, onDismiss: () -> Unit) {
         Box(Modifier.weight(1f, fill = false)) {
         LazyColumn(
             Modifier,
-            contentPadding = PaddingValues(bottom = 40.dp),
+            contentPadding = PaddingValues(top = 20.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             items(apps, key = { it.pkg }) { app ->
@@ -280,17 +282,22 @@ fun StreaksSheet(settings: TagSettings, onDismiss: () -> Unit) {
                 }
             }
         }
-        SheetFoot(Modifier.align(Alignment.BottomCenter))
+        SheetFade(Modifier.align(Alignment.TopCenter), top = true)
+        SheetFade(Modifier.align(Alignment.BottomCenter), top = false)
         }
     }
 }
 
-/** A list in a sheet fades into the sheet at its foot instead of ending on a hard cut. */
+/** A list in a sheet fades into the sheet at both ends instead of being cut off. The top fade is shorter, since the list starts just below it. */
 @Composable
-private fun SheetFoot(modifier: Modifier = Modifier) {
+private fun SheetFade(modifier: Modifier = Modifier, top: Boolean) {
     Box(
-        modifier.fillMaxWidth().height(48.dp)
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, TagColors.Black)))
+        modifier.fillMaxWidth().height(if (top) 24.dp else 48.dp)
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    if (top) listOf(TagColors.Black, Color.Transparent) else listOf(Color.Transparent, TagColors.Black)
+                )
+            )
     )
 }
 
@@ -363,7 +370,7 @@ fun CalendarSheet(settings: TagSettings, onDismiss: () -> Unit) {
             Box(Modifier.weight(1f, fill = false)) {
             LazyColumn(
                 Modifier,
-                contentPadding = PaddingValues(bottom = 40.dp),
+                contentPadding = PaddingValues(top = 20.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 // A stacked group like the Settings rows: big corners outside, tight where they meet, and a switched-on
@@ -398,7 +405,8 @@ fun CalendarSheet(settings: TagSettings, onDismiss: () -> Unit) {
                     }
                 }
             }
-            SheetFoot(Modifier.align(Alignment.BottomCenter))
+            SheetFade(Modifier.align(Alignment.TopCenter), top = true)
+            SheetFade(Modifier.align(Alignment.BottomCenter), top = false)
             }
         }
     }

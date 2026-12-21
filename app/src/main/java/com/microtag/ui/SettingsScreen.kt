@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -116,6 +117,7 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
     var batterySaver by remember { mutableStateOf(settings.pauseOnBatterySaver) }
     var updates by remember { mutableStateOf(settings.updateChecks) }
     var updateStatus by remember { mutableStateOf<String?>(null) }
+    var updateTick by remember { mutableIntStateOf(0) }
     var icon by remember { mutableStateOf(AppIcon.current(context)) }
     var medsOff by remember { mutableStateOf(settings.medsIgnoreDisengage) }
     val version = remember {
@@ -276,15 +278,16 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
                     updateStatus = "Checking…"
                     Thread {
                         updateStatus = when (com.microtag.update.UpdateChecker.check(context.applicationContext)) {
-                            com.microtag.update.UpdateChecker.Outcome.NEWER -> "Found one: reopen TAG"
+                            com.microtag.update.UpdateChecker.Outcome.NEWER -> { updateTick++; "Update found" }
                             com.microtag.update.UpdateChecker.Outcome.CURRENT -> "Up to date"
                             com.microtag.update.UpdateChecker.Outcome.OFFLINE -> "No connection"
                             com.microtag.update.UpdateChecker.Outcome.FAILED -> "Could not check"
                         }
                     }.start()
-                }, value = updateStatus ?: "Check", valueMuted = updateStatus != "Found one: reopen TAG" && updateStatus != null)
+                }, value = updateStatus ?: "Check", valueMuted = updateStatus != "Update found" && updateStatus != null)
             )
         )
+        UpdateBanner(refresh = updateTick)
         Block("Intro", listOf(Item("Replay intro", "Walk through the welcome screens again.", onClick = onReplayIntro)))
         Block(
             "About",
