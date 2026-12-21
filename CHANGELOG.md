@@ -2,6 +2,7 @@
 
 ## Next
 
+- **What's new after an update.** The first time you open TAG after updating, a sheet lists what changed since the version you last had, with a button to the release page on GitHub and a tick to close it.
 - **Smoother sheets.** The notch at the bottom of the sheets has rounded corners now.
 - **OPEN on long labels.** The OPEN button on a Wikipedia disambiguation card is no longer clipped.
 - **Share an Inspect card as a picture.** The share arrow on a card now sends the card as an image (kept in Pictures/TAG), with its text beside it.

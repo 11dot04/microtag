@@ -549,6 +549,10 @@ fun DashboardScreen(
         }
         null -> Unit
     }
+
+    // After an update: what changed since the version last seen. A fresh install records the version and shows nothing.
+    var whatsNew by remember { mutableStateOf(whatsNewFor(context, settings)) }
+    whatsNew?.let { WhatsNewSheet(settings, it) { whatsNew = null } }
 }
 
 // ==========================================================

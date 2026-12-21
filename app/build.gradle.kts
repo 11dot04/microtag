@@ -63,6 +63,13 @@ android {
         }
     }
 
+    // CHANGELOG.md rides along in the APK's assets, for the "what's new" sheet after an update.
+    sourceSets {
+        getByName("main") {
+            assets.srcDir(layout.buildDirectory.dir("generated/changelog"))
+        }
+    }
+
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -80,6 +87,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+val copyChangelog = tasks.register<Copy>("copyChangelog") {
+    from(rootProject.file("CHANGELOG.md"))
+    into(layout.buildDirectory.dir("generated/changelog"))
+}
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach { dependsOn(copyChangelog) }
 
 dependencies {
     val compose = "1.13.0-beta02"

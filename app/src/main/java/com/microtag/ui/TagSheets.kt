@@ -290,7 +290,7 @@ fun StreaksSheet(settings: TagSettings, onDismiss: () -> Unit) {
 
 /** A list in a sheet fades into the sheet at both ends instead of being cut off. The top fade is shorter, since the list starts just below it. */
 @Composable
-private fun SheetFade(modifier: Modifier = Modifier, top: Boolean) {
+internal fun SheetFade(modifier: Modifier = Modifier, top: Boolean) {
     Box(
         modifier.fillMaxWidth().height(if (top) 24.dp else 48.dp)
             .background(

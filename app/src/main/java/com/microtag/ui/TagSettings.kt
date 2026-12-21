@@ -116,6 +116,11 @@ class TagSettings(context: Context) {
         get() = sp.getBoolean("right_handed", true)
         set(v) = sp.edit { putBoolean("right_handed", v) }
 
+    /** The version whose "what's new" the person has already seen. Null on a build that never recorded one. */
+    var seenVersion: String?
+        get() = sp.getString("seen_version", null)
+        set(v) = sp.edit { putString("seen_version", v) }
+
     /** Swap the lime for the system accent colour. */
     var materialYou: Boolean
         get() = sp.getBoolean("material_you", false)
