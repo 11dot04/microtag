@@ -54,18 +54,21 @@ internal fun shortKicker(desc: String): String {
     val cut = all.indexOfFirst { it.lowercase() in breakers }.let { if (it <= 0) all.size else it }
     val ws = all.take(cut).take(5).toMutableList()
     while (ws.size > 1 && (ws.last().lowercase() in danglers || ws.last().lowercase() in participles || ws.last().any { it.isDigit() })) ws.removeAt(ws.size - 1)
+    // One word left from "Thin, flat object": a lone adjective says nothing, so keep a short phrase of three or four words,
+    // commas and all. A lone noun ("Paris, capital of France", "Cricketer, born 1980") stays as it is.
+    if (ws.size == 1) {
+        val tokens = desc.split(' ').filter { it.isNotEmpty() }
+        fun bare(s: String) = s.trim(',', ';').lowercase()
+        val end = tokens.drop(1).indexOfFirst { bare(it) in breakers || bare(it) in setOf("and", "who", "that", "which") }
+            .let { if (it < 0) tokens.size else it + 1 }
+        val phrase = tokens.take(minOf(end, 4)).toMutableList()
+        while (phrase.size > 1 && (bare(phrase.last()) in danglers || bare(phrase.last()) in participles || phrase.last().any { it.isDigit() })) phrase.removeAt(phrase.size - 1)
+        val next = phrase.getOrNull(1)?.let(::bare)
+        if (phrase.size >= 3 && next != null && next !in participles && next.none { it.isDigit() }) return phrase.joinToString(" ").trimEnd(',', ';')
+    }
     if (ws.size == all.size) return ws.joinToString(" ")
     // "Hill station in India": a short place phrase after the cut stays when the head is tiny and the tail has no number.
     val rest = all.drop(cut)
-    // One word left from "Thin, flat object" or "Thickness of paint": a lone adjective or noun says nothing, so keep the phrase.
-    if (ws.size == 1 && desc.isNotBlank()) {
-        val phrase = desc.replace(',', ' ').split(' ').filter { it.isNotEmpty() }
-        val end = phrase.drop(1).indexOfFirst { it.lowercase() in breakers || it.lowercase() == "and" || it.lowercase() == "who" || it.lowercase() == "that" || it.lowercase() == "which" }
-            .let { if (it < 0) phrase.size else it + 1 }
-        val long = phrase.take(minOf(end, 4)).toMutableList()
-        while (long.size > 1 && (long.last().lowercase() in danglers || long.last().lowercase() in participles)) long.removeAt(long.size - 1)
-        if (long.size > 1) return long.joinToString(" ")
-    }
     return if (ws.size <= 2 && rest.size in 2..3 && rest.none { w -> w.any { it.isDigit() } }) (ws + rest).joinToString(" ") else ws.joinToString(" ")
 }
 

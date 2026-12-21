@@ -28,14 +28,14 @@ object StreakParse {
     // "12-day streak", "12 day streak", "streak of 12 days", "streak: 12", "🔥 12", "12 🔥", "12 days in a row"
     private val counts = listOf(
         Regex("""(?i)(\d{1,5})\s*[- ]?\s*(?:day|days|d|week|weeks|wk)\s*[- ]?\s*streak"""),
-        Regex("""(?i)streak\s*(?:of|is|at|:|=|-|–)?\s*(\d{1,5})\b"""),
+        Regex("""(?i)streak\s*(?:of|is|at|to|:|=|-|–)?\s*(\d{1,5})\b"""),
         Regex("""🔥\s*(\d{1,5})"""),
         Regex("""(\d{1,5})\s*🔥"""),
         Regex("""(?i)(\d{1,5})\s*(?:days?|weeks?)\s*(?:in a row|straight|running)"""),
         Regex("""(?i)(?:on|reached|hit|extended to|now)\s+(?:a\s+)?(\d{1,5})\s*[- ]?\s*(?:days?|weeks?)\b""")
     )
 
-    private val lost = Regex("""(?i)(?:lost|broke|broken|ended|reset|missed)\s+(?:your\s+|the\s+|a\s+)?(?:\d+[- ]?days?\s+)?streak|streak\s+(?:was\s+)?(?:lost|broken|ended|reset)|you broke""")
+    private val lost = Regex("""(?i)\b(?:lost|broke|broken|ended|reset|missed)\s+(?:your\s+|the\s+|a\s+)?(?:\d+[- ]?days?\s+)?streak|streak\s+(?:was\s+)?(?:lost|broken|ended|reset)|you broke""")
     private val risk = Regex("""(?i)at risk|in danger|don'?t (?:lose|break|miss)|about to (?:lose|end|break)|(?:ends?|expires?|ending|running out) (?:in|soon|tonight|today)|last chance|keep your streak|save your streak|protect your streak|still time|hours? left|before midnight|today to keep""")
     private val record = Regex("""(?i)(?:longest|best|record|personal best|all[- ]time|highest)\s+(?:current\s+)?streak|streak\s+record|new record""")
     private val freeze = Regex("""(?i)streak\s+(?:freeze|repair|shield|saver|protect)|freeze[sd]?\b|repair\b""")
