@@ -124,9 +124,12 @@ internal fun DrawScope.label(tm: TextMeasurer, text: String, at: Offset, style: 
 
 /** The category pill. Always the same warm paper colour, so the accent is saved for what is interactive. */
 @Composable
-internal fun LabelPill(text: String, tint: Color) {
-    Box(Modifier.border(1.dp, tint, RoundedCornerShape(50)).padding(horizontal = 13.dp, vertical = 5.dp)) {
-        Text(text, style = sans(11f, FontWeight.Bold, if (tint == Paper.Line) Paper.Ink else tint, 1.8f), maxLines = 1)
+internal fun LabelPill(text: String, tint: Color, modifier: Modifier = Modifier) {
+    Box(modifier.border(1.dp, tint, RoundedCornerShape(50)).padding(horizontal = 13.dp, vertical = 5.dp)) {
+        Text(
+            text, style = sans(11f, FontWeight.Bold, if (tint == Paper.Line) Paper.Ink else tint, 1.8f),
+            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
     }
 }
 

@@ -143,7 +143,8 @@ internal class CardCtx(
 @Composable
 internal fun CardHeader(c: CardCtx, arrowHere: Boolean) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        LabelPill(labelFor(c.p), pillTint(c.p))
+        // The label gives way (ellipsis) so a long one such as "WIKIPEDIA · CAUTION" never pushes OPEN off the card.
+        LabelPill(labelFor(c.p), pillTint(c.p), Modifier.weight(1f, fill = false))
         PinGlyph(c)
         Spacer(Modifier.weight(1f))
         if (canOpen(c.p)) {
