@@ -1,0 +1,82 @@
+package com.microtag.streaks
+
+/**
+ * "Did I do today's streak?", worked out from how long the app was open, since an app only sends a notification
+ * for the streak that is NOT done yet. Pure Kotlin, tested on the JVM.
+ *
+ *  - A session counts as "done" when it lasted at least the app's threshold.
+ *  - The threshold is learned from sessions that were followed by a confirmed completion (the app said the streak
+ *    grew, or took its own reminder down).
+ *  - An at-risk reminder that arrives after a "done" session proves the threshold was too low: today's done mark is
+ *    cleared and the threshold goes above that session. A wrong "not done" is cheap; a wrong "done" hides a reminder.
+ */
+class Session(val startMs: Long, val endMs: Long) {
+    val length: Long get() = endMs - startMs
+}
+
+/** Learns how long a session has to be to finish the streak, from the sessions that did. */
+object DoneThreshold {
+    const val DEFAULT_MS = 20_000L
+    const val MIN_MS = 4_000L
+    const val MAX_MS = 15 * 60_000L
+    const val KEEP = 20
+
+    /**
+     * [samples] are session lengths that ended in a completion. Sessions far longer than the typical one (the user
+     * stayed to scroll) are dropped first. A clear cluster (a third or more of the samples within a half-octave
+     * of each other) sets the threshold just under its shortest member; otherwise it is just under the median.
+     */
+    fun estimate(samples: List<Long>): Long {
+        if (samples.size < 3) return if (samples.isEmpty()) DEFAULT_MS else (samples.min() * 0.8).toLong().coerceIn(MIN_MS, MAX_MS)
+        val sorted = samples.sorted()
+        val median = sorted[sorted.size / 2]
+        val kept = sorted.filter { it <= median * 3 }
+        // Bin by half-octave; the busiest bin and its neighbours form the cluster.
+        fun bin(ms: Long) = Math.floor(Math.log(ms.coerceAtLeast(1L).toDouble()) / Math.log(2.0) * 2).toInt()
+        val counts = kept.groupingBy { bin(it) }.eachCount()
+        val best = counts.maxByOrNull { (b, c) -> c * 10 + (counts[b - 1] ?: 0) + (counts[b + 1] ?: 0) }!!.key
+        val cluster = kept.filter { bin(it) in best - 1..best + 1 }
+        val t = if (cluster.size * 100 >= kept.size * 35 && cluster.size >= 3) cluster.min() * 0.85 else kept[kept.size / 2] * 0.7
+        return t.toLong().coerceIn(MIN_MS, MAX_MS)
+    }
+}
+
+class DoneModel(private val env: StreakBook.Env, private val zoneOffsetMs: Long = 0L) {
+
+    private fun key(pkg: String, what: String) = "done.$what.$pkg"
+    private fun long(pkg: String, what: String) = env.get(key(pkg, what))?.toLongOrNull() ?: 0L
+    private fun put(pkg: String, what: String, v: Long) = env.put(key(pkg, what), v.toString())
+    private fun samples(pkg: String) = env.get(key(pkg, "samples"))?.split(',')?.mapNotNull { it.toLongOrNull() } ?: emptyList()
+
+    /** How long a session must last to count for [pkg] today. */
+    fun threshold(pkg: String): Long = maxOf(DoneThreshold.estimate(samples(pkg)), long(pkg, "floor")).coerceAtMost(DoneThreshold.MAX_MS)
+
+    /** True once today's streak looks done: the app confirmed it, or a long enough session ended after the last reminder. */
+    fun doneToday(pkg: String, sessions: List<Session>, now: Long): Boolean {
+        val day = StreakDays.dayOf(now, zoneOffsetMs)
+        if (long(pkg, "confirmed") == day + 1) return true       // stored as day + 1 so that 0 means never
+        val after = long(pkg, "reset")
+        val t = threshold(pkg)
+        return sessions.any { StreakDays.dayOf(it.endMs, zoneOffsetMs) == day && it.endMs > after && it.length >= t }
+    }
+
+    /** The app sent an "at risk" reminder: nothing before this moment counts. If a session had counted, it was too short. */
+    fun onAtRisk(pkg: String, sessions: List<Session>, now: Long) {
+        if (doneToday(pkg, sessions, now)) {
+            val day = StreakDays.dayOf(now, zoneOffsetMs)
+            val longest = sessions.filter { StreakDays.dayOf(it.endMs, zoneOffsetMs) == day && it.endMs > long(pkg, "reset") && it.endMs <= now }
+                .maxOfOrNull { it.length }
+            if (longest != null) put(pkg, "floor", maxOf(long(pkg, "floor"), (longest * 1.2).toLong()).coerceAtMost(DoneThreshold.MAX_MS))
+        }
+        put(pkg, "reset", now)
+        put(pkg, "confirmed", 0L)
+    }
+
+    /** The app said the streak grew or took its own reminder down: today is done, and the session behind it teaches the threshold. */
+    fun onConfirmed(pkg: String, sessions: List<Session>, now: Long) {
+        put(pkg, "confirmed", StreakDays.dayOf(now, zoneOffsetMs) + 1)
+        val behind = sessions.filter { it.endMs in now - 15 * 60_000L..now + 2 * 60_000L && it.length >= 3_000L }.maxOfOrNull { it.length } ?: return
+        val kept = (samples(pkg) + behind).takeLast(DoneThreshold.KEEP)
+        env.put(key(pkg, "samples"), kept.joinToString(","))
+    }
+}
