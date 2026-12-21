@@ -58,6 +58,9 @@ import com.microtag.rules.NotificationShape
 import com.microtag.rules.Redactor
 import com.microtag.rules.RuleExport
 import com.microtag.rules.RuleSuggester
+import com.microtag.rules.SafeRegex
+import com.microtag.rules.SeqStage
+import com.microtag.rules.Sequence
 import com.microtag.rules.UserRule
 import com.microtag.rules.UserRules
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +73,8 @@ class RulePrefill(val pkg: String, val label: String, val title: String, val tex
 private sealed interface RulesPage {
     object Home : RulesPage
     object Pick : RulesPage
+    object PickSeq : RulesPage
+    class Seq(val pkg: String, val label: String, val rule: UserRule?) : RulesPage
     class Build(val pkg: String, val label: String, val rule: UserRule?) : RulesPage
 }
 
@@ -98,12 +103,16 @@ fun RulesScreen(onBack: () -> Unit, onOpenAi: () -> Unit, prefill: RulePrefill? 
             sample != null -> onBack()
             page is RulesPage.Home -> onBack()
             page is RulesPage.Build && (page as RulesPage.Build).rule == null -> page = RulesPage.Pick
+            page is RulesPage.Seq && (page as RulesPage.Seq).rule == null -> page = RulesPage.PickSeq
             else -> page = RulesPage.Home
         }
     }
 
     when (val p = page) {
-        RulesPage.Home -> RulesHomePage(onBack, onOpenAi, onNew = { page = RulesPage.Pick }, onEdit = { r -> page = RulesPage.Build(r.pkg, r.appLabel, r) })
+        RulesPage.Home -> RulesHomePage(onBack, onOpenAi, onNew = { page = RulesPage.Pick }, onNewSequence = { page = RulesPage.PickSeq },
+            onEdit = { r -> page = if (r.isSequence) RulesPage.Seq(r.pkg, r.appLabel, r) else RulesPage.Build(r.pkg, r.appLabel, r) })
+        RulesPage.PickSeq -> RuleAppPicker({ page = RulesPage.Home }) { e -> page = RulesPage.Seq(e.pkg, e.label, null) }
+        is RulesPage.Seq -> SequenceBuilderPage(p.pkg, p.label, p.rule, onDone = { page = RulesPage.Home })
         RulesPage.Pick -> RuleAppPicker({ page = RulesPage.Home }) { e -> page = RulesPage.Build(e.pkg, e.label, null) }
         is RulesPage.Build -> RuleBuilderPage(p.pkg, p.label, p.rule, sample?.takeIf { it.pkg == p.pkg }, onDone = { sample = null; page = RulesPage.Home })
     }
@@ -112,7 +121,7 @@ fun RulesScreen(onBack: () -> Unit, onOpenAi: () -> Unit, prefill: RulePrefill? 
 // ------------------------------------------------------------------ home
 
 @Composable
-private fun RulesHomePage(onBack: () -> Unit, onOpenAi: () -> Unit, onNew: () -> Unit, onEdit: (UserRule) -> Unit) {
+private fun RulesHomePage(onBack: () -> Unit, onOpenAi: () -> Unit, onNew: () -> Unit, onNewSequence: () -> Unit, onEdit: (UserRule) -> Unit) {
     val context = LocalContext.current
     val book = remember { UserRules.book(context) }
     var version by remember { mutableIntStateOf(0) }
@@ -128,6 +137,8 @@ private fun RulesHomePage(onBack: () -> Unit, onOpenAi: () -> Unit, onNew: () ->
             FormGapW()
             FormButton(if (aiOn) "AI · On" else "AI · Off", onOpenAi, filled = false)
         }
+        FormButton("New sequence", onNewSequence, filled = false)
+        FormCaption("A sequence follows one app's run of notifications, like an order going from placed to delivered, as one progress chip.")
         if (rules.isEmpty()) {
             FormPlate { FormCaption("No rules yet. Pick an app, tap the words you want on the chip, and you are done.") }
         } else {
@@ -142,7 +153,7 @@ private fun RulesHomePage(onBack: () -> Unit, onOpenAi: () -> Unit, onNew: () ->
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TagColors.White)
                             )
-                            Text(r.regex, maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono)
+                            Text(if (r.isSequence) "Sequence · " + r.stages.joinToString(" → ") { it.label } else r.regex, maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono)
                             if (r.contributed) Text("Shared", style = FormMono)
                         }
                         TagSwitch(r.enabled, { book.setEnabled(r.id, it); version++ })
@@ -732,4 +743,115 @@ private fun ScreenTitleSmall(text: String) {
 @Composable
 private fun QuietTag(text: String, color: androidx.compose.ui.graphics.Color = TagColors.Dim) {
     Text(text.uppercase(), style = TextStyle(fontFamily = TagFonts.data, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 1.2.sp, color = color))
+}
+
+
+// ------------------------------------------------------------------ sequence builder
+
+private data class StageDraft(val label: String, val regex: String)
+
+/**
+ * A sequence rule: tap an app's logged notifications in the order they arrived, name each stage, and the chip becomes one
+ * progress bar that only moves forward. The replay below shows what the logged notifications would have done.
+ */
+@Composable
+private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val book = remember { UserRules.book(context) }
+    val logged = remember { NotificationSamples.history(pkg, 20) }
+    var name by remember { mutableStateOf(existing?.name ?: "") }
+    val stages = remember { mutableStateListOf<StageDraft>().also { l -> existing?.stages?.forEach { l.add(StageDraft(it.label, it.regex)) } } }
+    var note by remember { mutableStateOf<String?>(null) }
+    var deleteArmed by remember { mutableStateOf(false) }
+    BackHandler(onBack = onDone)
+
+    fun draft(): UserRule {
+        val st = stages.map { SeqStage(it.label.trim(), it.regex.trim()) }
+        return UserRule(
+            id = existing?.id ?: java.util.UUID.randomUUID().toString().take(8), pkg = pkg, appLabel = label, name = name.trim(),
+            regex = if (st.isEmpty()) "" else Sequence.combined(st), pill = st.firstOrNull()?.label?.ifBlank { "Stage" } ?: "Stage",
+            field = UserRule.Field.BOTH, timeoutSeconds = 0, ignoreCase = true, iconMode = existing?.iconMode ?: UserRule.IconMode.APP,
+            iconName = existing?.iconName ?: "ic_capsule_bolt", pillMode = UserRule.PillMode.EXACT, enabled = existing?.enabled ?: true,
+            createdAt = existing?.createdAt ?: System.currentTimeMillis(), stages = st
+        )
+    }
+    val problem = remember(stages.toList(), name) { if (stages.isEmpty()) null else book.validate(draft()) }
+
+    SubScreen(onDone, spacing = 10.dp) {
+        FormGap(12)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RuleAppGlyph(pkg, 44)
+            FormGapW(12)
+            Column { ScreenTitleSmall(label); Text("sequence", style = FormMono) }
+        }
+        FormField(name, { name = it }, "A name, like “Food order”")
+
+        StepHeader("01", "Stages", if (stages.isEmpty()) "tap them in the order they arrive" else "${stages.size} of ${Sequence.MAX_STAGES}")
+        if (logged.isEmpty()) {
+            FormCaption(if (com.microtag.core.MicrotagLog.enabled) "Nothing from this app is in the log yet. Place an order, then come back, or add stages by hand." else "Logging is off, so there is nothing to pick from. Turn it on in Logs, or add stages by hand.")
+        } else {
+            FormCaption("From the log, newest first. Tap each one that marks a step, oldest step first.")
+            logged.forEach { s ->
+                FormPlate(onClick = {
+                    if (stages.size < Sequence.MAX_STAGES) stages.add(StageDraft(Sequence.labelOf(s.title, s.text), Sequence.phrase(s.title, s.text)))
+                }) {
+                    Column {
+                        Text(s.title.ifBlank { "(no title)" }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.White))
+                        Text(s.text, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.Outline))
+                    }
+                }
+            }
+        }
+        FormButton("Add a stage by hand", { if (stages.size < Sequence.MAX_STAGES) stages.add(StageDraft("", "")) }, filled = false)
+
+        if (stages.isNotEmpty()) {
+            StepHeader("02", "Name them", "the phrase is what the stage looks for")
+            stages.forEachIndexed { i, st ->
+                FormPlate {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        QuietTag("stage ${i + 1}")
+                        FormField(st.label, { stages[i] = st.copy(label = it) }, "Name on the chip")
+                        FormField(st.regex, { stages[i] = st.copy(regex = it) }, "Words to look for", mono = true)
+                        Row {
+                            if (i > 0) { FormButton("Up", { val t = stages.removeAt(i); stages.add(i - 1, t) }, filled = false); FormGapW() }
+                            FormButton("Remove", { stages.removeAt(i) }, filled = false)
+                        }
+                    }
+                }
+            }
+
+            StepHeader("03", "Replay", "what the logged ones would do")
+            val rx = stages.map { SafeRegex.compile(it.regex, true).getOrNull() }
+            var st = Sequence.State.NONE
+            var t = 0L
+            val lines = logged.reversed().map { s ->
+                t += 60_000L
+                val body = "${s.title} ${s.text}".trim()
+                val r = Sequence.advance(stages.size, st, t, { k -> rx[k]?.let { SafeRegex.find(it, body) is SafeRegex.Outcome.Found } == true }, body)
+                if (r != null) st = r.second
+                (r?.first?.let { "${it.filled}/${it.total} · ${stages[it.stage].label.ifBlank { "…" }}" } ?: "—") to s.title.ifBlank { s.text }
+            }
+            if (lines.isEmpty()) FormCaption("Nothing logged to replay.") else FormPlate {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    lines.forEach { (res, src) -> Text("$res   ← ${src.take(40)}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono) }
+                }
+            }
+        }
+        problem?.let { FormNotice(it) }
+        note?.let { FormNotice(it) }
+
+        FormGap(8)
+        Row {
+            FormButton("Save", {
+                val rule = draft()
+                note = book.upsert(rule)
+                if (note == null) onDone()
+            }, enabled = stages.size >= Sequence.MIN_STAGES && problem == null)
+            if (existing != null) {
+                FormGapW()
+                FormButton(if (deleteArmed) "Tap again to delete" else "Delete", { if (deleteArmed) { book.delete(existing.id); onDone() } else deleteArmed = true }, filled = false, danger = true)
+            }
+        }
+        FormGap(24)
+    }
 }

@@ -484,6 +484,11 @@ class MicrotagNotificationService : NotificationListenerService() {
                 logDecision(sbn, "RULE", Decision.SKIPPED, "quiet: ${settings.quietReason()}", match.pillText, match.iconName)
                 return
             }
+            // A sequence follows one app's run of notifications as one progress chip, so it is not tied to this notification.
+            if (userMatch != null && userMatch.rule.isSequence) {
+                handleSequence(sbn, userMatch.rule, title, text, notif.contentIntent)
+                return
+            }
             if (match.timeoutSeconds == 0 && Dismissals.isMuted(applicationContext, id)) {
                 logDecision(sbn, "RULE", Decision.SKIPPED, "you dismissed this one", match.pillText, match.iconName)
                 return
@@ -851,6 +856,53 @@ class MicrotagNotificationService : NotificationListenerService() {
             val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             manager.cancel(id)
         }
+    }
+
+    /** One segmented progress chip per sequence rule, moved on by whichever of its stages the app's notifications reach. */
+    private fun handleSequence(sbn: StatusBarNotification, rule: UserRule, title: String, text: String, intent: android.app.PendingIntent?) {
+        val sp = applicationContext.getSharedPreferences("microtag_sequences", MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val state = com.microtag.rules.Sequence.State.decode(sp.getString(rule.id, null))
+        val body = when (rule.field) {
+            UserRule.Field.TITLE -> title
+            UserRule.Field.TEXT -> text
+            else -> "$title $text".trim()
+        }
+        val rxs = rule.stages.map { com.microtag.rules.SafeRegex.compile(it.regex, rule.ignoreCase).getOrNull() }
+        val r = com.microtag.rules.Sequence.advance(rule.stages.size, state, now, { i ->
+            rxs[i]?.let { com.microtag.rules.SafeRegex.find(it, body) is com.microtag.rules.SafeRegex.Outcome.Found } == true
+        }, body)
+        if (r == null) {
+            logDecision(sbn, "SEQUENCE", Decision.UNCHANGED, "sequence \"${rule.name}\": no new stage")
+            return
+        }
+        val (u, next) = r
+        val id = 0x5E9000 + (rule.id.hashCode() and 0xFFF)
+        if (Dismissals.isMuted(applicationContext, id) && !u.finished) {
+            logDecision(sbn, "SEQUENCE", Decision.SKIPPED, "you dismissed this one")
+            return
+        }
+        sp.edit().putString(rule.id, next.encode()).apply()
+        val stage = rule.stages[u.stage]
+        val started = state.stage < 0 || now - state.atMs > com.microtag.rules.Sequence.IDLE_RESET_MS || state.stage >= rule.stages.size - 1
+        if (started) bump("seq:${rule.id}", sbn.packageName, "SEQUENCE")
+        logDecision(sbn, "SEQUENCE", Decision.PROMOTED, "sequence \"${rule.name}\": ${stage.label} (${u.filled}/${u.total})", stage.label, null)
+        MicrotagReminder.showCapsule(
+            context = applicationContext,
+            pillText = u.etaMin?.takeIf { !u.finished }?.let { "${it}m" } ?: stage.label,
+            title = rule.name.ifBlank { rule.appLabel },
+            content = listOfNotNull(stage.label, "step ${u.filled} of ${u.total}", u.etaMin?.takeIf { !u.finished }?.let { "about $it min" }).joinToString(" · "),
+            notificationId = id,
+            timeoutSeconds = if (u.finished) com.microtag.rules.Sequence.DONE_SHOW_SECONDS else 0,
+            iconName = "ic_capsule_bolt",
+            customIcon = UserRules.iconFor(applicationContext, rule),
+            sourcePackage = sbn.packageName,
+            sourceIntent = intent,
+            showAppName = rule.iconMode != UserRule.IconMode.APP,
+            progress = u.percent,
+            progressSegments = u.total
+        )
+        if (u.finished) Dismissals.unmute(applicationContext, id)
     }
 
     private fun trackTimeout(key: String, timeoutSeconds: Int) {

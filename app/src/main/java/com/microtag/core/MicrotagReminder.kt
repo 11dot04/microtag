@@ -219,7 +219,9 @@ object MicrotagReminder {
         /** Android 17 semantic colour for the card's text and progress bar. */
         tone: Int = Tone.NONE,
         /** Android 17 MetricStyle values. Ignored below API 37. */
-        metrics: List<MetricSpec> = emptyList()
+        metrics: List<MetricSpec> = emptyList(),
+        /** More than 1 draws the progress bar as this many equal segments, [progress] filling them from the left (a sequence's stages). */
+        progressSegments: Int = 1
     ) {
         createNotificationChannel(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -252,7 +254,7 @@ object MicrotagReminder {
                         chronometerTargetMillis, actions, contentIntent,
                         sourcePackage, sourceIntent,
                         promote = promote, secret = secret, deleteIntent = deleteIntent, showAppName = showAppName,
-                        progress = progress, sourceKey = sourceKey, tone = tone, metrics = metrics
+                        progress = progress, sourceKey = sourceKey, tone = tone, metrics = metrics, progressSegments = progressSegments
                     )
                 }
                 tickerTasks[notificationId] = task
@@ -319,7 +321,7 @@ object MicrotagReminder {
             if (label.isNotBlank() && !title.contains(label, ignoreCase = true)) builder.setSubText(label)
         }
 
-        progress?.let { applyProgress(context, builder, it, tone) }
+        progress?.let { applyProgress(context, builder, it, tone, progressSegments) }
         if (progress == null) LiveStyles.applyMetrics(builder, metrics)
         if (sourceKey != null) builder.extras.putString(EXTRA_SOURCE_KEY, sourceKey)
 
@@ -397,25 +399,26 @@ object MicrotagReminder {
     }
 
     /** The Android 16 progress style, by reflection so it still builds on older SDKs; falls back to the classic bar. */
-    private fun applyProgress(context: Context, builder: Notification.Builder, percent: Int, tone: Int = Tone.NONE) {
+    private fun applyProgress(context: Context, builder: Notification.Builder, percent: Int, tone: Int = Tone.NONE, segments: Int = 1) {
         val p = percent.coerceIn(0, 100)
         try {
             val styleCls = Class.forName("android.app.Notification\$ProgressStyle")
             val segCls = Class.forName("android.app.Notification\$ProgressStyle\$Segment")
             val style = styleCls.getConstructor().newInstance()
-            val seg = segCls.getConstructor(Int::class.javaPrimitiveType).newInstance(100)
+            val n = segments.coerceIn(1, 8)
+            val segList = List(n) { segCls.getConstructor(Int::class.javaPrimitiveType).newInstance(100) }
             // The bar is the brand colour; a meaningful tone (danger, caution...) still takes over.
             if (tone == Tone.NONE || !LiveStyles.supported) {
                 runCatching {
-                    segCls.getMethod("setColor", Int::class.javaPrimitiveType).invoke(seg, BRAND_COLOR)
-                    val back = segCls.getMethod("getColor").invoke(seg) as Int
+                    segList.forEach { segCls.getMethod("setColor", Int::class.javaPrimitiveType).invoke(it, BRAND_COLOR) }
+                    val back = segCls.getMethod("getColor").invoke(segList[0]) as Int
                     Log.d(TAG, "progress segment colour set, reads back #${Integer.toHexString(back)}")
                 }.onFailure { Log.w(TAG, "progress segment colour not set: ${it.javaClass.simpleName} ${it.message}") }
             } else {
-                LiveStyles.tintSegment(seg, tone)
+                segList.forEach { LiveStyles.tintSegment(it, tone) }
             }
-            styleCls.getMethod("setProgressSegments", java.util.List::class.java).invoke(style, listOf(seg))
-            styleCls.getMethod("setProgress", Int::class.javaPrimitiveType).invoke(style, p)
+            styleCls.getMethod("setProgressSegments", java.util.List::class.java).invoke(style, segList)
+            styleCls.getMethod("setProgress", Int::class.javaPrimitiveType).invoke(style, p * n)
             // The TAG mark turned a quarter clockwise: its apex leads, so it reads as an arrowhead travelling along the bar.
             // It sits on the notification background, so it is drawn dark in light mode and light in dark mode.
             val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES

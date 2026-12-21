@@ -23,8 +23,12 @@ data class UserRule(
     val pillMode: PillMode = PillMode.FIT,
     val enabled: Boolean = true,
     val createdAt: Long = 0L,
-    val contributed: Boolean = false
+    val contributed: Boolean = false,
+    /** A sequence rule: the stages of a run of notifications, shown as one progress chip. [regex] is then built from them. */
+    val stages: List<SeqStage> = emptyList()
 ) {
+    val isSequence: Boolean get() = stages.isNotEmpty()
+
     /** SENDER is who sent the latest message (or who is calling); CONVERSATION is the chat or group's name. Both come from the notification's own structure. */
     enum class Field { TITLE, TEXT, BOTH, SENDER, CONVERSATION }
     /** APP: the app's own monochrome icon. BUILTIN: [iconName]. MATERIAL: the Material Symbol named by [iconName], downloaded when chosen. NONE: the default bolt. */
@@ -36,6 +40,7 @@ data class UserRule(
         put("id", id); put("pkg", pkg); put("label", appLabel); put("name", name); put("regex", regex); put("pill", pill)
         put("field", field.name); put("timeout", timeoutSeconds); put("ic", ignoreCase); put("iconMode", iconMode.name)
         put("icon", iconName); put("pillMode", pillMode.name); put("on", enabled); put("t", createdAt); put("shared", contributed)
+        if (stages.isNotEmpty()) put("stages", JSONArray().also { a -> stages.forEach { a.put(JSONObject().put("l", it.label).put("r", it.regex)) } })
     }
 
     companion object {
@@ -49,7 +54,8 @@ data class UserRule(
                 timeoutSeconds = o.optInt("timeout", 15), ignoreCase = o.optBoolean("ic", true),
                 iconMode = en(o.optString("iconMode"), IconMode.values(), IconMode.APP),
                 iconName = o.optString("icon", "ic_capsule_bolt"), pillMode = en(o.optString("pillMode"), PillMode.values(), PillMode.FIT),
-                enabled = o.optBoolean("on", true), createdAt = o.optLong("t", 0L), contributed = o.optBoolean("shared", false)
+                enabled = o.optBoolean("on", true), createdAt = o.optLong("t", 0L), contributed = o.optBoolean("shared", false),
+                stages = o.optJSONArray("stages")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { SeqStage(it.optString("l"), it.optString("r")) } } }.orEmpty()
             )
         }
     }
@@ -123,6 +129,15 @@ class UserRuleBook(private val dir: File) {
     fun validate(rule: UserRule): String? {
         if (rule.pkg.isBlank()) return "Pick an app"
         SafeRegex.problem(rule.regex, rule.ignoreCase)?.let { return it }
+        if (rule.isSequence) {
+            if (rule.stages.size !in Sequence.MIN_STAGES..Sequence.MAX_STAGES) return "A sequence needs ${Sequence.MIN_STAGES} to ${Sequence.MAX_STAGES} stages"
+            rule.stages.forEachIndexed { i, st ->
+                if (st.label.isBlank()) return "Stage ${i + 1} needs a name"
+                if (st.regex.isBlank()) return "Stage ${i + 1} needs words to look for"
+                SafeRegex.problem(st.regex, rule.ignoreCase)?.let { return "Stage ${i + 1}: $it" }
+            }
+            return null
+        }
         val groups = SafeRegex.groupCount(rule.regex)
         if (RuleTemplate.maxRef(rule.pill) > groups) return "The pill uses $${RuleTemplate.maxRef(rule.pill)} but the pattern has only $groups group${if (groups == 1) "" else "s"}"
         if (rule.pill.isBlank()) return "The pill is empty"
