@@ -67,13 +67,6 @@ android {
         }
     }
 
-    // CHANGELOG.md rides along in the APK's assets, for the "what's new" sheet after an update.
-    sourceSets {
-        getByName("main") {
-            assets.srcDir(layout.buildDirectory.dir("generated/changelog"))
-        }
-    }
-
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -89,6 +82,14 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+// CHANGELOG.md rides along in the APK's assets, for the "what's new" sheet after an update. The copy task fills the folder,
+// and the variant API (the supported way) adds it as an assets directory.
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addStaticSourceDirectory(layout.buildDirectory.dir("generated/changelog").get().asFile.path)
     }
 }
 
