@@ -63,6 +63,8 @@ object UpdateChecker {
 
     /** One request. Stores what it found; [Outcome.NEWER] means [pending] now returns a release. */
     fun check(context: Context): Outcome {
+        // A debug build is a different app signed with a different key: it never offers the release as its own update.
+        if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) return Outcome.CURRENT
         val r = Http.get(LATEST, timeoutMs = 10_000, accept = "application/vnd.github+json")
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (r.networkError) return Outcome.OFFLINE

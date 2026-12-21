@@ -18,6 +18,7 @@ android {
         targetSdk = 36
         versionCode = 3
         versionName = "1.1.1"
+        manifestPlaceholders["appLabel"] = "Microtag"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -59,6 +60,9 @@ android {
             signingConfigs.getByName("releaseKey").takeIf { it.storeFile != null }?.let { signingConfig = it }
         }
         debug {
+            // A debug build installs beside the release one, under its own name.
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "Microtag Debug"
             signingConfig = signingConfigs.getByName("debug")
         }
     }

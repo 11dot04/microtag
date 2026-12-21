@@ -325,9 +325,12 @@ class MicrotagNotificationService : NotificationListenerService() {
         }
     }
 
+    /** This app, and its release or debug twin when both are installed: a chip from one must never be read by the other. */
+    private fun isOurs(pkg: String) = pkg == packageName || pkg == "com.microtag" || pkg == "com.microtag.debug"
+
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         super.onNotificationRemoved(sbn)
-        if (sbn == null || sbn.packageName == packageName) return
+        if (sbn == null || isOurs(sbn.packageName)) return
 
         Interceptions.end(sbn.key)
         Dismissals.unmute(applicationContext, capsuleIdFor(sbn.key))
@@ -362,7 +365,7 @@ class MicrotagNotificationService : NotificationListenerService() {
 
         sweepOrphans(active)
         for (sbn in active) {
-            if (sbn.packageName == packageName || !sbn.isOngoing) continue
+            if (isOurs(sbn.packageName) || !sbn.isOngoing) continue
             try {
                 process(sbn)
             } catch (e: Exception) {
@@ -404,7 +407,7 @@ class MicrotagNotificationService : NotificationListenerService() {
 
     private fun process(sbn: StatusBarNotification) {
         val pkg = sbn.packageName ?: return
-        if (pkg == packageName) return // never react to our own capsules
+        if (isOurs(pkg)) return // never react to our own capsules
         val notif = sbn.notification ?: return
         Interceptions.touch(sbn.key) // still there: keeps its session alive
         val extras = notif.extras ?: return
