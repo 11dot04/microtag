@@ -94,6 +94,7 @@ TAG works without it. With it, TAG can:
 | Notification Listener | Reads notifications so TAG knows what to promote |
 | Post notifications | Shows its chips |
 | Install unknown apps | Only for the in-app updater: lets TAG hand a downloaded release to Android's installer, which still asks you to confirm |
+| Usage access | Optional, for Streaks. Reads only when the apps you picked were open, to learn how long each one needs to finish a streak. Nothing leaves the phone |
 | Promoted notifications | Requests the Live Update treatment on Android 16 |
 | Calendar (read) | Event countdowns |
 | Nearby devices | Reads the Bluetooth device's name |

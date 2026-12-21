@@ -96,4 +96,18 @@ class DoneModel(private val env: StreakBook.Env, private val zoneOffsetMs: Long 
         val kept = (samples(pkg) + behind).takeLast(DoneThreshold.KEEP)
         env.put(key(pkg, "samples"), kept.joinToString(","))
     }
+
+    /**
+     * The person said "done" on a reminder TAG raised: believe them, and learn from the longest session today, which is
+     * evidently long enough. (This is what lowers a threshold that grew too high.)
+     */
+    fun onUserSaysDone(pkg: String, sessions: List<Session>, now: Long) {
+        val day = StreakDays.dayOf(now, zoneOffsetMs)
+        put(pkg, "confirmed", day + 1)
+        val longest = sessions.filter { StreakDays.dayOf(it.startMs, zoneOffsetMs) == day && it.length in 3_000L..DoneThreshold.SAMPLE_MAX_MS }
+            .maxOfOrNull { it.length } ?: return
+        env.put(key(pkg, "samples"), (samples(pkg) + longest).takeLast(DoneThreshold.KEEP).joinToString(","))
+        // A floor raised by an earlier false alarm must not outlast the correction.
+        if (long(pkg, "floor") > longest) put(pkg, "floor", longest)
+    }
 }

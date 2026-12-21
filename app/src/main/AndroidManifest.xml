@@ -182,6 +182,13 @@
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".update.UpdateInstallReceiver" android:exported="false" />
 
+        <!-- Streaks: the evening "not done yet" check and its Done button -->
+        <service
+            android:name=".streaks.StreakNudgeJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name=".streaks.StreakReceiver" android:exported="false" />
+
         <!-- Medication reminders -->
         <receiver android:name=".meds.MedicationReceiver" android:exported="false" />
         <receiver android:name=".meds.MedBootReceiver" android:exported="true">

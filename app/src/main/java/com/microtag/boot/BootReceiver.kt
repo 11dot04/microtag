@@ -30,6 +30,7 @@ class BootReceiver : BroadcastReceiver() {
                 }
                 ShizukuBridge.init(context.applicationContext)
                 com.microtag.update.UpdateJob.sync(context.applicationContext)
+                com.microtag.streaks.StreakNudgeJob.sync(context.applicationContext)
             }
         }
     }

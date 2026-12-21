@@ -157,6 +157,17 @@ class StreakBook(private val env: Env) {
         shown
     }
 
+    /** True when the app itself already counted today (a streak notice came in today). */
+    fun countedToday(pkg: String, nowMs: Long, zoneOffsetMs: Long): Boolean = synchronized(lock) {
+        State.decode(env.get(key(pkg))).lastDay == StreakDays.dayOf(nowMs, zoneOffsetMs)
+    }
+
+    /** A streak worth protecting: one that was counted yesterday or today, and is not zero. */
+    fun alive(pkg: String, nowMs: Long, zoneOffsetMs: Long): Boolean = synchronized(lock) {
+        val s = State.decode(env.get(key(pkg)))
+        s.count > 0 && s.lastDay >= StreakDays.dayOf(nowMs, zoneOffsetMs) - 1
+    }
+
     /** The streak as last seen for [pkg]: its length and best, or null when nothing was seen. */
     fun peek(pkg: String): Pair<Int, Int>? = synchronized(lock) {
         val s = State.decode(env.get(key(pkg)))

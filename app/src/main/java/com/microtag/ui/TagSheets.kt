@@ -248,7 +248,32 @@ fun StreaksSheet(settings: TagSettings, onDismiss: () -> Unit) {
     val apps by rememberLaunchableApps()
     var selected by remember { mutableStateOf(settings.streakApps) }
 
+    val context = LocalContext.current
+    var access by remember { mutableStateOf(com.microtag.streaks.UsageSessions.hasAccess(context)) }
+    // Back from the system's Usage Access page: pick up the answer, and start or stop the evening check.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        access = com.microtag.streaks.UsageSessions.hasAccess(context)
+        com.microtag.streaks.StreakNudgeJob.sync(context)
+    }
+
     TagSheet("Streaks", "pick the apps to watch", onDismiss) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 4.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, TagColors.Outline, RoundedCornerShape(18.dp)).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text("Know when today is done", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TagColors.White))
+                Text(
+                    if (access) "TAG learns how long each app has to be open to finish a streak, and says so in the evening when today is not done."
+                    else "Allow usage access and TAG learns how long each app has to be open to finish a streak. Only the times these apps were open are read, and nothing leaves the phone.",
+                    modifier = Modifier.padding(top = 3.dp),
+                    style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 17.sp, color = TagColors.White.copy(alpha = 0.7f))
+                )
+            }
+            TagChip(if (access) "On" else "Allow", access) {
+                runCatching { context.startActivity(com.microtag.streaks.UsageSessions.settingsIntent(context)) }
+            }
+        }
         if (apps.isEmpty()) {
             Text(
                 "Loading your apps",

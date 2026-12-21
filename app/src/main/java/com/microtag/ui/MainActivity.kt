@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
         // Keep the next medicine alarm set whenever the app is opened (boot and updates also do this on their own).
         MedScheduler.reschedule(applicationContext)
         com.microtag.update.UpdateJob.sync(applicationContext)
+        com.microtag.streaks.StreakNudgeJob.sync(applicationContext)
 
         // Apply saved look-and-feel before the first frame, so there is no lime flash.
         val settings = TagSettings(applicationContext)
