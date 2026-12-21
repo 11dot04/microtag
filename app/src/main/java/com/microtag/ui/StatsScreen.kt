@@ -44,7 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -63,6 +65,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -235,39 +238,35 @@ fun StatsScreen(prefs: MicrotagPrefs, onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth().height(260.dp)
         )
 
-        // Four tiles follow the days picked above; two do not, so they sit apart under their own label.
-        SectionLabel("THE DAYS YOU PICKED")
-        val picked = listOf(
-            Triple("SELECTED", total.toString(), when (selected.size) {
-                1 -> DayLabels[selected.first()]
-                7 -> "EVERY DAY"
-                else -> "${selected.size} DAYS"
-            }),
-            Triple("PEAK HOUR", peakHour?.let { "%02d:00".format(it) } ?: "--", peakHour?.let { "${values[it]} AT PEAK" }),
-            Triple("PROMOTED", rate?.let { "$it%" } ?: "--", "OF NOTIFICATIONS CHECKED"),
-            Triple("BEST DAY", best?.let { "${it.value}" } ?: "--", best?.let {
-                SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(it.key * 86_400_000L)).uppercase()
-            })
-        )
+        // Four numbers as one block: the all-time count is the hero, the streak and the best day stack beside it, and the
+        // promoted rate runs underneath as a meter. Best day and promoted follow the days and range picked above.
+        SectionLabel("THE NUMBERS")
+        val week = List(7) { i -> (todayEpoch - 6 + i) in daysActive }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            for (r in 0 until 2) {
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    for (c in 0 until 2) {
-                        val (caption, value, sub) = picked[r * 2 + c]
-                        StatTile(caption, value, sub, cellShape(r, c, 2, 2), Modifier.weight(1f))
-                    }
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                StatTile(
+                    "ALL TIME", prefs.interceptCount.toString(), "INTERCEPTIONS",
+                    RoundedCornerShape(topStart = 22.dp, topEnd = 6.dp, bottomEnd = 6.dp, bottomStart = 6.dp),
+                    Modifier.weight(1.2f), height = 187.dp, lime = true, valueSize = 52.sp
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    StatTile(
+                        "STREAK", if (streak > 0) "$streak d" else "--", null,
+                        RoundedCornerShape(topStart = 6.dp, topEnd = 22.dp, bottomEnd = 6.dp, bottomStart = 6.dp), Modifier,
+                        foot = { WeekDots(week) }
+                    )
+                    StatTile(
+                        "BEST DAY", best?.let { "${it.value}" } ?: "--",
+                        best?.let { SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(it.key * 86_400_000L)).uppercase() },
+                        RoundedCornerShape(6.dp), Modifier
+                    )
                 }
             }
-        }
-        SectionLabel("ALL DAYS, ALL APPS")
-        val overall = listOf(
-            Triple("STREAK", if (streak > 0) "$streak d" else "--", "IN A ROW"),
-            Triple("ALL TIME", prefs.interceptCount.toString(), "INTERCEPTIONS")
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            overall.forEachIndexed { c, (caption, value, sub) ->
-                StatTile(caption, value, sub, cellShape(0, c, 1, 2), Modifier.weight(1f))
-            }
+            StatTile(
+                "PROMOTED", rate?.let { "$it%" } ?: "--", "OF NOTIFICATIONS CHECKED",
+                RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomEnd = 22.dp, bottomStart = 22.dp), Modifier.fillMaxWidth(),
+                meter = rate
+            )
         }
 
         // The one micrographic on this screen: a ruled caption with live figures, and a row of rings.
@@ -277,7 +276,7 @@ fun StatsScreen(prefs: MicrotagPrefs, onBack: () -> Unit) {
                 "Selected $total | Peak " + (peakHour?.let { "%02dH".format(it) } ?: "--"),
                 Modifier.weight(1f)
             )
-            MicroRings()
+            MicroRings(arrow = false)
         }
         SectionLabel("WEEK AT A GLANCE")
         Text(
@@ -619,47 +618,55 @@ private fun HourChart(values: IntArray, nowHour: Int?, dashFuture: Boolean, modi
     }
 }
 
-/** Corner radius is big only where the tile sits on the outside of the block, tight (6dp) where tiles meet. */
-private fun cellShape(row: Int, col: Int, rows: Int, cols: Int): Shape {
-    val big = CornerSize(22.dp)
-    val small = CornerSize(6.dp)
-    return RoundedCornerShape(
-        topStart = if (row == 0 && col == 0) big else small,
-        topEnd = if (row == 0 && col == cols - 1) big else small,
-        bottomEnd = if (row == rows - 1 && col == cols - 1) big else small,
-        bottomStart = if (row == rows - 1 && col == 0) big else small
-    )
+@Composable
+private fun StatTile(
+    caption: String, value: String, sub: String?, shape: Shape, modifier: Modifier,
+    height: androidx.compose.ui.unit.Dp = 92.dp,      // fixed, so every tile of a size is the same whatever it holds
+    lime: Boolean = false, valueSize: androidx.compose.ui.unit.TextUnit = 28.sp,
+    foot: (@Composable () -> Unit)? = null, meter: Int? = null
+) {
+    val ink = if (lime) TagColors.OnLime else TagColors.White
+    val dim = if (lime) TagColors.OnLime.copy(alpha = 0.7f) else TagColors.Outline
+    val accent = if (lime) TagColors.OnLime else TagColors.AccentText
+    Box(modifier.height(height).clip(shape).background(if (lime) TagColors.Lime else TagColors.Surface)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(caption, style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp, color = dim))
+            FitText(AnnotatedString(value), TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = valueSize, color = ink))
+            if (foot != null) foot() else Text(
+                sub ?: " ", maxLines = 1,
+                style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Medium, fontSize = 10.sp, letterSpacing = 0.8.sp, color = accent)
+            )
+        }
+        if (meter != null) PercentMeter(meter, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 14.dp))
+    }
 }
 
+/** Sixteen bars, filled from the left in proportion to [percent]. */
 @Composable
-private fun StatTile(caption: String, value: String, sub: String?, shape: Shape, modifier: Modifier) {
-    Column(
-        modifier
-            .height(92.dp)          // fixed, so every tile is the same size whatever it holds
-            .clip(shape)
-            .background(TagColors.Surface)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            caption,
-            style = TextStyle(
-                fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 10.sp,
-                letterSpacing = 1.sp, color = TagColors.Outline
-            )
-        )
-        FitText(
-            AnnotatedString(value),
-            TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 28.sp, color = TagColors.White)
-        )
-        Text(
-            sub ?: " ",
-            maxLines = 1,
-            style = TextStyle(
-                fontFamily = TagFonts.mono, fontWeight = FontWeight.Medium, fontSize = 10.sp,
-                letterSpacing = 0.8.sp, color = TagColors.AccentText
-            )
-        )
+private fun PercentMeter(percent: Int, modifier: Modifier) {
+    val on = TagColors.Lime
+    val off = TagColors.Outline.copy(alpha = 0.35f)
+    Canvas(modifier.size(width = 150.dp, height = 36.dp).clearAndSetSemantics { }) {
+        val n = 16
+        val gap = 3.dp.toPx()
+        val w = (size.width - gap * (n - 1)) / n
+        val filled = Math.round(percent.coerceIn(0, 100) / 100f * n)
+        for (i in 0 until n) {
+            val x = i * (w + gap)
+            // Each bar a little taller than the last, so the meter reads as a rising scale.
+            val h = size.height * (0.45f + 0.55f * i / (n - 1))
+            drawRoundRect(if (i < filled) on else off, Offset(x, size.height - h), Size(w, h), CornerRadius(w / 2f))
+        }
+    }
+}
+
+/** The last seven days, today last: a filled square for each day with an interception. */
+@Composable
+private fun WeekDots(days: List<Boolean>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        days.forEach { on ->
+            Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.5.dp)).background(if (on) TagColors.AccentText else TagColors.Outline.copy(alpha = 0.3f)))
+        }
     }
 }
 

@@ -492,10 +492,10 @@ fun MicroLayerCaption(title: String, line: String, modifier: Modifier = Modifier
 
 /** Two interlocking rings, a dotted ring and an arrow in a row. */
 @Composable
-fun MicroRings(modifier: Modifier = Modifier) {
+fun MicroRings(modifier: Modifier = Modifier, arrow: Boolean = true) {
     if (!TagColors.MicroOn) return
     val mark = TagColors.White.copy(alpha = 0.8f)
-    Canvas(modifier.size(width = 84.dp, height = 20.dp).clearAndSetSemantics { }) {
+    Canvas(modifier.size(width = if (arrow) 84.dp else 58.dp, height = 20.dp).clearAndSetSemantics { }) {
         val r = 7.dp.toPx()
         val cy = size.height / 2f
         val st = Stroke(1.3.dp.toPx())
@@ -508,7 +508,7 @@ fun MicroRings(modifier: Modifier = Modifier) {
             drawCircle(mark, 0.9.dp.toPx(), Offset(dc.x + cos(a) * r, dc.y + sin(a) * r))
         }
         // the arrow
-        microGlyph(Micro.ArrowRight, Offset(70.dp.toPx(), cy), 14.dp.toPx(), mark, 1.3.dp.toPx())
+        if (arrow) microGlyph(Micro.ArrowRight, Offset(70.dp.toPx(), cy), 14.dp.toPx(), mark, 1.3.dp.toPx())
     }
 }
 
