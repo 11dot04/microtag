@@ -250,7 +250,7 @@ fun StatsScreen(prefs: MicrotagPrefs, onBack: () -> Unit) {
                 StatTile(
                     "ALL TIME", prefs.interceptCount.toString(), "INTERCEPTIONS",
                     RoundedCornerShape(6.dp),
-                    Modifier.weight(1.2f), height = 187.dp, hero = true
+                    Modifier.weight(1.2f), height = 187.dp, valueSize = 64.sp, hero = true
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     StatTile(
@@ -636,7 +636,7 @@ private fun StatTile(
             val capStyle = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp, color = dim)
             val subStyle = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Medium, fontSize = 10.sp, letterSpacing = 0.8.sp, color = accent)
             if (meter != null) {
-                // The rate: caption and what it is of on one line, the figure, then a lime pill with a knob and a hatched rest.
+                // The rate: caption and what it is of on one line, the figure, then a lime pill with a hatched rest.
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(caption, style = capStyle)
                     Text(sub ?: " ", maxLines = 1, style = subStyle)
@@ -644,11 +644,11 @@ private fun StatTile(
                 FitText(AnnotatedString(value), TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = valueSize, color = ink))
                 RatePill(meter, Modifier.fillMaxWidth().height(30.dp))
             } else if (hero) {
-                // The figure is made of little squares that gather and re-form as it changes, and it stands on its label.
+                // The figure stands on its label, in the dashboard numeral's face, so the eye reads it as the base of the block.
                 Text(caption, style = capStyle)
                 Column {
-                    BlockDigits(value, Modifier.fillMaxWidth(), ink)
-                    Spacer(Modifier.height(10.dp))
+                    FitText(AnnotatedString(value), TextStyle(fontFamily = HeroFace, fontSize = valueSize, color = ink, lineHeight = valueSize, lineHeightStyle = TagLines))
+                    Spacer(Modifier.height(6.dp))
                     Text(sub ?: " ", maxLines = 1, style = subStyle)
                 }
             } else {
@@ -660,9 +660,12 @@ private fun StatTile(
     }
 }
 
+/** The face the dashboard's big numeral is set in. */
+private val HeroFace = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.style))
+
 /**
- * A rate as a lime pill that springs out to its length, with a round glass knob at the end carrying three dots. What is
- * left of the track is hatched, like the band on the hour chart.
+ * A rate as a lime pill that springs out to its length. What is left of the track is hatched, like the band on the hour
+ * chart.
  */
 @Composable
 private fun RatePill(percent: Int, modifier: Modifier) {
@@ -672,21 +675,15 @@ private fun RatePill(percent: Int, modifier: Modifier) {
         val w = size.width
         val h = size.height
         val full = CornerRadius(h / 2f)
-        val knobR = h / 2f + 3.dp.toPx()
         // The track: dark, with diagonal hatching.
         drawRoundRect(TagColors.Black, Offset.Zero, Size(w, h), full)
         clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, full)) }) {
             var x = -h
             while (x < w) { drawLine(TagColors.Outline.copy(alpha = 0.4f), Offset(x, h), Offset(x + h, 0f), 1.5.dp.toPx()); x += 7.dp.toPx() }
-            // The filled part, with room for the knob at its end.
+            // The filled part, never shorter than the pill is tall.
             val end = (w * grow.value).coerceIn(h, w)
             drawRoundRect(TagColors.Lime, Offset.Zero, Size(end, h), full)
         }
-        val kx = (w * grow.value).coerceIn(knobR, w - knobR)
-        val c = Offset(kx - 3.dp.toPx(), h / 2f)
-        drawCircle(TagColors.White.copy(alpha = 0.92f), knobR, c)
-        drawCircle(TagColors.Black.copy(alpha = 0.18f), knobR, c, style = Stroke(1.dp.toPx()))
-        for (i in -1..1) drawCircle(TagColors.Black.copy(alpha = 0.7f), 1.8.dp.toPx(), Offset(c.x + i * 5.5.dp.toPx(), c.y))
     }
 }
 

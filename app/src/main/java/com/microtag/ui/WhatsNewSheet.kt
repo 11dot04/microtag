@@ -48,7 +48,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -138,12 +142,21 @@ fun WhatsNewSheet(settings: TagSettings, sections: List<WhatsNew.Section>, onDis
                     ) {
                         Column(Modifier.padding(horizontal = 24.dp)) {
                             Box(Modifier.fillMaxWidth().height(notchH), contentAlignment = if (right) Alignment.CenterStart else Alignment.CenterEnd) {
-                                TagLabel("What's new", null, TagColors.White, size = if (narrow) 24.sp else 30.sp, align = if (right) TextAlign.Start else TextAlign.End)
+                                // The word is "diff", in Montserrat Medium drawn as an outline, like the GitHub button beside it.
+                                val size = if (narrow) 36.sp else 46.sp
+                                Text(
+                                    "D!FF",
+                                    style = TextStyle(
+                                        fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size,
+                                        color = TagColors.White, drawStyle = Stroke(width = 3f, join = StrokeJoin.Round)
+                                    ),
+                                    modifier = Modifier.semantics { contentDescription = "What's new" }
+                                )
                             }
                             Box(Modifier.weight(1f, fill = false)) {
                                 LazyColumn(
                                     verticalArrangement = Arrangement.spacedBy(14.dp),
-                                    contentPadding = PaddingValues(top = 14.dp, bottom = 30.dp)
+                                    contentPadding = PaddingValues(top = 22.dp, bottom = 30.dp)
                                 ) {
                                     sections.forEachIndexed { i, sec ->
                                         if (sections.size > 1) item(key = "h${sec.version}") {
