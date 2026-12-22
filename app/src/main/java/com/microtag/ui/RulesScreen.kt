@@ -786,7 +786,7 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
         }
         FormField(name, { name = it }, "A name, like “Food order”")
 
-        StepHeader("01", "Stages", if (stages.isEmpty()) "tap them in the order they arrive" else "${stages.size} of ${Sequence.MAX_STAGES}")
+        StepHeader("01", "Stages", if (stages.isEmpty()) "in order" else "${stages.size} of ${Sequence.MAX_STAGES}")
         if (logged.isEmpty()) {
             FormCaption(if (com.microtag.core.MicrotagLog.enabled) "Nothing from this app is in the log yet. Place an order, then come back, or add stages by hand." else "Logging is off, so there is nothing to pick from. Turn it on in Logs, or add stages by hand.")
         } else {
@@ -805,7 +805,7 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
         FormButton("Add a stage by hand", { if (stages.size < Sequence.MAX_STAGES) stages.add(StageDraft("", "")) }, filled = false)
 
         if (stages.isNotEmpty()) {
-            StepHeader("02", "Name them", "the phrase is what the stage looks for")
+            StepHeader("02", "Name them", "names and words")
             stages.forEachIndexed { i, st ->
                 FormPlate {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -820,7 +820,7 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
                 }
             }
 
-            StepHeader("03", "Replay", "what the logged ones would do")
+            StepHeader("03", "Replay", "dry run")
             val rx = stages.map { SafeRegex.compile(it.regex, true).getOrNull() }
             var st = Sequence.State.NONE
             var t = 0L

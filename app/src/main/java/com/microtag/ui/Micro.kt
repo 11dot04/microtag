@@ -478,13 +478,15 @@ private fun MicroLabelsSameSize(lines: List<String>, fitAgainst: List<String> = 
 
 /** A hairline, a bold title and one line of figures underneath. */
 @Composable
-fun MicroLayerCaption(title: String, line: String, modifier: Modifier = Modifier) {
+fun MicroLayerCaption(title: String, line: String, modifier: Modifier = Modifier, rule: Boolean = true) {
     if (!TagColors.MicroOn) return
     Column(modifier.clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(1.dp)) {
-            drawLine(TagColors.Outline.copy(alpha = 0.6f), Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
+        if (rule) {
+            Canvas(Modifier.fillMaxWidth().height(1.dp)) {
+                drawLine(TagColors.Outline.copy(alpha = 0.6f), Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
+            }
+            Spacer(Modifier.height(3.dp))
         }
-        Spacer(Modifier.height(3.dp))
         MicroLabel(title, color = TagColors.White, bold = true, wrap = false)
         MicroLabel(line, wrap = false)
     }

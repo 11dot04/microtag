@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -83,7 +84,9 @@ import java.util.TimeZone
 import com.microtag.core.MicrotagLog
 import com.microtag.core.Interceptions
 import com.microtag.core.MicrotagPrefs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import java.util.Calendar
 import kotlin.math.max
 import kotlin.math.min
@@ -246,13 +249,13 @@ fun StatsScreen(prefs: MicrotagPrefs, onBack: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 StatTile(
                     "ALL TIME", prefs.interceptCount.toString(), "INTERCEPTIONS",
-                    RoundedCornerShape(topStart = 22.dp, topEnd = 6.dp, bottomEnd = 6.dp, bottomStart = 6.dp),
-                    Modifier.weight(1.2f), height = 187.dp, lime = true, valueSize = 52.sp
+                    RoundedCornerShape(6.dp),
+                    Modifier.weight(1.2f), height = 187.dp, hero = true
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     StatTile(
                         "STREAK", if (streak > 0) "$streak d" else "--", null,
-                        RoundedCornerShape(topStart = 6.dp, topEnd = 22.dp, bottomEnd = 6.dp, bottomStart = 6.dp), Modifier,
+                        RoundedCornerShape(6.dp), Modifier,
                         foot = { WeekDots(week) }
                     )
                     StatTile(
@@ -264,7 +267,7 @@ fun StatsScreen(prefs: MicrotagPrefs, onBack: () -> Unit) {
             }
             StatTile(
                 "PROMOTED", rate?.let { "$it%" } ?: "--", "OF NOTIFICATIONS CHECKED",
-                RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomEnd = 22.dp, bottomStart = 22.dp), Modifier.fillMaxWidth(),
+                RoundedCornerShape(6.dp), Modifier.fillMaxWidth(), height = 112.dp,
                 meter = rate
             )
         }
@@ -274,7 +277,7 @@ fun StatsScreen(prefs: MicrotagPrefs, onBack: () -> Unit) {
             MicroLayerCaption(
                 "Listener — Active",
                 "Selected $total | Peak " + (peakHour?.let { "%02dH".format(it) } ?: "--"),
-                Modifier.weight(1f)
+                Modifier.weight(1f), rule = false
             )
             MicroRings(arrow = false)
         }
@@ -622,7 +625,7 @@ private fun HourChart(values: IntArray, nowHour: Int?, dashFuture: Boolean, modi
 private fun StatTile(
     caption: String, value: String, sub: String?, shape: Shape, modifier: Modifier,
     height: androidx.compose.ui.unit.Dp = 92.dp,      // fixed, so every tile of a size is the same whatever it holds
-    lime: Boolean = false, valueSize: androidx.compose.ui.unit.TextUnit = 28.sp,
+    lime: Boolean = false, valueSize: androidx.compose.ui.unit.TextUnit = 28.sp, hero: Boolean = false,
     foot: (@Composable () -> Unit)? = null, meter: Int? = null
 ) {
     val ink = if (lime) TagColors.OnLime else TagColors.White
@@ -630,33 +633,60 @@ private fun StatTile(
     val accent = if (lime) TagColors.OnLime else TagColors.AccentText
     Box(modifier.height(height).clip(shape).background(if (lime) TagColors.Lime else TagColors.Surface)) {
         Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text(caption, style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp, color = dim))
-            FitText(AnnotatedString(value), TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = valueSize, color = ink))
-            if (foot != null) foot() else Text(
-                sub ?: " ", maxLines = 1,
-                style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Medium, fontSize = 10.sp, letterSpacing = 0.8.sp, color = accent)
-            )
+            val capStyle = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp, color = dim)
+            val subStyle = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Medium, fontSize = 10.sp, letterSpacing = 0.8.sp, color = accent)
+            if (meter != null) {
+                // The rate: caption and what it is of on one line, the figure, then a lime pill with a knob and a hatched rest.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(caption, style = capStyle)
+                    Text(sub ?: " ", maxLines = 1, style = subStyle)
+                }
+                FitText(AnnotatedString(value), TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = valueSize, color = ink))
+                RatePill(meter, Modifier.fillMaxWidth().height(30.dp))
+            } else if (hero) {
+                // The figure is made of little squares that gather and re-form as it changes, and it stands on its label.
+                Text(caption, style = capStyle)
+                Column {
+                    BlockDigits(value, Modifier.fillMaxWidth(), ink)
+                    Spacer(Modifier.height(10.dp))
+                    Text(sub ?: " ", maxLines = 1, style = subStyle)
+                }
+            } else {
+                Text(caption, style = capStyle)
+                FitText(AnnotatedString(value), TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = valueSize, color = ink))
+                if (foot != null) foot() else Text(sub ?: " ", maxLines = 1, style = subStyle)
+            }
         }
-        if (meter != null) PercentMeter(meter, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 14.dp))
     }
 }
 
-/** Sixteen bars, filled from the left in proportion to [percent]. */
+/**
+ * A rate as a lime pill that springs out to its length, with a round glass knob at the end carrying three dots. What is
+ * left of the track is hatched, like the band on the hour chart.
+ */
 @Composable
-private fun PercentMeter(percent: Int, modifier: Modifier) {
-    val on = TagColors.Lime
-    val off = TagColors.Outline.copy(alpha = 0.35f)
-    Canvas(modifier.size(width = 150.dp, height = 36.dp).clearAndSetSemantics { }) {
-        val n = 16
-        val gap = 3.dp.toPx()
-        val w = (size.width - gap * (n - 1)) / n
-        val filled = Math.round(percent.coerceIn(0, 100) / 100f * n)
-        for (i in 0 until n) {
-            val x = i * (w + gap)
-            // Each bar a little taller than the last, so the meter reads as a rising scale.
-            val h = size.height * (0.45f + 0.55f * i / (n - 1))
-            drawRoundRect(if (i < filled) on else off, Offset(x, size.height - h), Size(w, h), CornerRadius(w / 2f))
+private fun RatePill(percent: Int, modifier: Modifier) {
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(percent) { grow.animateTo(percent.coerceIn(0, 100) / 100f, spring(dampingRatio = 0.7f, stiffness = 140f)) }
+    Canvas(modifier.clearAndSetSemantics { }) {
+        val w = size.width
+        val h = size.height
+        val full = CornerRadius(h / 2f)
+        val knobR = h / 2f + 3.dp.toPx()
+        // The track: dark, with diagonal hatching.
+        drawRoundRect(TagColors.Black, Offset.Zero, Size(w, h), full)
+        clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, full)) }) {
+            var x = -h
+            while (x < w) { drawLine(TagColors.Outline.copy(alpha = 0.4f), Offset(x, h), Offset(x + h, 0f), 1.5.dp.toPx()); x += 7.dp.toPx() }
+            // The filled part, with room for the knob at its end.
+            val end = (w * grow.value).coerceIn(h, w)
+            drawRoundRect(TagColors.Lime, Offset.Zero, Size(end, h), full)
         }
+        val kx = (w * grow.value).coerceIn(knobR, w - knobR)
+        val c = Offset(kx - 3.dp.toPx(), h / 2f)
+        drawCircle(TagColors.White.copy(alpha = 0.92f), knobR, c)
+        drawCircle(TagColors.Black.copy(alpha = 0.18f), knobR, c, style = Stroke(1.dp.toPx()))
+        for (i in -1..1) drawCircle(TagColors.Black.copy(alpha = 0.7f), 1.8.dp.toPx(), Offset(c.x + i * 5.5.dp.toPx(), c.y))
     }
 }
 
@@ -779,30 +809,115 @@ private fun TimeOfDay(values: IntArray) {
     }
 }
 
+/**
+ * What the interceptions were, as a ring of rounded segments: the top four types and the rest together. The segments
+ * spring out when it opens; tap one, or its row, and it swells and the others dim while the middle names it.
+ */
 @Composable
 private fun ByType(sessions: List<Session>) {
+    val view = LocalView.current
     val rows = remember(sessions) {
-        sessions.groupingBy { it.path }.eachCount().toList().sortedByDescending { it.second }.take(5)
+        val all = sessions.groupingBy { it.path }.eachCount().toList().sortedByDescending { it.second }
+        val top = all.take(4).map { (path, n) ->
+            path.replace('_', ' ').replace('-', ' ').replaceFirstChar { it.uppercase() } to n
+        }
+        val rest = all.drop(4).sumOf { it.second }
+        if (rest > 0) top + ("Other" to rest) else top
     }
     if (rows.isEmpty()) return
-    val maxN = rows.maxOf { it.second }
+    val total = rows.sumOf { it.second }
+    val palette = listOf(TagColors.Lime, TagColors.White, TagColors.Outline, TagColors.Dim, TagColors.Dim.copy(alpha = 0.55f))
+    var selected by remember(rows) { mutableIntStateOf(-1) }
+    val reveal = remember(rows.size) { List(rows.size) { Animatable(0f) } }
+    val pick = remember(rows.size) { List(rows.size) { Animatable(0f) } }
+    LaunchedEffect(rows) {
+        reveal.forEachIndexed { i, a -> launch { delay(i * 70L); a.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 90f)) } }
+    }
+    LaunchedEffect(selected) {
+        pick.forEachIndexed { i, a -> launch { a.animateTo(if (i == selected) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 280f)) } }
+    }
+    fun choose(i: Int) { selected = if (selected == i) -1 else i; view.tick(Tick.Detent) }
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionLabel("BY TYPE")
-        rows.forEach { (path, n) ->
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        path.replace('_', ' ').replace('-', ' ').replaceFirstChar { it.uppercase() },
-                        maxLines = 1, modifier = Modifier.weight(1f),
-                        style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = TagColors.White)
-                    )
-                    Text(
-                        n.toString(),
-                        style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.White)
-                    )
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(TagColors.Surface).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(Modifier.size(148.dp), contentAlignment = Alignment.Center) {
+                Canvas(
+                    Modifier.fillMaxSize().pointerInput(rows) {
+                        detectTapGestures { p ->
+                            val c = Offset(size.width / 2f, size.height / 2f)
+                            val dx = p.x - c.x
+                            val dy = p.y - c.y
+                            val dist = kotlin.math.hypot(dx, dy)
+                            val ring = size.width / 2f - 14.dp.toPx()
+                            if (dist < ring - 26.dp.toPx() || dist > ring + 26.dp.toPx()) { if (selected != -1) choose(selected); return@detectTapGestures }
+                            var deg = Math.toDegrees(kotlin.math.atan2(dy, dx).toDouble()).toFloat() + 90f
+                            if (deg < 0f) deg += 360f
+                            var from = 0f
+                            rows.forEachIndexed { i, r ->
+                                val sweep = r.second / total.toFloat() * 360f
+                                if (deg >= from && deg < from + sweep) choose(i)
+                                from += sweep
+                            }
+                        }
+                    }
+                ) {
+                    val base = 15.dp.toPx()
+                    val radius = size.width / 2f - 14.dp.toPx()
+                    val anySel = pick.maxOf { it.value }
+                    var start = -90f
+                    rows.forEachIndexed { i, r ->
+                        val share = r.second / total.toFloat() * 360f
+                        val sel = pick[i].value
+                        val stroke = base + 6.dp.toPx() * sel
+                        val rad = radius + 3.dp.toPx() * sel
+                        val color = palette[i % palette.size].copy(alpha = 1f - 0.6f * anySel * (1f - sel))
+                        if (rows.size == 1) {
+                            drawArc(color, -90f, 360f * reveal[i].value, false, Offset(size.width / 2f - rad, size.height / 2f - rad), Size(rad * 2, rad * 2), style = Stroke(stroke))
+                        } else {
+                            // A round cap pokes out half the stroke past each end; trim that and a hair more for the gap.
+                            val trim = Math.toDegrees((stroke / 2f / rad).toDouble()).toFloat() + 2.5f
+                            val sweep = max(0.1f, share - 2f * trim) * reveal[i].value
+                            drawArc(
+                                color, start + trim, sweep, false,
+                                Offset(size.width / 2f - rad, size.height / 2f - rad), Size(rad * 2, rad * 2),
+                                style = Stroke(stroke, cap = StrokeCap.Round)
+                            )
+                        }
+                        start += share
+                    }
                 }
-                Spacer(Modifier.height(5.dp))
-                Box(Modifier.fillMaxWidth(n / maxN.toFloat()).height(4.dp).clip(CircleShape).background(TagColors.White))
+                androidx.compose.animation.Crossfade(selected, label = "typeCentre") { i ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val n = if (i in rows.indices) rows[i].second else total
+                        Text(
+                            n.toString(),
+                            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 26.sp, color = TagColors.White)
+                        )
+                        Text(
+                            if (i in rows.indices) "${(rows[i].second * 100f / total).roundToInt()}%" else "TOTAL",
+                            style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp, color = TagColors.Outline)
+                        )
+                    }
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                rows.forEachIndexed { i, (name, n) ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).clickable { choose(i) },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(palette[i % palette.size]))
+                        Text(
+                            name, maxLines = 1, modifier = Modifier.weight(1f),
+                            style = TextStyle(fontFamily = Montserrat, fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp, color = TagColors.White)
+                        )
+                        Text(n.toString(), style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TagColors.Outline))
+                    }
+                }
             }
         }
     }

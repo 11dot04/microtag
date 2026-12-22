@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -47,6 +48,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -82,8 +84,9 @@ fun previewSections(context: Context): List<WhatsNew.Section> {
 }
 
 /**
- * What changed since the last version the person saw. The sheet's bottom corner (on the side of the hand that holds the
- * phone) is cut away, and two round buttons sit in the cut: the release page on GitHub, and a tick that closes it.
+ * What changed since the last version the person saw. The sheet's top corner (on the side of the hand that holds the
+ * phone) is cut away, and two round buttons hang in the cut: the release page on GitHub, and a tick that closes it. The
+ * title sits in the room the cut leaves beside them, and the list scrolls underneath.
  */
 @Composable
 fun WhatsNewSheet(settings: TagSettings, sections: List<WhatsNew.Section>, onDismiss: () -> Unit) {
@@ -111,9 +114,9 @@ fun WhatsNewSheet(settings: TagSettings, sections: List<WhatsNew.Section>, onDis
         val maxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.8f
         val button = 54.dp
         val pad = 10.dp
-        val notchW = button * 2 + pad * 3
-        val notchH = button + pad * 2
-        val shape = remember(right) { CornerNotchShape(right, 32.dp, notchW, notchH) }
+        val notchH = button + pad          // the buttons hang from the card's top edge, with a gap beneath them
+        val narrow = LocalConfiguration.current.screenWidthDp < 360
+        val shape = remember(right) { CornerNotchShape(right, 32.dp, button, pad) }
 
         Box(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
@@ -133,13 +136,14 @@ fun WhatsNewSheet(settings: TagSettings, sections: List<WhatsNew.Section>, onDis
                         Modifier.fillMaxWidth().heightIn(max = maxHeight)
                             .clip(shape).background(TagColors.Black).border(2.dp, TagColors.Outline, shape)
                     ) {
-                        Column(Modifier.padding(horizontal = 24.dp).padding(top = 26.dp)) {
-                            TagLabel("What's new", "in $current", TagColors.White, size = 30.sp)
-                            Spacer(Modifier.height(14.dp))
+                        Column(Modifier.padding(horizontal = 24.dp)) {
+                            Box(Modifier.fillMaxWidth().height(notchH), contentAlignment = if (right) Alignment.CenterStart else Alignment.CenterEnd) {
+                                TagLabel("What's new", null, TagColors.White, size = if (narrow) 24.sp else 30.sp, align = if (right) TextAlign.Start else TextAlign.End)
+                            }
                             Box(Modifier.weight(1f, fill = false)) {
                                 LazyColumn(
                                     verticalArrangement = Arrangement.spacedBy(14.dp),
-                                    contentPadding = PaddingValues(top = 10.dp, bottom = notchH + 24.dp)
+                                    contentPadding = PaddingValues(top = 14.dp, bottom = 30.dp)
                                 ) {
                                     sections.forEachIndexed { i, sec ->
                                         if (sections.size > 1) item(key = "h${sec.version}") {
@@ -153,9 +157,9 @@ fun WhatsNewSheet(settings: TagSettings, sections: List<WhatsNew.Section>, onDis
                             }
                         }
                     }
-                    // The two buttons live in the cut-away corner, outside the card.
+                    // The two buttons live in the cut-away corner, outside the card; the outer one is flush with the card's edge.
                     Row(
-                        Modifier.align(if (right) Alignment.BottomEnd else Alignment.BottomStart).padding(pad),
+                        Modifier.align(if (right) Alignment.TopEnd else Alignment.TopStart),
                         horizontalArrangement = Arrangement.spacedBy(pad)
                     ) {
                         RoundButton(button, filled = false, onClick = {
@@ -192,39 +196,53 @@ private fun RoundButton(size: Dp, filled: Boolean, onClick: () -> Unit, content:
 }
 
 /**
- * A rounded card with one bottom corner cut away as a rectangle ([notchW] x [notchH]), every corner softened: the outer
- * ones with [radius], the edges of the cut with a smaller one. [right] picks the corner.
+ * A rounded card with one top corner cut away around two round buttons that hang from its top edge. Drawn here for the
+ * right-hand version, upside down: a flat floor runs in from the right edge under both buttons, curves round the near
+ * one on an arc concentric with it ([gap] outside the button), and climbs away on a 60° slant, tangent to that arc, to
+ * the top edge. The outer button is flush with the card's right edge. Every other corner is softened. [right] picks the
+ * corner; the left one is the mirror image.
  */
 private class CornerNotchShape(
-    private val right: Boolean, private val radius: Dp, private val notchW: Dp, private val notchH: Dp
+    private val right: Boolean, private val radius: Dp, private val button: Dp, private val gap: Dp
 ) : Shape {
     override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val w = size.width
         val h = size.height
         val r = with(density) { radius.toPx() }
-        val nw = with(density) { notchW.toPx() }.coerceAtMost(w / 2f)
-        val nh = with(density) { notchH.toPx() }.coerceAtMost(h / 2f)
+        val d = with(density) { button.toPx() }
+        val g = with(density) { gap.toPx() }
+        val arcR = d / 2f + g                      // concentric with the near button
+        val cx = w - d - g - d / 2f                // centre of the near button; the far one sits at its right, flush with the edge
+        val cy = h - d / 2f                        // built with the buttons standing on the bottom; flipped at the end
+        val roofY = cy - arcR
+        val tx = cx - arcR * kotlin.math.cos(Math.toRadians(30.0)).toFloat()   // where the slant leaves the arc, at 210°
+        val ty = cy - arcR * 0.5f
+        val ax = tx - (h - ty) / kotlin.math.sqrt(3f)                          // where the slant (60° from flat) meets the edge
         val ri = with(density) { 18.dp.toPx() }
-        // Corners clockwise from the top left, for the notch at the bottom right; the left-hand version mirrors x.
-        val pts = listOf(
-            Offset(0f, 0f) to r, Offset(w, 0f) to r, Offset(w, h - nh) to ri,
-            Offset(w - nw, h - nh) to ri, Offset(w - nw, h) to ri, Offset(0f, h) to r
-        ).map { (o, rad) -> Offset(if (right) o.x else w - o.x, o.y) to rad }
+        val ka = with(density) { 10.dp.toPx() }
+
         val path = Path()
-        val n = pts.size
-        for (i in 0 until n) {
-            val (p, rad) = pts[i]
-            val prev = pts[(i + n - 1) % n].first
-            val next = pts[(i + 1) % n].first
-            val l1 = kotlin.math.hypot(prev.x - p.x, prev.y - p.y)
-            val l2 = kotlin.math.hypot(next.x - p.x, next.y - p.y)
-            val k = minOf(rad, l1 / 2f, l2 / 2f)
-            val a = Offset(p.x + (prev.x - p.x) / l1 * k, p.y + (prev.y - p.y) / l1 * k)
-            val b = Offset(p.x + (next.x - p.x) / l2 * k, p.y + (next.y - p.y) / l2 * k)
-            if (i == 0) path.moveTo(a.x, a.y) else path.lineTo(a.x, a.y)
-            path.quadraticBezierTo(p.x, p.y, b.x, b.y)
+        // Rounds the corner at (px, py) between the points before and after it.
+        fun corner(px: Float, py: Float, bx: Float, by: Float, nx: Float, ny: Float, rad: Float, first: Boolean) {
+            val l1 = kotlin.math.hypot(bx - px, by - py)
+            val l2 = kotlin.math.hypot(nx - px, ny - py)
+            val kk = minOf(rad, l1 / 2f, l2 / 2f)
+            val sx = px + (bx - px) / l1 * kk
+            val sy = py + (by - py) / l1 * kk
+            if (first) path.moveTo(sx, sy) else path.lineTo(sx, sy)
+            path.quadraticBezierTo(px, py, px + (nx - px) / l2 * kk, py + (ny - py) / l2 * kk)
         }
+        corner(0f, 0f, 0f, h, w, 0f, r, first = true)
+        corner(w, 0f, 0f, 0f, w, roofY, r, first = false)
+        corner(w, roofY, w, 0f, cx, roofY, ri, first = false)
+        path.lineTo(cx, roofY)
+        // Round the near button, from its top round to the up-left point (anticlockwise on screen).
+        path.arcTo(androidx.compose.ui.geometry.Rect(cx - arcR, cy - arcR, cx + arcR, cy + arcR), 270f, -60f, false)
+        corner(ax, h, tx, ty, 0f, h, ka, first = false)
+        corner(0f, h, ax, h, 0f, 0f, r, first = false)
         path.close()
+        // Turn it over (the cut hangs from the top) and, for the left hand, mirror it.
+        path.transform(Matrix().apply { translate(if (right) 0f else w, h); scale(if (right) 1f else -1f, -1f) })
         return Outline.Generic(path)
     }
 }
