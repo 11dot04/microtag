@@ -5,12 +5,13 @@
 - **Sequences.** A new kind of rule in the Rules builder: tap an app's logged notifications in the order they arrive (placed, preparing, out for delivery, arrived) and they become one progress chip that only moves forward, with a bar split into your stages and the minutes left when the app says them. A replay shows what your logged notifications would have done before you save.
 - **Streaks know when today is done.** Allow usage access from the Streaks sheet and TAG learns how long each streak app has to be open to finish a streak. In the evening, if a streak you still have has not been done, one chip says so, with a Done button for when TAG got it wrong. It only reads when the apps you picked were open, and nothing leaves the phone.
 - **Streak freeze reminders.** A notice like "A streak freeze saved your streak. Practice today to keep it going" now shows as a reminder for today, not as a plain freeze.
-- **Stats, redone.** The numbers sit in one block of grey tiles. The promoted rate is a lime pill that springs out, and By Type is a ring of rounded segments you can tap.
+- **Stats, redone.** The numbers sit in one block of rounded grey tiles. The promoted rate is a lime pill that springs out, and By Type is a ring of rounded segments you can tap.
 - **What's new after an update.** The first time you open TAG after updating, a sheet lists what changed since the version you last had, with a button to the release page on GitHub and a tick to close it, hung from the corner beside the title.
 - **No stale chips after a restart.** When Android restarts TAG, it no longer lifts notifications that were already sitting in the shade; they were handled the first time.
 - **Crash reports are not songs.** A notification that just says an app crashed is no longer read as a track from Now Playing or Ambient Music Mod.
 - **Even filter chips.** The All apps chip is as tall as the app chips.
-- **Streak status.** The Streaks sheet has a Status button: for each app, the streak, today's recorded sessions, how long it has to be open to count and how that was learned, and a button to forget it.
+- **Streaks has its own screen.** Open it from the Streaks tile. It shows the usage access switch, then a card for each app you watch: the streak, today's recorded sessions, how long it has to be open to count and how that was learned, with buttons to forget it or stop watching. Adding apps is a folded list with search.
+- **Music only when the song changes.** Pausing, resuming or a player re-posting its controls no longer lifts the same song again.
 - **Staying alive.** Settings shows whether TAG is allowed unrestricted battery, and opens the system page to change it.
 - **Smoother sheets.** The notch at the bottom of the sheets has rounded corners now.
 - **OPEN on long labels.** The OPEN button on a Wikipedia disambiguation card is no longer clipped.

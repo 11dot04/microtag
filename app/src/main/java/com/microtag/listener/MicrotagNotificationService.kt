@@ -73,6 +73,9 @@ class MicrotagNotificationService : NotificationListenerService() {
 
     // sbn.key -> signature of what we last showed (skip identical re-posts)
     private val lastShown = ConcurrentHashMap<String, String>()
+    // package -> the track last lifted, kept when the player's notification goes away. Pausing, resuming or a player
+    // re-posting its controls must not lift the same song again; only a different one does.
+    private val lastTrack = ConcurrentHashMap<String, String>()
     // sbn.key -> last title/content we showed, and when we last posted (for throttling)
     private val lastContent = ConcurrentHashMap<String, String>()
     private val lastShownAt = ConcurrentHashMap<String, Long>()
@@ -594,6 +597,15 @@ class MicrotagNotificationService : NotificationListenerService() {
             if ((parsed.timeoutSeconds == 0 || parsed.progress != null) && Dismissals.isMuted(applicationContext, id)) {
                 logDecision(sbn, "PARSER", Decision.SKIPPED, "you dismissed this one", parsed.pillText, parsed.iconName)
                 return
+            }
+
+            if (routedTile == TagKeys.SONG_NEXT) {
+                val track = "${parsed.title}|${parsed.content}"
+                if (lastTrack[pkg] == track) {
+                    logDecision(sbn, "PARSER", Decision.UNCHANGED, "same track (paused, resumed or controls re-posted)", parsed.pillText, parsed.iconName)
+                    return
+                }
+                lastTrack[pkg] = track
             }
 
             // A pill/icon change posts immediately. Title/content-only changes (e.g. Strava's

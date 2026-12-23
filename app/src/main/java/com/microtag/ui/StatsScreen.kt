@@ -249,25 +249,25 @@ fun StatsScreen(prefs: MicrotagPrefs, onBack: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 StatTile(
                     "ALL TIME", prefs.interceptCount.toString(), "INTERCEPTIONS",
-                    RoundedCornerShape(6.dp),
+                    RoundedCornerShape(12.dp),
                     Modifier.weight(1.2f), height = 187.dp, valueSize = 64.sp, hero = true
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     StatTile(
                         "STREAK", if (streak > 0) "$streak d" else "--", null,
-                        RoundedCornerShape(6.dp), Modifier,
+                        RoundedCornerShape(12.dp), Modifier,
                         foot = { WeekDots(week) }
                     )
                     StatTile(
                         "BEST DAY", best?.let { "${it.value}" } ?: "--",
                         best?.let { SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(it.key * 86_400_000L)).uppercase() },
-                        RoundedCornerShape(6.dp), Modifier
+                        RoundedCornerShape(12.dp), Modifier
                     )
                 }
             }
             StatTile(
                 "PROMOTED", rate?.let { "$it%" } ?: "--", "OF NOTIFICATIONS CHECKED",
-                RoundedCornerShape(6.dp), Modifier.fillMaxWidth(), height = 112.dp,
+                RoundedCornerShape(12.dp), Modifier.fillMaxWidth(), height = 112.dp,
                 meter = rate
             )
         }
@@ -644,10 +644,10 @@ private fun StatTile(
                 FitText(AnnotatedString(value), TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = valueSize, color = ink))
                 RatePill(meter, Modifier.fillMaxWidth().height(30.dp))
             } else if (hero) {
-                // The figure stands on its label, in the dashboard numeral's face, so the eye reads it as the base of the block.
+                // The figure stands on its label, in the same face as the other figures, so the eye reads it as the base of the block.
                 Text(caption, style = capStyle)
                 Column {
-                    FitText(AnnotatedString(value), TextStyle(fontFamily = HeroFace, fontSize = valueSize, color = ink, lineHeight = valueSize, lineHeightStyle = TagLines))
+                    FitText(AnnotatedString(value), TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = valueSize, color = ink, lineHeight = valueSize, lineHeightStyle = TagLines))
                     Spacer(Modifier.height(6.dp))
                     Text(sub ?: " ", maxLines = 1, style = subStyle)
                 }
@@ -659,9 +659,6 @@ private fun StatTile(
         }
     }
 }
-
-/** The face the dashboard's big numeral is set in. */
-private val HeroFace = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.style))
 
 /**
  * A rate as a lime pill that springs out to its length. What is left of the track is hatched, like the band on the hour
@@ -838,7 +835,7 @@ private fun ByType(sessions: List<Session>) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionLabel("BY TYPE")
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(TagColors.Surface).padding(14.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(TagColors.Surface).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Box(Modifier.size(148.dp), contentAlignment = Alignment.Center) {

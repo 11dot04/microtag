@@ -221,10 +221,10 @@ private fun TagChip(text: String, selected: Boolean, onClick: () -> Unit) {
 // STREAKS: which apps to watch
 // ==========================================================
 
-private class AppEntry(val label: String, val pkg: String, val icon: ImageBitmap)
+internal class AppEntry(val label: String, val pkg: String, val icon: ImageBitmap)
 
 @Composable
-private fun rememberLaunchableApps(): State<List<AppEntry>> {
+internal fun rememberLaunchableApps(): State<List<AppEntry>> {
     val ctx = LocalContext.current
     return produceState<List<AppEntry>>(emptyList()) {
         value = withContext(Dispatchers.Default) {
@@ -241,154 +241,6 @@ private fun rememberLaunchableApps(): State<List<AppEntry>> {
                 }
                 .distinctBy { it.pkg }
                 .sortedBy { it.label.lowercase() }
-        }
-    }
-}
-
-@Composable
-fun StreaksSheet(settings: TagSettings, onDismiss: () -> Unit) {
-    val apps by rememberLaunchableApps()
-    var selected by remember { mutableStateOf(settings.streakApps) }
-    var showStatus by remember { mutableStateOf(false) }
-
-    val context = LocalContext.current
-    var access by remember { mutableStateOf(com.microtag.streaks.UsageSessions.hasAccess(context)) }
-    // Back from the system's Usage Access page: pick up the answer, and start or stop the evening check.
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-        access = com.microtag.streaks.UsageSessions.hasAccess(context)
-        com.microtag.streaks.StreakNudgeJob.sync(context)
-    }
-
-    TagSheet("Streaks", "pick the apps to watch", onDismiss) {
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 4.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, TagColors.Outline, RoundedCornerShape(18.dp)).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text("Know when today is done", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TagColors.White))
-                Text(
-                    if (access) "TAG learns how long each app has to be open to finish a streak, and says so in the evening when today is not done."
-                    else "Allow usage access and TAG learns how long each app has to be open to finish a streak. Only the times these apps were open are read, and nothing leaves the phone.",
-                    modifier = Modifier.padding(top = 3.dp),
-                    style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 17.sp, color = TagColors.White.copy(alpha = 0.7f))
-                )
-            }
-            TagChip(if (access) "On" else "Allow", access) {
-                runCatching { context.startActivity(com.microtag.streaks.UsageSessions.settingsIntent(context)) }
-            }
-        }
-        if (selected.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "See what TAG has recorded for your apps", modifier = Modifier.weight(1f).padding(end = 12.dp),
-                    style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = TagColors.White.copy(alpha = 0.7f))
-                )
-                TagChip("Status", false) { showStatus = true }
-            }
-        }
-        if (apps.isEmpty()) {
-            Text(
-                "Loading your apps",
-                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Light, fontSize = 15.sp, color = TagColors.Outline)
-            )
-        }
-        Box(Modifier.weight(1f, fill = false)) {
-        LazyColumn(
-            Modifier,
-            contentPadding = PaddingValues(top = 20.dp, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            items(apps, key = { it.pkg }) { app ->
-                val on = app.pkg in selected
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        bitmap = app.icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                    )
-                    Text(
-                        app.label,
-                        modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
-                        maxLines = 1,
-                        style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = TagColors.White)
-                    )
-                    TagSwitch(checked = on, onChange = { v ->
-                        selected = if (v) selected + app.pkg else selected - app.pkg
-                        settings.streakApps = selected
-                    })
-                }
-            }
-        }
-        SheetFade(Modifier.align(Alignment.TopCenter), top = true)
-        SheetFade(Modifier.align(Alignment.BottomCenter), top = false)
-        }
-    }
-    if (showStatus) StreakStatusSheet(apps, selected, access) { showStatus = false }
-}
-
-/** What TAG has recorded for each streak app: the streak, today's sessions, what it has learned, and a way to start over. */
-@Composable
-private fun StreakStatusSheet(apps: List<AppEntry>, picked: Set<String>, access: Boolean, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    var tick by remember { mutableIntStateOf(0) }
-    val now = remember(tick) { System.currentTimeMillis() }
-    val clock = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
-    fun dur(ms: Long): String = when {
-        ms < 60_000L -> "${ms / 1000}s"
-        else -> "${ms / 60_000}m ${(ms % 60_000) / 1000}s"
-    }
-    val body = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 19.sp, color = TagColors.White.copy(alpha = 0.8f))
-    TagSheet("Streak status", if (access) "what TAG has recorded" else "usage access is off", onDismiss) {
-        Box(Modifier.weight(1f, fill = false)) {
-            LazyColumn(contentPadding = PaddingValues(top = 16.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(apps.filter { it.pkg in picked }, key = { it.pkg }) { app ->
-                    val r = remember(app.pkg, tick, access) { com.microtag.streaks.StreakStore.report(context, app.pkg, now) }
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(1.dp, TagColors.Outline, RoundedCornerShape(18.dp)).padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
-                            Text(app.label, modifier = Modifier.weight(1f).padding(horizontal = 12.dp), maxLines = 1,
-                                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TagColors.White))
-                            Text(
-                                when { r.done -> "DONE TODAY"; r.alive -> "NOT YET"; else -> "NO STREAK" },
-                                style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp,
-                                    color = if (r.done) TagColors.Lime else TagColors.Outline)
-                            )
-                        }
-                        Text(
-                            if (r.streak != null) "Streak ${r.streak} days, best ${r.best}. " + (if (r.countedByApp) "The app counted today." else "The app has not counted today.")
-                            else "No streak notification seen yet from this app.",
-                            style = body, modifier = Modifier.padding(top = 6.dp)
-                        )
-                        if (access) {
-                            Text(
-                                "Counts as done after ${dur(r.thresholdMs)} open" +
-                                    (if (r.samples > 0) ", learned from ${r.samples} ${if (r.samples == 1) "day" else "days"}" else " (the starting guess, nothing learned yet)") +
-                                    (if (r.floorMs > 0) ". Raised after a false alarm." else "."),
-                                style = body
-                            )
-                            Text(
-                                if (r.sessionsToday.isEmpty()) "Not opened since the day began."
-                                else "Opened today: " + r.sessionsToday.joinToString(", ") { "${clock.format(java.util.Date(it.startMs))} for ${dur(it.length)}" } + ".",
-                                style = body
-                            )
-                            if (r.confirmed) Text("Confirmed by the app or by you.", style = body)
-                            if (r.nudged) Text("TAG reminded you this evening.", style = body)
-                            Row(Modifier.padding(top = 8.dp)) {
-                                TagChip("Forget what it learned", false) {
-                                    com.microtag.streaks.StreakStore.forget(context, app.pkg); tick++
-                                }
-                            }
-                        } else {
-                            Text("Allow usage access in the Streaks sheet to record session times.", style = body)
-                        }
-                    }
-                }
-            }
-            SheetFade(Modifier.align(Alignment.TopCenter), top = true)
-            SheetFade(Modifier.align(Alignment.BottomCenter), top = false)
         }
     }
 }

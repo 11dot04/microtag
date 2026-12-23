@@ -136,7 +136,7 @@ class PrefToggle(private val prefs: MicrotagPrefs, private val key: String) {
 @Composable
 fun rememberToggle(prefs: MicrotagPrefs, key: String): PrefToggle = remember(key) { PrefToggle(prefs, key) }
 
-private enum class DashSheet { Streaks, Calendar, City }
+private enum class DashSheet { Calendar, City }
 
 // ==========================================================
 // DASHBOARD
@@ -156,6 +156,7 @@ fun DashboardScreen(
     onOpenSettings: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenLogs: () -> Unit,
+    onOpenStreaks: () -> Unit = {},
     onBackdropChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
@@ -435,7 +436,7 @@ fun DashboardScreen(
             TileTone(0) {
                 PillTile(
                     Modifier.cell(0f, 3f + streakDrop, 2f + 2f * streakSlide, 1f), null, "Streaks", null, streaks,
-                    chevron = true, onChevron = { sheet = DashSheet.Streaks }
+                    chevron = true, onChevron = onOpenStreaks
                 )
             }
             TileTone(1) {
@@ -539,7 +540,6 @@ fun DashboardScreen(
     }
 
     when (sheet) {
-        DashSheet.Streaks -> StreaksSheet(settings) { sheet = null }
         DashSheet.Calendar -> CalendarSheet(settings) { sheet = null }
         DashSheet.City -> WeatherPlaceSheet(settings) {
             sheet = null

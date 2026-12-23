@@ -35,7 +35,7 @@ import com.microtag.meds.MedScheduler
 import com.microtag.rules.RuleEngine
 import com.microtag.shizuku.ShizukuBridge
 
-private enum class Screen { Onboarding, Dashboard, Inspect, Priority, Pin, Moments, Rules, Meds, Ai, Settings, Stats, Logs }
+private enum class Screen { Onboarding, Dashboard, Inspect, Priority, Pin, Moments, Rules, Meds, Ai, Settings, Stats, Logs, Streaks }
 
 /** Screens opened from a dashboard tile that grow out of it. Matches the keys on the tiles. */
 private fun containerKey(s: Screen): String? = when (s) {
@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
                                 Screen.Rules -> TransformOrigin(0.25f, 0.90f)      // the big Rules tile, bottom left
                                 Screen.Pin -> TransformOrigin(0.75f, 0.88f)        // the Pin tile, above Meds on the right
                                 Screen.Meds -> TransformOrigin(0.75f, 0.94f)       // the Meds tile under it
+                                Screen.Streaks -> TransformOrigin(0.25f, 0.70f)    // the Streaks tile, left column
                                 Screen.Ai -> TransformOrigin(0.50f, 0.98f)         // the AI tile, full width
                                 Screen.Moments -> TransformOrigin(0.50f, 0.995f)   // the Moments tile at the very foot
                                 else -> TransformOrigin.Center
@@ -149,6 +150,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenAi = { aiBack = Screen.Dashboard; screen = Screen.Ai },
                                 onOpenSettings = { screen = Screen.Settings },
                                 onOpenStats = { screen = Screen.Stats },
+                                onOpenStreaks = { screen = Screen.Streaks },
                                 onOpenLogs = { screen = Screen.Logs },
                                 onBackdropChange = { dashboardLight = it }
                             )
@@ -163,6 +165,7 @@ class MainActivity : ComponentActivity() {
                             )
                             Screen.Meds -> MedsScreen(onBack = { screen = Screen.Dashboard })
                             Screen.Ai -> AiSettingsScreen(onBack = { screen = aiBack })
+                            Screen.Streaks -> StreaksScreen(onBack = { screen = Screen.Dashboard })
                             Screen.Stats -> StatsScreen(prefs = prefs, onBack = { screen = Screen.Dashboard })
                             Screen.Logs -> LogsScreen(
                                 onBack = { screen = Screen.Dashboard },

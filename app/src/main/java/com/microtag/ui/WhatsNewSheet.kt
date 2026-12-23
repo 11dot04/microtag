@@ -120,7 +120,7 @@ fun WhatsNewSheet(settings: TagSettings, sections: List<WhatsNew.Section>, onDis
         val pad = 10.dp
         val notchH = button + pad          // the buttons hang from the card's top edge, with a gap beneath them
         val narrow = LocalConfiguration.current.screenWidthDp < 360
-        val shape = remember(right) { CornerNotchShape(right, 32.dp, 48.dp, button, pad) }
+        val shape = remember(right) { CornerNotchShape(right, 32.dp, button, pad) }
 
         Box(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
@@ -216,7 +216,7 @@ private fun RoundButton(size: Dp, filled: Boolean, onClick: () -> Unit, accent: 
  * corner; the left one is the mirror image.
  */
 private class CornerNotchShape(
-    private val right: Boolean, private val radius: Dp, private val topRadius: Dp, private val button: Dp, private val gap: Dp
+    private val right: Boolean, private val radius: Dp, private val button: Dp, private val gap: Dp
 ) : Shape {
     override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val w = size.width
@@ -231,9 +231,9 @@ private class CornerNotchShape(
         val tx = cx - arcR * kotlin.math.cos(Math.toRadians(30.0)).toFloat()   // where the slant leaves the arc, at 210°
         val ty = cy - arcR * 0.5f
         val ax = tx - (h - ty) / kotlin.math.sqrt(3f)                          // where the slant (60° from flat) meets the edge
-        val ri = with(density) { 18.dp.toPx() }
+        val ri = r                                    // the corner under the tick, like the other outer corners
         val ka = with(density) { 20.dp.toPx() }       // where the slant meets the top edge
-        val rt = with(density) { topRadius.toPx() }   // the free top corner
+        val rt = r                                    // the free top corner
 
         val path = Path()
         // Rounds the corner at (px, py) between the points before and after it.
