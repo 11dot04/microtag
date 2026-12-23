@@ -120,7 +120,7 @@ fun WhatsNewSheet(settings: TagSettings, sections: List<WhatsNew.Section>, onDis
         val pad = 10.dp
         val notchH = button + pad          // the buttons hang from the card's top edge, with a gap beneath them
         val narrow = LocalConfiguration.current.screenWidthDp < 360
-        val shape = remember(right) { CornerNotchShape(right, 32.dp, button, pad) }
+        val shape = remember(right) { CornerNotchShape(right, 32.dp, 48.dp, button, pad) }
 
         Box(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
@@ -143,7 +143,7 @@ fun WhatsNewSheet(settings: TagSettings, sections: List<WhatsNew.Section>, onDis
                         Column(Modifier.padding(horizontal = 24.dp)) {
                             Box(Modifier.fillMaxWidth().height(notchH), contentAlignment = if (right) Alignment.CenterStart else Alignment.CenterEnd) {
                                 // The word is "diff", in Montserrat Medium drawn as an outline, like the GitHub button beside it.
-                                val size = if (narrow) 36.sp else 46.sp
+                                val size = if (narrow) 46.sp else 62.sp
                                 Text(
                                     "D!FF",
                                     style = TextStyle(
@@ -175,10 +175,10 @@ fun WhatsNewSheet(settings: TagSettings, sections: List<WhatsNew.Section>, onDis
                         Modifier.align(if (right) Alignment.TopEnd else Alignment.TopStart),
                         horizontalArrangement = Arrangement.spacedBy(pad)
                     ) {
-                        RoundButton(button, filled = false, onClick = {
+                        RoundButton(button, filled = false, accent = true, onClick = {
                             val url = "https://github.com/11dot04/microtag/releases/tag/v$current"
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        }) { TagIcon(R.drawable.ic_github, TagColors.White, size = 26.dp) }
+                        }) { TagIcon(R.drawable.ic_github, TagColors.Lime, size = 26.dp) }
                         RoundButton(button, filled = true, onClick = ::close) { TagIcon(R.drawable.ic_check, TagColors.OnLime, size = 26.dp) }
                     }
                 }
@@ -199,10 +199,10 @@ private fun Entry(item: WhatsNew.Item) {
 }
 
 @Composable
-private fun RoundButton(size: Dp, filled: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun RoundButton(size: Dp, filled: Boolean, onClick: () -> Unit, accent: Boolean = false, content: @Composable () -> Unit) {
     Box(
         Modifier.size(size).clip(CircleShape)
-            .then(if (filled) Modifier.background(TagColors.Lime) else Modifier.border(2.dp, TagColors.Outline, CircleShape).background(TagColors.Black))
+            .then(if (filled) Modifier.background(TagColors.Lime) else Modifier.border(2.dp, if (accent) TagColors.Lime else TagColors.Outline, CircleShape).background(TagColors.Black))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { content() }
@@ -216,7 +216,7 @@ private fun RoundButton(size: Dp, filled: Boolean, onClick: () -> Unit, content:
  * corner; the left one is the mirror image.
  */
 private class CornerNotchShape(
-    private val right: Boolean, private val radius: Dp, private val button: Dp, private val gap: Dp
+    private val right: Boolean, private val radius: Dp, private val topRadius: Dp, private val button: Dp, private val gap: Dp
 ) : Shape {
     override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val w = size.width
@@ -232,7 +232,8 @@ private class CornerNotchShape(
         val ty = cy - arcR * 0.5f
         val ax = tx - (h - ty) / kotlin.math.sqrt(3f)                          // where the slant (60° from flat) meets the edge
         val ri = with(density) { 18.dp.toPx() }
-        val ka = with(density) { 10.dp.toPx() }
+        val ka = with(density) { 20.dp.toPx() }       // where the slant meets the top edge
+        val rt = with(density) { topRadius.toPx() }   // the free top corner
 
         val path = Path()
         // Rounds the corner at (px, py) between the points before and after it.
@@ -252,7 +253,7 @@ private class CornerNotchShape(
         // Round the near button, from its top round to the up-left point (anticlockwise on screen).
         path.arcTo(androidx.compose.ui.geometry.Rect(cx - arcR, cy - arcR, cx + arcR, cy + arcR), 270f, -60f, false)
         corner(ax, h, tx, ty, 0f, h, ka, first = false)
-        corner(0f, h, ax, h, 0f, 0f, r, first = false)
+        corner(0f, h, ax, h, 0f, 0f, rt, first = false)
         path.close()
         // Turn it over (the cut hangs from the top) and, for the left hand, mirror it.
         path.transform(Matrix().apply { translate(if (right) 0f else w, h); scale(if (right) 1f else -1f, -1f) })

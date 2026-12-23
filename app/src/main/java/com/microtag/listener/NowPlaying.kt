@@ -36,7 +36,9 @@ object NowPlaying {
     // inside words, so a song called "History" or "Enable" was thrown away, and so was any text that mentioned the app's name.
     private val notASong = Regex(
         """(?i)\b(?:running in the background|searching|no match|not recogni[sz]ed|sound search is|update available)\b|""" +
-            """listening(?:\.\.\.|…)|couldn'?t (?:recogni|identify|find)|\btap (?:to|here)\b|\bturn on\b|\bpermission\b|\bmicrophone\b|\bbattery\b"""
+            """listening(?:\.\.\.|…)|couldn'?t (?:recogni|identify|find)|\btap (?:to|here)\b|\bturn on\b|\bpermission\b|\bmicrophone\b|\bbattery\b|""" +
+            // A crash report about one of these apps (a log viewer, say) is not a song either.
+            """\bcrashed\b|\bhas stopped\b|\bkeeps stopping\b|\bnot responding\b|\bfatal (?:exception|signal)\b"""
     )
     private val appName = Regex("""(?i)^\s*ambient music mod\s*$""")
 

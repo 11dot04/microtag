@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -310,6 +311,7 @@ internal fun FilterChip(text: String, selected: Boolean, icon: ImageBitmap? = nu
             .background(if (selected) TagColors.Lime else TagColors.Black)
             .border(2.dp, if (selected) TagColors.Lime else TagColors.Outline, CircleShape)
             .clickable { view.tick(if (selected) Tick.Off else Tick.On); onClick() }
+            .heightIn(min = 42.dp)     // the same height with or without an app icon
             .padding(start = if (icon != null) 8.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

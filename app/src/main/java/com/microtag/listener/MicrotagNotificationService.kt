@@ -137,8 +137,12 @@ class MicrotagNotificationService : NotificationListenerService() {
             .registerOnSharedPreferenceChangeListener(prefsListener)
     }
 
+    /** When the system last (re)connected us. Notifications it replays just after that were posted earlier. */
+    private var connectedAt = 0L
+
     override fun onListenerConnected() {
         super.onListenerConnected()
+        connectedAt = System.currentTimeMillis()
         Log.i(TAG, "Listener connected")
         handler.post { adoptCapsules() }
         handler.removeCallbacks(pollTask)
@@ -318,11 +322,27 @@ class MicrotagNotificationService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         super.onNotificationPosted(sbn)
         if (sbn == null) return
+        if (isReplay(sbn)) {
+            Log.d(TAG, "SKIP   ${sbn.packageName} (posted before TAG reconnected)")
+            return
+        }
         try {
             process(sbn)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to process ${sbn.key}", e)
         }
+    }
+
+    /**
+     * After an automatic restart the system hands back the notifications still in the shade. A one-off one (not ongoing)
+     * that was posted well before we reconnected was almost certainly lifted already, and is too late to lift now.
+     * Ongoing ones are still read: they are live state, and polling and adoption handle them.
+     */
+    private fun isReplay(sbn: StatusBarNotification): Boolean {
+        if (isOurs(sbn.packageName) || sbn.isOngoing) return false
+        if (capsuleIds.containsKey(sbn.key)) return false
+        val now = System.currentTimeMillis()
+        return now - connectedAt < REPLAY_WINDOW_MS && sbn.postTime < connectedAt - REPLAY_GRACE_MS
     }
 
     /** This app, and its release or debug twin when both are installed: a chip from one must never be read by the other. */
@@ -997,6 +1017,8 @@ class MicrotagNotificationService : NotificationListenerService() {
 
     companion object {
         private const val TAG = "MicrotagListener"
+        private const val REPLAY_WINDOW_MS = 30_000L   // after reconnecting, notifications replayed in this long are suspect
+        private const val REPLAY_GRACE_MS = 5_000L     // posted this close to reconnecting still counts as new
         private const val POLL_INTERVAL_MS = 3_000L
         private const val IDLE_POLL_MS = 10_000L    // screen off
         private const val QUIET_POLL_MS = 30_000L   // night hours / Battery Saver
