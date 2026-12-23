@@ -34,6 +34,10 @@ object StreakNudge {
 
     private fun idFor(pkg: String) = 0x57E000 + (pkg.hashCode() and 0x3FF)
 
+    fun nudgedToday(context: Context, pkg: String, now: Long = System.currentTimeMillis()): Boolean =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("nudged.$pkg", -1L) ==
+            StreakDays.dayOf(now, java.util.TimeZone.getDefault().getOffset(now).toLong())
+
     fun check(context: Context, now: Long = System.currentTimeMillis()) {
         val ctx = context.applicationContext
         val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)

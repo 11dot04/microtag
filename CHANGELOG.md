@@ -10,6 +10,8 @@
 - **No stale chips after a restart.** When Android restarts TAG, it no longer lifts notifications that were already sitting in the shade; they were handled the first time.
 - **Crash reports are not songs.** A notification that just says an app crashed is no longer read as a track from Now Playing or Ambient Music Mod.
 - **Even filter chips.** The All apps chip is as tall as the app chips.
+- **Streak status.** The Streaks sheet has a Status button: for each app, the streak, today's recorded sessions, how long it has to be open to count and how that was learned, and a button to forget it.
+- **Staying alive.** Settings shows whether TAG is allowed unrestricted battery, and opens the system page to change it.
 - **Smoother sheets.** The notch at the bottom of the sheets has rounded corners now.
 - **OPEN on long labels.** The OPEN button on a Wikipedia disambiguation card is no longer clipped.
 - **Share an Inspect card as a picture.** The share arrow on a card now sends the card as an image (kept in Pictures/TAG), with its text beside it.

@@ -76,6 +76,16 @@ class DoneModel(private val env: StreakBook.Env, private val zoneOffsetMs: Long 
         return sessions.any { endIn(it, day) > after && lengthIn(it, day) >= t }
     }
 
+    /** What has been learned for [pkg], for the status page: the threshold, how many sessions it rests on, and the raised floor. */
+    fun learnedSamples(pkg: String): Int = samples(pkg).size
+    fun floor(pkg: String): Long = long(pkg, "floor")
+    fun confirmedToday(pkg: String, now: Long): Boolean = long(pkg, "confirmed") == StreakDays.dayOf(now, zoneOffsetMs) + 1
+
+    /** Throws away what was learned for [pkg]; the default threshold applies again. */
+    fun forget(pkg: String) {
+        for (w in listOf("samples", "floor", "reset", "confirmed")) env.put(key(pkg, w), "")
+    }
+
     /** The app sent an "at risk" reminder: nothing before this moment counts. If a session had counted, it was too short. */
     fun onAtRisk(pkg: String, sessions: List<Session>, now: Long) {
         if (doneToday(pkg, sessions, now)) {

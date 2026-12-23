@@ -72,6 +72,32 @@ object StreakStore {
     fun markDone(context: Context, pkg: String, now: Long = System.currentTimeMillis()) =
         done(context).onUserSaysDone(pkg, recentSessions(context, pkg, now), now)
 
+    /** Everything the status page shows for one app. */
+    class Report(
+        val streak: Int?, val best: Int?, val countedByApp: Boolean, val alive: Boolean, val done: Boolean,
+        val confirmed: Boolean, val thresholdMs: Long, val samples: Int, val floorMs: Long,
+        val sessionsToday: List<Session>, val nudged: Boolean
+    )
+
+    fun report(context: Context, pkg: String, now: Long = System.currentTimeMillis()): Report {
+        val d = done(context)
+        val sessions = recentSessions(context, pkg, now)
+        val offset = zone(now)
+        val day = StreakDays.dayOf(now, offset)
+        val peek = peek(context, pkg)
+        return Report(
+            streak = peek?.first, best = peek?.second,
+            countedByApp = book(context).countedToday(pkg, now, offset), alive = alive(context, pkg, now),
+            done = doneToday(context, pkg, now), confirmed = d.confirmedToday(pkg, now),
+            thresholdMs = d.threshold(pkg), samples = d.learnedSamples(pkg), floorMs = d.floor(pkg),
+            sessionsToday = sessions.filter { StreakDays.dayOf(it.startMs, offset) == day }.sortedBy { it.startMs },
+            nudged = StreakNudge.nudgedToday(context, pkg, now)
+        )
+    }
+
+    /** Forget what was learned for [pkg]. */
+    fun forget(context: Context, pkg: String) = done(context).forget(pkg)
+
     /** True when the text reads as a streak notification at all, so the caller can tell "nothing new" from "not a streak". */
     fun reads(title: String, text: String): Boolean = StreakParse.parse(title, text) != null
 

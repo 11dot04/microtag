@@ -294,6 +294,27 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
         )
         whatsNewPreview?.let { WhatsNewSheet(settings, it) { whatsNewPreview = null } }
         UpdateBanner(refresh = updateTick)
+        // Android may stop a background app to save battery. Unrestricted battery keeps the listener bound.
+        var unrestricted by remember { mutableStateOf(isUnrestricted(context)) }
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { unrestricted = isUnrestricted(context) }
+        Block(
+            "Staying alive",
+            listOf(
+                Item(
+                    "Unrestricted battery",
+                    "If chips stop appearing after a while, the system has probably put TAG to sleep. Allowing it to run unrestricted stops that. Some phones also have an autostart list in their own settings.",
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    },
+                    value = if (unrestricted) "Allowed" else "Open"
+                )
+            )
+        )
         Block("Intro", listOf(Item("Replay intro", "Walk through the welcome screens again.", onClick = onReplayIntro)))
         Block(
             "About",
@@ -504,3 +525,6 @@ private fun PalettePicker(selected: String, onPick: (TagPalette) -> Unit) {
         }
     }
 }
+
+private fun isUnrestricted(context: android.content.Context): Boolean =
+    (context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(context.packageName)
