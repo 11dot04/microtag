@@ -8,7 +8,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,7 +65,8 @@ fun StreaksScreen(onBack: () -> Unit) {
 
     val body = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 19.sp, color = TagColors.White.copy(alpha = 0.8f))
     val clock = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
-    fun dur(ms: Long): String = if (ms < 60_000L) "${ms / 1000}s" else "${ms / 60_000}m ${(ms % 60_000) / 1000}s"
+    fun dur(ms: Long): String = "${ms / 60_000}:${((ms % 60_000) / 1000).toString().padStart(2, '0')}"
+    var editing by remember { mutableStateOf<String?>(null) }
 
     SubScreenLazy(onBack, spacing = 10.dp) {
         item { FormGap(12); FormTitle("Streaks") }
@@ -123,19 +127,74 @@ fun StreaksScreen(onBack: () -> Unit) {
                         }
                     }
 
-                    // Three numbers.
+                    // Three numbers. The middle one is the setting: tap it to change it.
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        @Composable fun Cell(label: String, value: String, accent: Boolean = false) {
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(TagColors.Black).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            Text("STREAK", style = mono)
+                            Text(r.streak?.let { "$it d" } ?: "–", maxLines = 1, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 22.sp, color = TagColors.White))
+                        }
+                        if (access) {
                             Column(
-                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(TagColors.Black).padding(horizontal = 12.dp, vertical = 10.dp)
+                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(TagColors.Black)
+                                    .clickable { editing = if (editing == app.pkg) null else app.pkg }.padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
-                                Text(label, style = mono)
-                                Text(value, maxLines = 1, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 22.sp, color = if (accent) TagColors.Lime else TagColors.White))
+                                Text("DONE AFTER", style = mono, maxLines = 1)
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text(dur(r.thresholdMs), maxLines = 1, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 22.sp, color = if (r.manualMs > 0L) TagColors.Lime else TagColors.White))
+                                    Text(" MIN", style = mono, modifier = Modifier.padding(bottom = 4.dp))
+                                }
+                            }
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(TagColors.Black).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                Text("LEARNED", style = mono, maxLines = 1)
+                                Text("${r.samples} d", maxLines = 1, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 22.sp, color = TagColors.White))
                             }
                         }
-                        Cell("STREAK", r.streak?.let { "$it d" } ?: "–")
-                        Cell("BEST", r.best?.let { "$it d" } ?: "–")
-                        if (access) Cell("DONE AFTER", dur(r.thresholdMs), accent = r.manualMs > 0L)
+                    }
+
+                    // The setting, open while it is being changed; the tick closes it. The tile above keeps showing the value.
+                    if (access && editing == app.pkg) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(TagColors.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FormChoice("Auto", r.manualMs == 0L, { StreakStore.setThreshold(context, app.pkg, 0L); tick++ })
+                                    FormChoice("Set by me", r.manualMs > 0L, {
+                                        if (r.manualMs == 0L) { StreakStore.setThreshold(context, app.pkg, nearestStep(r.autoMs)); tick++ }
+                                    })
+                                }
+                                Box(
+                                    Modifier.width(52.dp).height(40.dp).clip(CircleShape).background(TagColors.Lime).clickable { editing = null },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    val ink = TagColors.OnLime
+                                    androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+                                        val path = androidx.compose.ui.graphics.Path().apply {
+                                            moveTo(size.width * 0.08f, size.height * 0.55f); lineTo(size.width * 0.38f, size.height * 0.85f); lineTo(size.width * 0.92f, size.height * 0.18f)
+                                        }
+                                        drawPath(path, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                            width = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                                    }
+                                }
+                            }
+                            if (r.manualMs > 0L) {
+                                val i = steps.indexOf(nearestStep(r.manualMs)).coerceAtLeast(0)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                    StepButton("−", enabled = i > 0) { StreakStore.setThreshold(context, app.pkg, steps[i - 1]); tick++ }
+                                    Text(
+                                        dur(r.manualMs), modifier = Modifier.width(130.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 28.sp, color = TagColors.White)
+                                    )
+                                    StepButton("+", enabled = i < steps.lastIndex) { StreakStore.setThreshold(context, app.pkg, steps[i + 1]); tick++ }
+                                }
+                                Text("Yours. TAG keeps learning underneath (it would say ${dur(r.autoMs)}) but follows you.", style = body)
+                            } else {
+                                Text(
+                                    (if (r.samples > 0) "Learned from ${r.samples} ${if (r.samples == 1) "day" else "days"}" else "The starting guess") +
+                                        (if (r.floorMs > 0) ", raised after a false alarm" else "") +
+                                        ". It learns from confirmations, quiet days, reminders that came too late, and your Done taps.",
+                                    style = body
+                                )
+                            }
+                        }
                     }
 
                     if (!access) {
@@ -162,38 +221,10 @@ fun StreaksScreen(onBack: () -> Unit) {
                             if (r.nudged) "TAG reminded you this evening." else null
                         )
                         if (notes.isNotEmpty()) Text(notes.joinToString(" "), style = body)
-
-                        // The threshold: TAG's own, or yours.
-                        Text("DONE AFTER", style = mono)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FormChoice("Auto", r.manualMs == 0L, { StreakStore.setThreshold(context, app.pkg, 0L); tick++ })
-                            FormChoice("Set by me", r.manualMs > 0L, {
-                                if (r.manualMs == 0L) { StreakStore.setThreshold(context, app.pkg, nearestStep(r.autoMs)); tick++ }
-                            })
-                        }
-                        if (r.manualMs > 0L) {
-                            val i = steps.indexOf(nearestStep(r.manualMs)).coerceAtLeast(0)
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                                StepButton("−", enabled = i > 0) { StreakStore.setThreshold(context, app.pkg, steps[i - 1]); tick++ }
-                                Text(
-                                    dur(r.manualMs), modifier = Modifier.width(120.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 24.sp, color = TagColors.White)
-                                )
-                                StepButton("+", enabled = i < steps.lastIndex) { StreakStore.setThreshold(context, app.pkg, steps[i + 1]); tick++ }
-                            }
-                            Text("Yours. TAG keeps learning underneath (it would say ${dur(r.autoMs)}) but follows you.", style = body)
-                        } else {
-                            Text(
-                                (if (r.samples > 0) "Learned from ${r.samples} ${if (r.samples == 1) "day" else "days"}" else "The starting guess") +
-                                    (if (r.floorMs > 0) ", raised after a false alarm" else "") +
-                                    ". It learns from confirmations, quiet days, reminders that came too late, and your Done taps.",
-                                style = body
-                            )
-                        }
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (access) FormButton("Forget", { StreakStore.forget(context, app.pkg); tick++ }, Modifier.weight(1f), filled = false)
-                        FormButton("Stop watching", { save(picked - app.pkg) }, Modifier.weight(1f), filled = false)
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (access) FormButton("Unlearn", { StreakStore.forget(context, app.pkg); tick++ }, Modifier.weight(1f).fillMaxHeight(), filled = false)
+                        FormButton("Don't watch", { save(picked - app.pkg) }, Modifier.weight(1f).fillMaxHeight(), filled = false)
                     }
                 }
             }

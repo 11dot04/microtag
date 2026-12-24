@@ -807,13 +807,16 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
             StepHeader("02", "Name them", "names and words")
             stages.forEachIndexed { i, st ->
                 FormPlate {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        QuietTag("stage ${i + 1}")
-                        FormField(st.label, { stages[i] = st.copy(label = it) }, "Name on the chip")
-                        FormField(st.regex, { stages[i] = st.copy(regex = it) }, "Words to look for", mono = true)
-                        Row {
-                            if (i > 0) { FormButton("Up", { val t = stages.removeAt(i); stages.add(i - 1, t) }, filled = false); FormGapW() }
-                            FormButton("Remove", { stages.removeAt(i) }, filled = false)
+                    // Inside a plate the fields step down to black wells, so they read as fields.
+                    androidx.compose.runtime.CompositionLocalProvider(LocalFormWell provides true) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            QuietTag("stage ${i + 1}")
+                            FormField(st.label, { stages[i] = st.copy(label = it) }, "Name on the chip")
+                            FormField(st.regex, { stages[i] = st.copy(regex = it) }, "Words to look for", mono = true)
+                            Row {
+                                if (i > 0) { FormButton("Up", { val t = stages.removeAt(i); stages.add(i - 1, t) }, filled = false); FormGapW() }
+                                FormButton("Remove", { stages.removeAt(i) }, filled = false)
+                            }
                         }
                     }
                 }
@@ -830,9 +833,25 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
                 if (r != null) st = r.second
                 (r?.first?.let { "${it.filled}/${it.total} · ${stages[it.stage].label.ifBlank { "…" }}" } ?: "—") to s.title.ifBlank { s.text }
             }
+            val moves = lines.filter { it.first != "—" }
             if (lines.isEmpty()) FormCaption("Nothing logged to replay.") else FormPlate {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    lines.forEach { (res, src) -> Text("$res   ← ${src.take(40)}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono) }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Only the notifications that move the sequence; the rest are counted, not listed.
+                    moves.forEach { (res, src) ->
+                        Column {
+                            Text(src.take(60), maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Image(
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_arrow_ne), contentDescription = null,
+                                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(TagColors.Lime), modifier = Modifier.size(16.dp)
+                                )
+                                FormGapW(6)
+                                Text(res, maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono.copy(color = TagColors.White))
+                            }
+                        }
+                    }
+                    if (moves.isEmpty()) Text("None of the logged notifications moves this sequence yet.", style = FormMono)
+                    else if (lines.size > moves.size) Text("${lines.size - moves.size} others did not match.", style = FormMono)
                 }
             }
         }

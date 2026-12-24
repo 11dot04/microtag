@@ -21,13 +21,14 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.semantics
@@ -139,35 +140,37 @@ fun FormButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
     }
 }
 
-/** A button with a second part that opens a short menu of related actions (the arrow). */
+/** Material 3 Expressive split button: the main action, and an arrow part that opens a short menu of related ones. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FormSplitButton(label: String, onClick: () -> Unit, options: List<Pair<String, () -> Unit>>, modifier: Modifier = Modifier) {
     val view = LocalView.current
     var open by remember { mutableStateOf(false) }
+    val colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = TagColors.Lime, contentColor = TagColors.OnLime)
     Box(modifier) {
-        Row(
-            Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min).heightIn(min = 46.dp).clip(CircleShape).background(TagColors.Lime),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier.fillMaxHeight().clickable { view.tick(Tick.Press); onClick() }.padding(start = 22.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
-                contentAlignment = Alignment.Center
-            ) { Text(label, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.OnLime)) }
-            Box(Modifier.width(2.dp).fillMaxHeight().padding(vertical = 11.dp).background(TagColors.OnLime.copy(alpha = 0.25f)))
-            Box(
-                Modifier.fillMaxHeight().clickable { view.tick(Tick.Press); open = true }.padding(start = 14.dp, end = 18.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                val ink = TagColors.OnLime
-                androidx.compose.foundation.Canvas(Modifier.size(12.dp)) {
-                    val path = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(0f, size.height * 0.3f); lineTo(size.width / 2, size.height * 0.72f); lineTo(size.width, size.height * 0.3f)
+        androidx.compose.material3.SplitButtonLayout(
+            leadingButton = {
+                androidx.compose.material3.SplitButtonDefaults.LeadingButton(onClick = { view.tick(Tick.Press); onClick() }, colors = colors) {
+                    Text(label, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.OnLime))
+                }
+            },
+            trailingButton = {
+                androidx.compose.material3.SplitButtonDefaults.TrailingButton(checked = open, onCheckedChange = { view.tick(Tick.Press); open = it }, colors = colors) {
+                    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "split-arrow")
+                    val ink = TagColors.OnLime
+                    androidx.compose.foundation.Canvas(
+                        Modifier.size(androidx.compose.material3.SplitButtonDefaults.TrailingIconSize)
+                            .graphicsLayer { rotationZ = turn }
+                    ) {
+                        val path = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(size.width * 0.15f, size.height * 0.35f); lineTo(size.width / 2, size.height * 0.68f); lineTo(size.width * 0.85f, size.height * 0.35f)
+                        }
+                        drawPath(path, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
                     }
-                    drawPath(path, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
                 }
             }
-        }
+        )
         androidx.compose.material3.DropdownMenu(
             expanded = open, onDismissRequest = { open = false },
             shape = RoundedCornerShape(18.dp), containerColor = TagColors.Surface

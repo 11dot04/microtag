@@ -899,14 +899,16 @@ fun MonolithOverlay(
         // dock caption, on the numeral's inner side
         // the dock shows only the real digits, so the caption sits against their length, not the padded one
         val dockInkW = with(density) { ((lPlain / h100) * dockInk).toDp() }
+        // Two lines, as tall as the docked numeral and level with its top; it keeps clear of the numeral, whose drawn ink runs a few dp wider than its measured width (the first version touched it).
         Text(
-            "INTERCEPTIONS",
+            "INTER-\nCEPTIONS",
             modifier = Modifier
                 .align(if (TagHand.right) Alignment.TopStart else Alignment.TopEnd)
-                .padding(horizontal = 20.dp + dockInkW + 10.dp)
-                .padding(top = topDp + 16.dp)
+                .padding(horizontal = 20.dp + dockInkW + 22.dp)
+                .padding(top = topDp + 12.dp)
                 .graphicsLayer { alpha = dockProgress() },
-            style = mono(11, TagColors.White, FontWeight.Bold, 1f)
+            textAlign = if (TagHand.right) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End,
+            style = mono(11, TagColors.White, FontWeight.Bold, 1f).copy(lineHeight = with(density) { (dockInk / 2f).toSp() })
         )
 
         // disengage, once the poster has scrolled away
