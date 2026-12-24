@@ -12,10 +12,11 @@ class UsageEv(val type: Int, val pkg: String, val timeMs: Long) {
 /**
  * Turns the event stream into sessions per app. A session starts when the app comes to the front and ends when it leaves,
  * or when the screen goes off (so a phone left open on the app is not an hour-long session). Quick hops back into the
- * same app (a share sheet, a permission dialog, under [JOIN_GAP_MS]) are one session. Pure Kotlin.
+ * same app (a share sheet, a permission dialog, under [JOIN_GAP_MS]) are one session, and so are two puzzles back to back. Pure Kotlin.
  */
 object SessionBuilder {
-    const val JOIN_GAP_MS = 8_000L
+    /** Half a minute: a puzzle, a pause to look something up, the next puzzle is one sitting. (Longer would count time spent elsewhere as time in the app.) */
+    const val JOIN_GAP_MS = 30_000L
 
     fun build(events: List<UsageEv>, nowMs: Long): Map<String, List<Session>> {
         val open = HashMap<String, Long>()
