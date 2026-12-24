@@ -71,6 +71,19 @@ object StreakStore {
     fun doneToday(context: Context, pkg: String, now: Long = System.currentTimeMillis()): Boolean =
         book(context).countedToday(pkg, now, zone(now)) || done(context).doneToday(pkg, recentSessions(context, pkg, now), now)
 
+    /**
+     * An app took its own at-risk reminder down (the system says the app cancelled it, not the person). That is the app
+     * saying the streak is safe, the same as a "streak grew" notice.
+     */
+    fun onWithdrawn(context: Context, pkg: String, title: String, text: String, now: Long = System.currentTimeMillis()) {
+        val ev = StreakParse.parse(title, text) ?: return
+        if (ev.kind != StreakKind.AT_RISK || ev.yesterday || !UsageSessions.hasAccess(context)) return
+        done(context).onConfirmed(pkg, recentSessions(context, pkg, now), now)
+    }
+
+    /** Set the threshold by hand ([ms] > 0) or hand it back to TAG (0). */
+    fun setThreshold(context: Context, pkg: String, ms: Long) = done(context).setManual(pkg, ms)
+
     /** Quiet-day learning for [pkg]; the evening job calls it. */
     fun settle(context: Context, pkg: String, now: Long = System.currentTimeMillis()) {
         if (UsageSessions.hasAccess(context)) done(context).settle(pkg, recentSessions(context, pkg, now), now)
@@ -85,7 +98,7 @@ object StreakStore {
     /** Everything the status page shows for one app. */
     class Report(
         val streak: Int?, val best: Int?, val countedByApp: Boolean, val alive: Boolean, val done: Boolean,
-        val confirmed: Boolean, val thresholdMs: Long, val samples: Int, val floorMs: Long,
+        val confirmed: Boolean, val thresholdMs: Long, val autoMs: Long, val manualMs: Long, val samples: Int, val floorMs: Long,
         val sessionsToday: List<Session>, val nudged: Boolean
     )
 
@@ -99,7 +112,7 @@ object StreakStore {
             streak = peek?.first, best = peek?.second,
             countedByApp = book(context).countedToday(pkg, now, offset), alive = alive(context, pkg, now),
             done = doneToday(context, pkg, now), confirmed = d.confirmedToday(pkg, now),
-            thresholdMs = d.threshold(pkg), samples = d.learnedSamples(pkg), floorMs = d.floor(pkg),
+            thresholdMs = d.threshold(pkg), autoMs = d.auto(pkg), manualMs = d.manual(pkg), samples = d.learnedSamples(pkg), floorMs = d.floor(pkg),
             sessionsToday = sessions.filter { StreakDays.dayOf(it.startMs, offset) == day }.sortedBy { it.startMs },
             nudged = StreakNudge.nudgedToday(context, pkg, now)
         )

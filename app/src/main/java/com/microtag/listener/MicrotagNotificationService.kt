@@ -351,6 +351,24 @@ class MicrotagNotificationService : NotificationListenerService() {
     /** This app, and its release or debug twin when both are installed: a chip from one must never be read by the other. */
     private fun isOurs(pkg: String) = pkg == packageName || pkg == "com.microtag" || pkg == "com.microtag.debug"
 
+    /** The reason tells an app taking its own notification down from the person swiping it away; a streak app doing the former means the streak is safe. */
+    override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: NotificationListenerService.RankingMap?, reason: Int) {
+        if (sbn != null && !isOurs(sbn.packageName) && (reason == NotificationListenerService.REASON_APP_CANCEL || reason == NotificationListenerService.REASON_APP_CANCEL_ALL)) {
+            runCatching {
+                val pkg = sbn.packageName
+                if (TileGate.isOn(prefs, TagKeys.STREAKS) && settings.streakApps.any { it.equals(pkg, ignoreCase = true) }) {
+                    val ex = sbn.notification.extras
+                    StreakStore.onWithdrawn(
+                        applicationContext, pkg,
+                        ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+                        ex.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+                    )
+                }
+            }
+        }
+        super.onNotificationRemoved(sbn, rankingMap, reason)
+    }
+
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         super.onNotificationRemoved(sbn)
         if (sbn == null || isOurs(sbn.packageName)) return

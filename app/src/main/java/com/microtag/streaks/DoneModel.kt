@@ -45,14 +45,23 @@ object DoneThreshold {
 }
 
 class DoneModel(private val env: StreakBook.Env, private val zoneOffsetMs: Long = 0L) {
+    companion object { const val MANUAL_MIN_MS = 15_000L }
+
 
     private fun key(pkg: String, what: String) = "done.$what.$pkg"
     private fun long(pkg: String, what: String) = env.get(key(pkg, what))?.toLongOrNull() ?: 0L
     private fun put(pkg: String, what: String, v: Long) = env.put(key(pkg, what), v.toString())
     private fun samples(pkg: String) = env.get(key(pkg, "samples"))?.split(',')?.mapNotNull { it.toLongOrNull() } ?: emptyList()
 
-    /** How long a session must last to count for [pkg] today. */
-    fun threshold(pkg: String): Long = maxOf(DoneThreshold.estimate(samples(pkg)), long(pkg, "floor")).coerceAtMost(DoneThreshold.MAX_MS)
+    /** What TAG works out by itself from what it has seen. */
+    fun auto(pkg: String): Long = maxOf(DoneThreshold.estimate(samples(pkg)), long(pkg, "floor")).coerceAtMost(DoneThreshold.MAX_MS)
+
+    /** A threshold the person set by hand, or 0 for "let TAG learn it". */
+    fun manual(pkg: String): Long = long(pkg, "manual")
+    fun setManual(pkg: String, ms: Long) = put(pkg, "manual", if (ms <= 0L) 0L else ms.coerceIn(MANUAL_MIN_MS, DoneThreshold.MAX_MS))
+
+    /** How long a session must last to count for [pkg] today. A hand-set value wins; learning carries on underneath. */
+    fun threshold(pkg: String): Long = manual(pkg).takeIf { it > 0L } ?: auto(pkg)
 
     private fun dayStart(day: Long) = day * 86_400_000L + StreakDays.ROLLOVER_HOUR * 3_600_000L - zoneOffsetMs
 
@@ -138,7 +147,11 @@ class DoneModel(private val env: StreakBook.Env, private val zoneOffsetMs: Long 
     fun onConfirmed(pkg: String, sessions: List<Session>, now: Long) {
         put(pkg, "confirmed", StreakDays.dayOf(now, zoneOffsetMs) + 1)
         markEvidence(pkg, StreakDays.dayOf(now, zoneOffsetMs))
-        val behind = sessions.filter { it.endMs in now - 15 * 60_000L..now + 2 * 60_000L && it.length in 3_000L..DoneThreshold.SAMPLE_MAX_MS &&
+        // A notice that lands while the app is open says when the streak ticked: the time from the start of that sitting. One that
+        // lands after the app was left can only say "within this session", so the whole session is the sample.
+        val during = sessions.filter { it.startMs <= now && now <= it.endMs + 3_000L }.maxByOrNull { it.startMs }
+        val behind = if (during != null && now - during.startMs in 3_000L..DoneThreshold.SAMPLE_MAX_MS) now - during.startMs
+        else sessions.filter { it.endMs in now - 15 * 60_000L..now + 2 * 60_000L && it.length in 3_000L..DoneThreshold.SAMPLE_MAX_MS &&
                 StreakDays.dayOf(it.startMs, zoneOffsetMs) == StreakDays.dayOf(it.endMs, zoneOffsetMs) }.maxOfOrNull { it.length } ?: return
         val kept = (samples(pkg) + behind).takeLast(DoneThreshold.KEEP)
         env.put(key(pkg, "samples"), kept.joinToString(","))

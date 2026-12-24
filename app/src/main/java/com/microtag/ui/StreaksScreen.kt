@@ -2,13 +2,18 @@ package com.microtag.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -89,43 +94,104 @@ fun StreaksScreen(onBack: () -> Unit) {
         }
         items(watching, key = { "w${it.pkg}" }) { app ->
             val r = remember(app.pkg, tick, access) { StreakStore.report(context, app.pkg) }
+            val mono = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp, color = TagColors.Outline)
             FormPlate {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Who, and where it stands.
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)))
-                        Text(
-                            app.label, maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-                            style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = TagColors.White)
-                        )
-                        Text(
-                            when { r.done -> "DONE TODAY"; r.alive -> "NOT YET"; else -> "NO STREAK" },
-                            style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp,
-                                color = if (r.done) TagColors.Lime else TagColors.Outline)
-                        )
+                        Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)))
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(app.label, maxLines = 1, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = TagColors.White))
+                            Text(
+                                when {
+                                    r.streak == null -> "No streak notice seen yet"
+                                    r.countedByApp -> "The app counted today"
+                                    else -> "The app has not counted today"
+                                },
+                                maxLines = 1, style = body.copy(fontSize = 12.sp, lineHeight = 16.sp)
+                            )
+                        }
+                        val on = r.done
+                        Box(
+                            Modifier.clip(CircleShape).background(if (on) TagColors.Lime else androidx.compose.ui.graphics.Color.Transparent)
+                                .border(2.dp, if (on) TagColors.Lime else TagColors.Outline, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                when { r.done -> "DONE"; r.alive -> "NOT YET"; else -> "NO STREAK" },
+                                style = mono.copy(color = if (on) TagColors.OnLime else TagColors.Outline)
+                            )
+                        }
                     }
-                    Text(
-                        if (r.streak != null) "Streak ${r.streak} days, best ${r.best}. " + (if (r.countedByApp) "The app counted today." else "The app has not counted today.")
-                        else "No streak notification seen yet from this app.",
-                        style = body, modifier = Modifier.padding(top = 6.dp)
-                    )
-                    if (access) {
-                        Text(
-                            "Counts as done after ${dur(r.thresholdMs)} open" +
-                                (if (r.samples > 0) ", learned from ${r.samples} ${if (r.samples == 1) "day" else "days"}" else " (the starting guess: it learns from days the app confirms, from quiet days, from reminders that came too late, and from your Done taps)") +
-                                (if (r.floorMs > 0) ". Raised after a false alarm." else "."),
-                            style = body
-                        )
-                        Text(
-                            if (r.sessionsToday.isEmpty()) "Not opened since the day began."
-                            else "Opened today: " + r.sessionsToday.joinToString(", ") { "${clock.format(java.util.Date(it.startMs))} for ${dur(it.length)}" } + ".",
-                            style = body
-                        )
-                        if (r.confirmed) Text("Confirmed by the app or by you.", style = body)
-                        if (r.nudged) Text("TAG reminded you this evening.", style = body)
+
+                    // Three numbers.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        @Composable fun Cell(label: String, value: String, accent: Boolean = false) {
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(TagColors.Black).padding(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                Text(label, style = mono)
+                                Text(value, maxLines = 1, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 22.sp, color = if (accent) TagColors.Lime else TagColors.White))
+                            }
+                        }
+                        Cell("STREAK", r.streak?.let { "$it d" } ?: "–")
+                        Cell("BEST", r.best?.let { "$it d" } ?: "–")
+                        if (access) Cell("DONE AFTER", dur(r.thresholdMs), accent = r.manualMs > 0L)
+                    }
+
+                    if (!access) {
+                        Text("Allow usage access above to record session times and learn how long this app has to be open.", style = body)
                     } else {
-                        Text("Allow usage access above to record session times.", style = body)
+                        // Today's sittings, each marked as long enough or not.
+                        Text("TODAY", style = mono)
+                        if (r.sessionsToday.isEmpty()) {
+                            Text("Not opened since the day began.", style = body)
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                r.sessionsToday.forEach { ses ->
+                                    val enough = ses.length >= r.thresholdMs
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(clock.format(java.util.Date(ses.startMs)), style = body.copy(fontFamily = TagFonts.mono), modifier = Modifier.width(54.dp))
+                                        Text(dur(ses.length), style = body.copy(fontWeight = FontWeight.Bold, color = TagColors.White), modifier = Modifier.weight(1f))
+                                        Text(if (enough) "ENOUGH" else "SHORT", style = mono.copy(color = if (enough) TagColors.Lime else TagColors.Outline))
+                                    }
+                                }
+                            }
+                        }
+                        val notes = listOfNotNull(
+                            if (r.confirmed) "Confirmed by the app or by you." else null,
+                            if (r.nudged) "TAG reminded you this evening." else null
+                        )
+                        if (notes.isNotEmpty()) Text(notes.joinToString(" "), style = body)
+
+                        // The threshold: TAG's own, or yours.
+                        Text("DONE AFTER", style = mono)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FormChoice("Auto", r.manualMs == 0L, { StreakStore.setThreshold(context, app.pkg, 0L); tick++ })
+                            FormChoice("Set by me", r.manualMs > 0L, {
+                                if (r.manualMs == 0L) { StreakStore.setThreshold(context, app.pkg, nearestStep(r.autoMs)); tick++ }
+                            })
+                        }
+                        if (r.manualMs > 0L) {
+                            val i = steps.indexOf(nearestStep(r.manualMs)).coerceAtLeast(0)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                StepButton("−", enabled = i > 0) { StreakStore.setThreshold(context, app.pkg, steps[i - 1]); tick++ }
+                                Text(
+                                    dur(r.manualMs), modifier = Modifier.width(120.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 24.sp, color = TagColors.White)
+                                )
+                                StepButton("+", enabled = i < steps.lastIndex) { StreakStore.setThreshold(context, app.pkg, steps[i + 1]); tick++ }
+                            }
+                            Text("Yours. TAG keeps learning underneath (it would say ${dur(r.autoMs)}) but follows you.", style = body)
+                        } else {
+                            Text(
+                                (if (r.samples > 0) "Learned from ${r.samples} ${if (r.samples == 1) "day" else "days"}" else "The starting guess") +
+                                    (if (r.floorMs > 0) ", raised after a false alarm" else "") +
+                                    ". It learns from confirmations, quiet days, reminders that came too late, and your Done taps.",
+                                style = body
+                            )
+                        }
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (access) FormButton("Forget", { StreakStore.forget(context, app.pkg); tick++ }, Modifier.weight(1f), filled = false)
                         FormButton("Stop watching", { save(picked - app.pkg) }, Modifier.weight(1f), filled = false)
                     }
@@ -159,5 +225,20 @@ fun StreaksScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** The values the stepper moves through: fine below two minutes, coarser above. */
+private val steps: List<Long> = ((15..120 step 15) + (150..300 step 30) + (360..900 step 60)).map { it * 1000L }
+private fun nearestStep(ms: Long): Long = steps.minByOrNull { kotlin.math.abs(it - ms) } ?: steps.first()
+
+@Composable
+private fun StepButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).border(2.dp, TagColors.Outline.copy(alpha = if (enabled) 1f else 0.35f), CircleShape)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = TagColors.White.copy(alpha = if (enabled) 1f else 0.35f)))
     }
 }

@@ -133,12 +133,11 @@ private fun RulesHomePage(onBack: () -> Unit, onOpenAi: () -> Unit, onNew: () ->
         FormTitle("Rules")
         FormCaption("Your own rules, per app. When a notification matches, TAG shows what you chose instead of leaving it alone. They run before the built-in ones.")
         Row {
-            FormButton("New rule", onNew)
+            FormSplitButton("New rule", onNew, listOf("New sequence" to onNewSequence))
             FormGapW()
             FormButton(if (aiOn) "AI · On" else "AI · Off", onOpenAi, filled = false)
         }
-        FormButton("New sequence", onNewSequence, filled = false)
-        FormCaption("A sequence follows one app's run of notifications, like an order going from placed to delivered, as one progress chip.")
+        FormCaption("The arrow next to New rule starts a sequence: it follows one app's run of notifications, like an order going from placed to delivered, as one progress chip.")
         if (rules.isEmpty()) {
             FormPlate { FormCaption("No rules yet. Pick an app, tap the words you want on the chip, and you are done.") }
         } else {
