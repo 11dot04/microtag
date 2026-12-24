@@ -17,7 +17,8 @@ class Session(val startMs: Long, val endMs: Long) {
 /** Learns how long a session has to be to finish the streak, from the sessions that did. */
 object DoneThreshold {
     const val DEFAULT_MS = 60_000L
-    const val MIN_MS = 4_000L
+    /** Nobody finishes a streak in under a minute, so the threshold never goes below it. */
+    const val MIN_MS = 60_000L
     const val MAX_MS = 15 * 60_000L
     const val KEEP = 20
     /** A session longer than this is not a sample: nobody needs ten minutes to finish a streak, so it is someone who stayed. */
@@ -83,7 +84,13 @@ class DoneModel(private val env: StreakBook.Env, private val zoneOffsetMs: Long 
 
     /** Throws away what was learned for [pkg]; the default threshold applies again. */
     fun forget(pkg: String) {
-        for (w in listOf("samples", "floor", "reset", "confirmed")) env.put(key(pkg, w), "")
+        for (w in listOf("samples", "floor", "reset", "confirmed", "evidence")) env.put(key(pkg, w), "")
+    }
+
+    /** Days (day + 1) on which the app said something about the streak; silence is only learned from days without any. */
+    private fun evidence(pkg: String) = env.get(key(pkg, "evidence"))?.split(',')?.mapNotNull { it.toLongOrNull() } ?: emptyList()
+    private fun markEvidence(pkg: String, day: Long) {
+        env.put(key(pkg, "evidence"), (evidence(pkg) + (day + 1)).distinct().takeLast(8).joinToString(","))
     }
 
     /** The app sent an "at risk" reminder: nothing before this moment counts. If a session had counted, it was too short. */
@@ -96,11 +103,41 @@ class DoneModel(private val env: StreakBook.Env, private val zoneOffsetMs: Long 
         }
         put(pkg, "reset", now)
         put(pkg, "confirmed", 0L)
+        markEvidence(pkg, StreakDays.dayOf(now, zoneOffsetMs))
+    }
+
+    /**
+     * The app said yesterday did not count (a freeze was used on it). If a session yesterday was long enough for TAG to call
+     * it done, that was a false positive: the threshold goes above the longest of them.
+     */
+    fun onMissedYesterday(pkg: String, sessions: List<Session>, now: Long) {
+        val day = StreakDays.dayOf(now, zoneOffsetMs) - 1
+        markEvidence(pkg, day)
+        val longest = sessions.filter { StreakDays.dayOf(it.startMs, zoneOffsetMs) == day }.maxOfOrNull { lengthIn(it, day) } ?: return
+        if (longest >= threshold(pkg)) put(pkg, "floor", maxOf(long(pkg, "floor"), (longest * 1.2).toLong()).coerceAtMost(DoneThreshold.MAX_MS))
+    }
+
+    /**
+     * A quiet day: two days ago the app said nothing (no reminder, no confirmation, no freeze notice the next day) and a session
+     * crossed the threshold, so by the app's own silence it counted. The first session that crossed it is the sample (the
+     * first, not the longest, so that staying on to scroll does not push the threshold up). Runs once per day.
+     */
+    fun settle(pkg: String, sessions: List<Session>, now: Long) {
+        val day = StreakDays.dayOf(now, zoneOffsetMs) - 2
+        if (long(pkg, "settled") == day + 1) return
+        put(pkg, "settled", day + 1)
+        if (day + 1 in evidence(pkg)) return
+        val first = sessions.filter { StreakDays.dayOf(it.startMs, zoneOffsetMs) == day && lengthIn(it, day) >= threshold(pkg) }
+            .minByOrNull { it.startMs } ?: return
+        val len = lengthIn(first, day)
+        if (len > DoneThreshold.SAMPLE_MAX_MS) return
+        env.put(key(pkg, "samples"), (samples(pkg) + len).takeLast(DoneThreshold.KEEP).joinToString(","))
     }
 
     /** The app said the streak grew or took its own reminder down: today is done, and the session behind it teaches the threshold. */
     fun onConfirmed(pkg: String, sessions: List<Session>, now: Long) {
         put(pkg, "confirmed", StreakDays.dayOf(now, zoneOffsetMs) + 1)
+        markEvidence(pkg, StreakDays.dayOf(now, zoneOffsetMs))
         val behind = sessions.filter { it.endMs in now - 15 * 60_000L..now + 2 * 60_000L && it.length in 3_000L..DoneThreshold.SAMPLE_MAX_MS &&
                 StreakDays.dayOf(it.startMs, zoneOffsetMs) == StreakDays.dayOf(it.endMs, zoneOffsetMs) }.maxOfOrNull { it.length } ?: return
         val kept = (samples(pkg) + behind).takeLast(DoneThreshold.KEEP)
@@ -114,6 +151,7 @@ class DoneModel(private val env: StreakBook.Env, private val zoneOffsetMs: Long 
     fun onUserSaysDone(pkg: String, sessions: List<Session>, now: Long) {
         val day = StreakDays.dayOf(now, zoneOffsetMs)
         put(pkg, "confirmed", day + 1)
+        markEvidence(pkg, day)
         val longest = sessions.filter { StreakDays.dayOf(it.startMs, zoneOffsetMs) == day && it.length in 3_000L..DoneThreshold.SAMPLE_MAX_MS }
             .maxOfOrNull { it.length } ?: return
         env.put(key(pkg, "samples"), (samples(pkg) + longest).takeLast(DoneThreshold.KEEP).joinToString(","))

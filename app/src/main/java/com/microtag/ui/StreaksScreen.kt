@@ -111,7 +111,7 @@ fun StreaksScreen(onBack: () -> Unit) {
                     if (access) {
                         Text(
                             "Counts as done after ${dur(r.thresholdMs)} open" +
-                                (if (r.samples > 0) ", learned from ${r.samples} ${if (r.samples == 1) "day" else "days"}" else " (the starting guess: it learns from days the app confirms or you tap Done, not from use alone)") +
+                                (if (r.samples > 0) ", learned from ${r.samples} ${if (r.samples == 1) "day" else "days"}" else " (the starting guess: it learns from days the app confirms, from quiet days, from reminders that came too late, and from your Done taps)") +
                                 (if (r.floorMs > 0) ". Raised after a false alarm." else "."),
                             style = body
                         )

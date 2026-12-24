@@ -41,8 +41,9 @@ object StreakNudge {
     fun check(context: Context, now: Long = System.currentTimeMillis()) {
         val ctx = context.applicationContext
         val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
-        if (hour < FROM_HOUR || hour > TO_HOUR) return
         if (!UsageSessions.hasAccess(ctx)) return
+        for (pkg in TagSettings(ctx).streakApps) StreakStore.settle(ctx, pkg, now)
+        if (hour < FROM_HOUR || hour > TO_HOUR) return
         val settings = TagSettings(ctx)
         if (!TileGate.isOn(MicrotagPrefs(ctx), TagKeys.STREAKS) || settings.quietReason() != null) return
         val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

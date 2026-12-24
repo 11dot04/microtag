@@ -13,7 +13,7 @@
 - **Streaks has its own screen.** Open it from the Streaks tile. It shows the usage access switch, then a card for each app you watch: the streak, today's recorded sessions, how long it has to be open to count and how that was learned, with buttons to forget it or stop watching. Adding apps is a folded list with search.
 - **Gemini Nano.** In AI settings, pick Gemini Nano to use the small model that Android keeps on some phones. It needs no key and nothing leaves the phone. Its window is short, which suits writing a rule; it only answers while TAG is open, so shortening chips in the background may not work.
 - **Streaks read at-risk notices.** A reminder such as "Your 2 day streak is waiting" now counts as seeing the streak, so the Streaks screen no longer says it has seen nothing.
-- **A minute is the starting guess.** Until an app has taught TAG otherwise, a streak counts as done after a minute open, not twenty seconds.
+- **A minute is the starting guess, and the floor.** A streak counts as done after a minute open, and TAG only ever raises that: when a reminder or a used-up freeze shows a session was not enough, and from quiet days the app never complained about.
 - **Music only when the song changes.** Pausing, resuming or a player re-posting its controls no longer lifts the same song again.
 - **Staying alive.** Settings shows whether TAG is allowed unrestricted battery, and opens the system page to change it.
 - **Smoother sheets.** The notch at the bottom of the sheets has rounded corners now.

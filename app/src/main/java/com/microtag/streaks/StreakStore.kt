@@ -26,9 +26,9 @@ object StreakStore {
         }
     }
 
-    /** Sessions of [pkg] since the start of yesterday, so one that began before the day rolled over is still seen. Empty without Usage Access. */
+    /** Sessions of [pkg] over the last few days: yesterday's for the freeze check, the day before's for quiet-day learning. Empty without Usage Access. */
     private fun recentSessions(context: Context, pkg: String, now: Long): List<Session> =
-        UsageSessions.sessions(context, setOf(pkg), now - 36 * 3_600_000L, now)[pkg].orEmpty()
+        UsageSessions.sessions(context, setOf(pkg), now - 80 * 3_600_000L, now)[pkg].orEmpty()
 
     private fun book(context: Context): StreakBook {
         book?.let { return it }
@@ -52,6 +52,11 @@ object StreakStore {
         if (UsageSessions.hasAccess(context)) {
             val d = done(context)
             when {
+                ev.kind == StreakKind.AT_RISK && ev.yesterday -> {
+                    val sessions = recentSessions(context, pkg, now)
+                    d.onMissedYesterday(pkg, sessions, now)
+                    d.onAtRisk(pkg, sessions, now)
+                }
                 ev.kind == StreakKind.AT_RISK -> d.onAtRisk(pkg, recentSessions(context, pkg, now), now)
                 ev.kind == StreakKind.COUNT && show != null && !show.title.startsWith("New") -> d.onConfirmed(pkg, recentSessions(context, pkg, now), now)
             }
@@ -65,6 +70,11 @@ object StreakStore {
      */
     fun doneToday(context: Context, pkg: String, now: Long = System.currentTimeMillis()): Boolean =
         book(context).countedToday(pkg, now, zone(now)) || done(context).doneToday(pkg, recentSessions(context, pkg, now), now)
+
+    /** Quiet-day learning for [pkg]; the evening job calls it. */
+    fun settle(context: Context, pkg: String, now: Long = System.currentTimeMillis()) {
+        if (UsageSessions.hasAccess(context)) done(context).settle(pkg, recentSessions(context, pkg, now), now)
+    }
 
     fun alive(context: Context, pkg: String, now: Long = System.currentTimeMillis()): Boolean = book(context).alive(pkg, now, zone(now))
 

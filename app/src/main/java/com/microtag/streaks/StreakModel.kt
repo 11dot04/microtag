@@ -20,7 +20,8 @@ enum class StreakKind {
     FREEZE
 }
 
-data class StreakEvent(val kind: StreakKind, val count: Int?, val hoursLeft: Int?)
+/** [yesterday]: the notice is about the day before (a freeze covered a missed day), so yesterday did NOT count. */
+data class StreakEvent(val kind: StreakKind, val count: Int?, val hoursLeft: Int?, val yesterday: Boolean = false)
 
 object StreakParse {
     private val streakWord = Regex("""(?i)\bstreaks?\b|in a row|consecutive|🔥""")
@@ -52,7 +53,7 @@ object StreakParse {
         val n = counts.asSequence().mapNotNull { it.find(all)?.groupValues?.get(1)?.toIntOrNull() }.firstOrNull()
         val h = hours.asSequence().mapNotNull { it.find(all)?.groupValues?.get(1)?.toIntOrNull() }.firstOrNull()
         return when {
-            freezeSaved.containsMatchIn(all) && !lost.containsMatchIn(all) -> StreakEvent(StreakKind.AT_RISK, n, h)
+            freezeSaved.containsMatchIn(all) && !lost.containsMatchIn(all) -> StreakEvent(StreakKind.AT_RISK, n, h, yesterday = true)
             freeze.containsMatchIn(all) && !lost.containsMatchIn(all) && n == null -> StreakEvent(StreakKind.FREEZE, null, null)
             record.containsMatchIn(all) && !risk.containsMatchIn(all) -> StreakEvent(StreakKind.RECORD, n, null)
             lost.containsMatchIn(all) -> StreakEvent(StreakKind.LOST, n, null)
