@@ -123,4 +123,7 @@ dependencies {
     // nothing ships in the APK. Only the screenshot scanner calls them, and that entry point is switched off for v1.
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
+
+    // Gemini Nano through Android's AICore: the on-device option in the AI settings. The model is fetched by AICore, not shipped here.
+    implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
 }

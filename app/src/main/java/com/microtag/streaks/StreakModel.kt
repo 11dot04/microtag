@@ -130,6 +130,10 @@ class StreakBook(private val env: Env) {
             StreakKind.AT_RISK -> {
                 // The app already counted today: a risk notice now is stale.
                 if (s.lastDay == today) null else {
+                    // "Your 2 day streak is waiting" tells us the streak is alive and how long it is, even if no count came before.
+                    ev.count?.let { c ->
+                        if (c > 0) { s.count = c; s.best = maxOf(s.best, c); if (s.lastDay < today - 1) s.lastDay = today - 1 }
+                    }
                     if (s.riskDay != today) { s.riskDay = today; s.risksToday = 0 }
                     if (s.risksToday >= MAX_RISKS_PER_DAY) null else {
                         s.risksToday++

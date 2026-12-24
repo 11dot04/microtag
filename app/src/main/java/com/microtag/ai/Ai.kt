@@ -51,6 +51,7 @@ object Ai {
     fun ready(context: Context? = appContext): Boolean {
         val c = context ?: return false
         val cfg = config(c)
+        if (cfg.provider == AiProvider.ON_DEVICE) return cfg.enabled      // no key, no address: the phone answers
         return cfg.enabled && SecretBox.has(c) && AiProtocol.endpointProblem(cfg.baseUrl) == null
     }
 
@@ -58,6 +59,7 @@ object Ai {
         val c = appContext ?: return null
         val cfg = config(c)
         if (!ready(c)) return null
+        if (cfg.provider == AiProvider.ON_DEVICE) return Nano.completer
         val key = SecretBox.get(c) ?: return null
         return AiClient(cfg, key)
     }
@@ -82,7 +84,7 @@ object Ai {
 
     /** A one-off test of the settings: a tiny request that proves the key, address and model work. Blocking. */
     fun test(context: Context): AiResult {
-        val c = completerFor(context) ?: return AiResult(null, "Turn it on and add a key first")
+        val c = completerFor(context) ?: return AiResult(null, if (config(context).provider == AiProvider.ON_DEVICE) "Turn it on first" else "Turn it on and add a key first")
         return c.complete("Reply with the single word: ok", "ping", 5)
     }
 

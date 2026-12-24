@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,6 +19,7 @@ import com.microtag.ai.Ai
 import com.microtag.ai.AiConfig
 import com.microtag.ai.AiProtocol
 import com.microtag.ai.AiProvider
+import com.microtag.ai.Nano
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,6 +40,10 @@ fun AiSettingsScreen(onBack: () -> Unit) {
     var result by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
+    var nano by remember { mutableStateOf<Nano.State?>(null) }
+    var nanoBytes by remember { mutableStateOf(0L) }
+    val onDevice = cfg.provider == AiProvider.ON_DEVICE
+    LaunchedEffect(cfg.provider) { if (onDevice) nano = Nano.state() }
 
     fun update(c: AiConfig) { cfg = c; Ai.save(context, c) }
 
@@ -47,7 +53,7 @@ fun AiSettingsScreen(onBack: () -> Unit) {
         FormCaption("Optional. It helps write rules and shortens long chips. Nothing is sent until you turn it on, and only a scrubbed copy of a notification is ever sent: long numbers, emails and names are masked first.")
         FormGap(4)
 
-        FormSwitch("Use AI", if (cfg.enabled && !hasKey) "Add a key below to finish" else null, cfg.enabled) { update(cfg.copy(enabled = it)) }
+        FormSwitch("Use AI", if (cfg.enabled && !hasKey && !onDevice) "Add a key below to finish" else null, cfg.enabled) { update(cfg.copy(enabled = it)) }
 
         FormLabel("Provider")
         FormWrap {
@@ -55,6 +61,30 @@ fun AiSettingsScreen(onBack: () -> Unit) {
                 FormChoice(p.label, cfg.provider == p, {
                     if (cfg.provider != p) update(cfg.copy(provider = p, baseUrl = AiProtocol.defaultBase(p), model = AiProtocol.defaultModel(p)))
                 })
+            }
+        }
+        if (onDevice) {
+            FormCaption("Gemini Nano runs on this phone through Android's AICore, so there is no key and nothing is sent anywhere. Its window is short, which suits writing a rule. It only answers while TAG is open, so shortening chips in the background may not work.")
+            FormPlate {
+                Column {
+                    FormCaption(
+                        when (nano) {
+                            null -> "Checking this phone"
+                            Nano.State.READY -> "Ready"
+                            Nano.State.DOWNLOADABLE -> "Supported, but the model is not downloaded yet"
+                            Nano.State.DOWNLOADING -> "Downloading" + if (nanoBytes > 0) ", ${nanoBytes / 1_000_000} MB so far" else ""
+                            Nano.State.UNAVAILABLE -> "Not available on this phone. It needs a supported device, a locked bootloader and an up to date AICore."
+                        },
+                        color = TagColors.White
+                    )
+                    if (nano == Nano.State.DOWNLOADABLE) {
+                        FormGap(8)
+                        FormButton("Download", {
+                            nano = Nano.State.DOWNLOADING; nanoBytes = 0
+                            scope.launch { Nano.download { nanoBytes = it }; nano = Nano.state() }
+                        }, filled = false)
+                    }
+                }
             }
         }
         if (cfg.provider == AiProvider.GEMINI) {
@@ -65,11 +95,14 @@ fun AiSettingsScreen(onBack: () -> Unit) {
             FormLabel("Address")
             FormField(cfg.baseUrl, { update(cfg.copy(baseUrl = it.trim())) }, "https://…", mono = true)
         }
-        FormLabel("Model")
-        FormField(cfg.model, { update(cfg.copy(model = it.trim())) }, "model name", mono = true)
+        if (!onDevice) {
+            FormLabel("Model")
+            FormField(cfg.model, { update(cfg.copy(model = it.trim())) }, "model name", mono = true)
+        }
 
-        FormLabel("Key")
-        if (hasKey) {
+        if (!onDevice) FormLabel("Key")
+        if (onDevice) {
+        } else if (hasKey) {
             FormPlate { FormCaption("A key is saved on this phone.", color = TagColors.White) }
             Row {
                 FormButton("Replace", { hasKey = false }, filled = false)

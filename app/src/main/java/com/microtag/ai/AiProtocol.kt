@@ -9,7 +9,9 @@ enum class AiProvider(val label: String) {
     /** Google's own Gemini API (generateContent), so any model name works, aliases such as "-latest" included. */
     GEMINI("Gemini"),
     /** Anything that speaks the chat-completions protocol: OpenAI, OpenRouter, a local Ollama. */
-    OPENAI_COMPATIBLE("OpenAI-compatible")
+    OPENAI_COMPATIBLE("OpenAI-compatible"),
+    /** Gemini Nano on the phone itself, through Android's AICore. No key, no network. */
+    ON_DEVICE("Gemini Nano")
 }
 
 data class AiConfig(
@@ -42,12 +44,14 @@ object AiProtocol {
         AiProvider.ANTHROPIC -> "https://api.anthropic.com"
         AiProvider.GEMINI -> "https://generativelanguage.googleapis.com/v1beta"
         AiProvider.OPENAI_COMPATIBLE -> "https://api.openai.com/v1"
+        AiProvider.ON_DEVICE -> ""
     }
 
     fun defaultModel(p: AiProvider) = when (p) {
         AiProvider.ANTHROPIC -> "claude-haiku-5-5"
         AiProvider.GEMINI -> "gemini-flash-latest"
         AiProvider.OPENAI_COMPATIBLE -> "gpt-4o-mini"
+        AiProvider.ON_DEVICE -> "gemini-nano"
     }
 
     /**
@@ -93,6 +97,8 @@ object AiProtocol {
                 body = """{"model":${jsonString(cfg.model)},"max_tokens":$maxTokens,"temperature":0,${thinkingOff(base, cfg.model)}""" +
                     """"messages":[{"role":"system","content":${jsonString(system)}},{"role":"user","content":${jsonString(user)}}]}"""
             )
+            // Never sent over the network: [Nano] answers it on the phone.
+            AiProvider.ON_DEVICE -> AiRequest(url = "", headers = emptyMap(), body = "")
         }
     }
 
@@ -128,6 +134,7 @@ object AiProtocol {
                 val first = o.optJSONArray("choices")?.optJSONObject(0) ?: return null
                 first.optJSONObject("message")?.optString("content")?.ifBlank { null }
             }
+            AiProvider.ON_DEVICE -> null
         }
     }.getOrNull()
 

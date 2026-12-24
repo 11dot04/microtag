@@ -111,7 +111,7 @@ fun StreaksScreen(onBack: () -> Unit) {
                     if (access) {
                         Text(
                             "Counts as done after ${dur(r.thresholdMs)} open" +
-                                (if (r.samples > 0) ", learned from ${r.samples} ${if (r.samples == 1) "day" else "days"}" else " (the starting guess, nothing learned yet)") +
+                                (if (r.samples > 0) ", learned from ${r.samples} ${if (r.samples == 1) "day" else "days"}" else " (the starting guess: it learns from days the app confirms or you tap Done, not from use alone)") +
                                 (if (r.floorMs > 0) ". Raised after a false alarm." else "."),
                             style = body
                         )
@@ -125,9 +125,9 @@ fun StreaksScreen(onBack: () -> Unit) {
                     } else {
                         Text("Allow usage access above to record session times.", style = body)
                     }
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (access) FormButton("Forget what it learned", { StreakStore.forget(context, app.pkg); tick++ }, filled = false)
-                        FormButton("Stop watching", { save(picked - app.pkg) }, filled = false)
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (access) FormButton("Forget", { StreakStore.forget(context, app.pkg); tick++ }, Modifier.weight(1f), filled = false)
+                        FormButton("Stop watching", { save(picked - app.pkg) }, Modifier.weight(1f), filled = false)
                     }
                 }
             }

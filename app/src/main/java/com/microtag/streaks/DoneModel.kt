@@ -16,7 +16,7 @@ class Session(val startMs: Long, val endMs: Long) {
 
 /** Learns how long a session has to be to finish the streak, from the sessions that did. */
 object DoneThreshold {
-    const val DEFAULT_MS = 20_000L
+    const val DEFAULT_MS = 60_000L
     const val MIN_MS = 4_000L
     const val MAX_MS = 15 * 60_000L
     const val KEEP = 20
