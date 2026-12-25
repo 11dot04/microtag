@@ -252,7 +252,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
     // What this app has sent lately, plus one the person types or pastes.
     val seen = remember {
         // The log entry comes first, so it is the sample that is picked when the builder opens.
-        // An ongoing rule is built from the app's persistent notification, so only those are offered (they are known for this session only).
+        // An ongoing rule is built from the app's persistent notification, so only those are offered .
         val recent = NotificationSamples.history(pkg).let { all -> if (ongoing) all.filter { it.ongoing } else all }
         val fromLog = prefill?.let { p ->
             val shape = recent.firstOrNull { com.microtag.core.MicrotagLog.sanitize(it.title) == p.title && com.microtag.core.MicrotagLog.sanitize(it.text) == p.text }?.shape ?: NotificationShape.NONE
@@ -416,7 +416,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
         // ---- 01 the notification to work from
         StepHeader("01", "Sample", if (seen.isEmpty()) "none logged" else "${seen.size} logged")
         if (sample == null) {
-            FormCaption(if (ongoing) "No ongoing notification from this app has been seen since TAG started. Start the thing (a timer, a download, a ride), then come back, or type one below." else if (com.microtag.core.MicrotagLog.enabled) "Nothing from this app is in the log yet. Let it send one, then come back, or type one below." else "Logging is off, so nothing is kept. Turn it on in Logs, or type a sample below.")
+            FormCaption(if (ongoing) "No ongoing notification from this app is in the log. Start the thing (a timer, a download, a ride), then come back, or type one below." else if (com.microtag.core.MicrotagLog.enabled) "Nothing from this app is in the log yet. Let it send one, then come back, or type one below." else "Logging is off, so nothing is kept. Turn it on in Logs, or type a sample below.")
         } else {
             FormPlate {
                 Column {

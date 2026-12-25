@@ -33,7 +33,7 @@ object NotificationSamples {
     data class Sample(
         val pkg: String, val title: String, val text: String, val timeMs: Long,
         val shape: NotificationShape = NotificationShape.NONE,
-        /** Seen while the app's notification was ongoing; only known for what was seen this session. */
+        /** Seen while the app's notification was ongoing (the log keeps that with each entry). */
         val ongoing: Boolean = false
     )
 
@@ -70,7 +70,7 @@ object NotificationSamples {
      */
     fun history(pkg: String, limit: Int = 30): List<Sample> {
         val fromLog = MicrotagLog.snapshot().filter { it.pkg == pkg && (it.title.isNotBlank() || it.text.isNotBlank()) }
-            .map { Sample(it.pkg, it.title, it.text, it.timeMs) }
+            .map { Sample(it.pkg, it.title, it.text, it.timeMs, ongoing = it.meta.startsWith("ongoing=true")) }
         return (recent(pkg) + fromLog).distinctBy { key(it.title, it.text) }.sortedByDescending { it.timeMs }.take(limit)
     }
 
