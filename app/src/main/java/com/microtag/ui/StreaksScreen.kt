@@ -93,6 +93,15 @@ fun StreaksScreen(onBack: () -> Unit) {
 
         item { FormLabel("Watching") }
         val watching = apps.filter { it.pkg in picked }
+        if (watching.isNotEmpty()) {
+            val leftNames = watching.filter { !StreakStore.doneToday(context, it.pkg) }.map { it.label }
+            item(key = "left$tick") {
+                FormCaption(
+                    if (leftNames.isEmpty()) "All done today." else "${leftNames.size} left today: ${leftNames.joinToString(", ")}",
+                    color = if (leftNames.isEmpty()) TagColors.AccentText else TagColors.White
+                )
+            }
+        }
         if (watching.isEmpty()) {
             item { FormCaption(if (apps.isEmpty()) "Loading your apps" else "No apps yet. Add one below.") }
         }
@@ -121,7 +130,7 @@ fun StreaksScreen(onBack: () -> Unit) {
                                 .border(2.dp, if (on) TagColors.Lime else TagColors.Outline, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
-                                when { r.done -> "DONE"; r.alive -> "NOT YET"; else -> "NO STREAK" },
+                                when { r.done -> "DONE"; r.streak == 0 -> "NO STREAK"; else -> "NOT YET" },
                                 style = mono.copy(color = if (on) TagColors.OnLime else TagColors.Outline)
                             )
                         }
@@ -212,6 +221,8 @@ fun StreaksScreen(onBack: () -> Unit) {
                         )
                         if (notes.isNotEmpty()) Text(notes.joinToString(" "), style = body)
                     }
+                    // Counted already? Say so here, and TAG learns from it.
+                    if (!r.done) FormButton("Done today", { StreakStore.markDone(context, app.pkg); tick++ })
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (access) FormButton("Unlearn", { StreakStore.forget(context, app.pkg); tick++ }, Modifier.weight(1f).fillMaxHeight(), filled = false)
                         FormButton("Don't watch", { save(picked - app.pkg) }, Modifier.weight(1f).fillMaxHeight(), filled = false)

@@ -87,6 +87,29 @@ object Sequence {
 
     private fun plain(w: String, first: Boolean) = w.length in 2..14 && w.all(Char::isLetter) && (first || w.all { it.isLowerCase() })
 
+    /**
+     * The pattern for the words the person tapped ([picked], out of the notification's [words]): each word literally
+     * (numbers as any number), in the order they appear; words that sit next to each other are joined by a gap of
+     * punctuation or spaces, the rest by anything. Case does not matter.
+     */
+    fun pattern(words: List<String>, picked: Collection<String>): String {
+        val at = words.indices.filter { words[it] in picked }
+        if (at.isEmpty()) return ""
+        val sb = StringBuilder("(?i)")
+        at.forEachIndexed { k, i ->
+            if (k > 0) sb.append(if (i == at[k - 1] + 1) """\W+""" else ".*?")
+            val w = words[i]
+            if (w.all(Char::isDigit)) sb.append("""\d+""") else w.forEach { c -> if (c.isLetterOrDigit()) sb.append(c) else sb.append('\\').append(c) }
+        }
+        return sb.toString()
+    }
+
+    /** A pattern as plain words for display: no escapes, numbers as #, gaps as an ellipsis. */
+    fun friendly(regex: String): String = regex
+        .replace("(?i)", "").replace("""\p{L}+""", "…").replace("""\W+""", " ").replace("""\d+""", "#")
+        .replace(".*?", " … ").replace(Regex("""\\(.)"""), "$1").replace(Regex("""[()?:|*]"""), " ")
+        .replace(Regex("""\s+"""), " ").trim()
+
     /** A short stage label from a sample: its title, or the first words of its text. */
     fun labelOf(title: String, text: String): String {
         val t = title.trim().ifBlank { text.trim() }

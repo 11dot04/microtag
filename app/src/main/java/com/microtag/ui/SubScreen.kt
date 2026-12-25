@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -143,17 +144,26 @@ fun SubScreen(
 ) {
     SubFrame(onBack, modifier, action) {
         if (header != null) {
-            // A pinned header (the live preview of what is being built) stays put while the rest scrolls beneath it.
-            Column(Modifier.fillMaxSize()) {
-                Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-                Box(Modifier.fillMaxWidth().background(TagColors.Black).padding(horizontal = 20.dp, vertical = 8.dp)) { header() }
+            // A floating header (the live preview of what is being built): the page scrolls beneath it and fades out under it.
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            var headerPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            val fade = 24.dp
+            Box(Modifier.fillMaxSize()) {
                 Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(spacing)
                 ) {
+                    Spacer(Modifier.height((with(density) { headerPx.toDp() } - fade).coerceAtLeast(0.dp)))
                     content()
                     Spacer(Modifier.height(96.dp))
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                }
+                Column(Modifier.fillMaxWidth().onSizeChanged { headerPx = it.height }) {
+                    Column(Modifier.fillMaxWidth().background(TagColors.Black)) {
+                        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+                        Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp)) { header() }
+                    }
+                    Box(Modifier.fillMaxWidth().height(fade).background(Brush.verticalGradient(listOf(TagColors.Black, Color.Transparent))))
                 }
             }
             return@SubFrame

@@ -377,17 +377,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
         leave, spacing = 10.dp,
         header = {
             // The chip as it will look, always in view: whatever is changed below shows here at once.
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                ChipPreview(pkg, iconMode, previewText, materialName, materialBusy)
-                Text(
-                    when {
-                        !ruleOk -> "Not built yet"
-                        previewText != null -> "Matches this notification · $madeCount of ${samples.size} logged make a chip"
-                        else -> "No match for this notification"
-                    },
-                    style = FormMono, modifier = Modifier.padding(horizontal = 6.dp)
-                )
-            }
+            ChipPreview(pkg, iconMode, previewText, materialName, materialBusy)
         },
         action = {
             // Save and Delete float beside Back, so they are in reach however far the page has scrolled.
@@ -556,7 +546,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
         }
 
         // ---- 04 how it looks
-        StepHeader("04", "Look", "name, icon, length")
+        StepHeader(if (ruleOk && samples.isNotEmpty()) "04" else "03", "Look", "name, icon, length")
         FormField(name, { name = it }, "A name (optional)")
         FormLabel("Icon")
         // Every notification needs a small icon, so there is no "none": the chip is the icon and the text.
@@ -639,8 +629,26 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
 
 /** Tap up to three words from the sample to build a rule without the AI. */
 @Composable
+private fun sampleWords(sample: AiRuleHelper.Sample): List<String> =
+    "${sample.title} ${sample.text}".trim().split(Regex("""\s+""")).map { it.trim(',', '.', ';', ':', '!', '?', '(', ')', '"', '\'') }.filter { it.isNotEmpty() }.distinct().take(60)
+
+/** Words of a logged notification to tap: each tap changes [onPicked] at once, so there is no button to press. */
+@Composable
+private fun LiveWords(sample: AiRuleHelper.Sample, picks: androidx.compose.runtime.snapshots.SnapshotStateList<String>, onPicked: (List<String>, List<String>) -> Unit) {
+    val words = remember(sample) { sampleWords(sample) }
+    FormWrap {
+        words.forEach { w ->
+            FormChoice(w, w in picks, {
+                if (w in picks) picks.remove(w) else if (picks.size < 5) picks.add(w)
+                onPicked(words, picks.toList())
+            })
+        }
+    }
+}
+
+@Composable
 private fun TapWords(sample: AiRuleHelper.Sample, picks: androidx.compose.runtime.snapshots.SnapshotStateList<String>, button: String = "Build rule", onBuild: (RuleSuggester.Suggestion?) -> Unit) {
-    val words = remember(sample) { "${sample.title} ${sample.text}".trim().split(Regex("""\s+""")).map { it.trim(',', '.', ';', ':', '!', '?', '(', ')', '"', '\'') }.filter { it.isNotEmpty() }.distinct().take(60) }
+    val words = remember(sample) { sampleWords(sample) }
     FormCaption("Tap what you want on the chip.", color = TagColors.Outline)
     FormWrap {
         words.forEach { w ->
@@ -701,8 +709,6 @@ private fun ChipPreview(pkg: String, iconMode: UserRule.IconMode, text: String?,
                 style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = if (text != null) TagColors.White else TagColors.Dim)
             )
         }
-        Spacer(Modifier.weight(1f))
-        QuietTag("chip preview")
     }
 }
 
@@ -809,8 +815,8 @@ private fun StageIconField(label: String, pkg: String, sample: AiRuleHelper.Samp
 
 /** The progress chip as it will look at the stage the replay ends on: icon, stage name, and one segment per stage. */
 @Composable
-private fun SeqPreview(pkg: String, stage: String?, filled: Int, total: Int, caption: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun SeqPreview(pkg: String, stage: String?, filled: Int, total: Int) {
+    Column {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(TagColors.Surface).padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
@@ -824,8 +830,6 @@ private fun SeqPreview(pkg: String, stage: String?, filled: Int, total: Int, cap
                         style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = if (stage != null) TagColors.White else TagColors.Dim)
                     )
                 }
-                Spacer(Modifier.weight(1f))
-                QuietTag("chip preview")
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 repeat(total.coerceAtLeast(1)) { k ->
@@ -833,7 +837,6 @@ private fun SeqPreview(pkg: String, stage: String?, filled: Int, total: Int, cap
                 }
             }
         }
-        Text(caption, style = FormMono, modifier = Modifier.padding(horizontal = 6.dp))
     }
 }
 
@@ -886,12 +889,7 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
         header = {
             SeqPreview(
                 pkg, last?.let { stages[it.stage].label.ifBlank { null } } ?: stages.firstOrNull()?.label?.ifBlank { null },
-                last?.filled ?: if (stages.isEmpty()) 0 else 1, stages.size,
-                when {
-                    stages.isEmpty() -> "Add the stages below"
-                    last != null -> "Ends at stage ${last!!.filled} of ${last!!.total} on the logged notifications"
-                    else -> "None of the logged notifications moves it yet"
-                }
+                last?.filled ?: if (stages.isEmpty()) 0 else 1, stages.size
             )
         },
         action = {
@@ -955,10 +953,11 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
                             if (st.sample != null) {
                                 // From a logged notification: tap the words that tell this stage; the pattern is built for you.
                                 val picks = remember(st.sample) { mutableStateListOf<String>() }
-                                TapWords(st.sample, picks, button = "Use these words") { sug ->
-                                    if (sug != null) stages[i] = st.copy(regex = sug.regex)
+                                LiveWords(st.sample, picks) { words, now ->
+                                    val rx = Sequence.pattern(words, now)
+                                    stages[i] = st.copy(regex = rx, label = st.label.ifBlank { now.joinToString(" ").take(22) })
                                 }
-                                FormCaption("Looks for: ${st.regex.replace(Regex("""\\[A-Za-z]\+?"""), " ").replace("\\", "").replace(Regex("""\s+"""), " ").trim()}", color = TagColors.Dim)
+                                FormCaption("Looks for: ${Sequence.friendly(st.regex).ifBlank { "nothing yet, tap words" }}", color = TagColors.Dim)
                                 TextAction(if (editing == i) "HIDE PATTERN" else "EDIT PATTERN") { editing = if (editing == i) null else i }
                                 if (editing == i) FormField(st.regex, { stages[i] = st.copy(regex = it) }, "Words to look for", mono = true)
                             } else {
@@ -993,7 +992,7 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
             }
         }
 
-        StepHeader("04", "Look", "name and icon")
+        StepHeader(if (stages.isNotEmpty()) "04" else "02", "Look", "name and icon")
         FormField(name, { name = it }, "A name, like “Food order”")
         FormLabel("Icon when a stage has none of its own")
         val icons = listOf(UserRule.IconMode.APP, UserRule.IconMode.BUILTIN)

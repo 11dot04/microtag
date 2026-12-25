@@ -28,6 +28,8 @@
 - **Smoother sheets.** The notch at the bottom of the sheets has rounded corners now.
 - **OPEN on long labels.** The OPEN button on a Wikipedia disambiguation card is no longer clipped.
 - **Share an Inspect card as a picture.** The share arrow on a card now sends the card as an image (kept in Pictures/TAG), with its text beside it.
+- **Streaks tell you what is left.** The evening chip now lists every watched streak that is not done, including apps that never send a streak notice, with a Done button for each. The Streaks screen says how many are left, and every card has a Done today button that teaches TAG. Duolingo's "I froze your streak! ... Practice today or you'll lose your 12 day streak" is now read.
+- **A floating preview.** The chip preview in the builders floats over the page and fades into black, with no caption. In sequences, tapping words sets the stage's pattern straight away. Step numbers no longer skip.
 
 ## 1.1.1
 
