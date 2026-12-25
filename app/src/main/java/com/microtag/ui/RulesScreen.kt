@@ -683,7 +683,7 @@ private fun ChatBubble(fromPerson: Boolean, text: String, dim: Boolean = false) 
 @Composable
 private fun ChipPreview(pkg: String, iconMode: UserRule.IconMode, text: String?, materialName: String = "", downloading: Boolean = false) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(TagColors.Surface).padding(horizontal = 18.dp, vertical = 16.dp),
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
@@ -787,14 +787,19 @@ private fun StageIconField(label: String, pkg: String, sample: AiRuleHelper.Samp
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // Folded away until wanted: most stages keep the sequence's icon, and the picker is a lot to show on every tile.
+    var open by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        FormLabel("Icon for this stage")
-        Spacer(Modifier.weight(1f))
-        if (current.isNotBlank()) TextAction("USE THE SEQUENCE'S") { onSet(""); status = null }
+        FormLabel("Icon")
+        FormGapW(8)
+        Text(current.replace('_', ' ').ifBlank { "the sequence's" }, style = FormMono, maxLines = 1, modifier = Modifier.weight(1f))
+        if (current.isNotBlank()) TextAction("RESET") { onSet(""); status = null }
+        TextAction(if (open) "DONE" else "CHANGE") { open = !open }
     }
+    if (!open) return
     MaterialIconPicker(
         label = label, pkg = pkg, sampleTitle = sample?.title.orEmpty(), sampleText = sample?.text.orEmpty(),
-        materialName = current, status = status,
+        materialName = current, status = status, hint = false,
         onChoose = { raw ->
             val n = raw.trim().lowercase().replace(' ', '_')
             if (!busy && n.isNotEmpty()) {
@@ -817,7 +822,7 @@ private fun StageIconField(label: String, pkg: String, sample: AiRuleHelper.Samp
 @Composable
 private fun SeqPreview(pkg: String, stage: String?, filled: Int, total: Int) {
     Column {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(TagColors.Surface).padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier.clip(CircleShape).background(TagColors.Black).border(2.dp, TagColors.Outline, CircleShape).padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),

@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun MaterialIconPicker(
     label: String, pkg: String, sampleTitle: String, sampleText: String,
-    materialName: String, status: String?, onChoose: (String) -> Unit
+    materialName: String, status: String?, hint: Boolean = true, onChoose: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf(materialName.replace('_', ' ')) }
@@ -50,7 +50,7 @@ fun MaterialIconPicker(
             modifier = Modifier.fillMaxWidth().menuAnchor(androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable),
             singleLine = true, shape = RoundedCornerShape(18.dp), colors = fieldColors,
             textStyle = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = TagColors.White),
-            placeholder = { Text("Say what it is: car, money, parcel…", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = TagColors.Dim)) },
+            placeholder = { Text(if (hint) "Say what it is: car, money, parcel…" else "Icon name, like parcel", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = TagColors.Dim)) },
             trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }
         )
         ExposedDropdownMenu(
@@ -95,5 +95,5 @@ fun MaterialIconPicker(
         }
     }
     status?.let { FormCaption(it) }
-        ?: FormCaption(if (materialName.isBlank()) "The icon is fetched from Google’s Material Symbols once and kept on this phone. It is not part of the app." else "Saved on this phone: $materialName.")
+        ?: if (hint) FormCaption(if (materialName.isBlank()) "The icon is fetched from Google’s Material Symbols once and kept on this phone. It is not part of the app." else "Saved on this phone: $materialName.") else Unit
 }
