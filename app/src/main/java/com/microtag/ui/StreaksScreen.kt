@@ -139,13 +139,10 @@ fun StreaksScreen(onBack: () -> Unit) {
                                     .clickable { editing = if (editing == app.pkg) null else app.pkg }.padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
                                 Text("DONE AFTER", style = mono, maxLines = 1)
-                                Row(verticalAlignment = Alignment.Bottom) {
-                                    Text(dur(r.thresholdMs), maxLines = 1, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 22.sp, color = if (r.manualMs > 0L) TagColors.Lime else TagColors.White))
-                                    Text(" MIN", style = mono, modifier = Modifier.padding(bottom = 4.dp))
-                                }
+                                Text(dur(r.thresholdMs), maxLines = 1, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 22.sp, color = if (r.manualMs > 0L) TagColors.Lime else TagColors.White))
                             }
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(TagColors.Black).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                Text("LEARNED", style = mono, maxLines = 1)
+                                Text("BASED ON", style = mono, maxLines = 1)
                                 Text("${r.samples} d", maxLines = 1, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 22.sp, color = TagColors.White))
                             }
                         }
@@ -165,14 +162,7 @@ fun StreaksScreen(onBack: () -> Unit) {
                                     Modifier.width(52.dp).height(40.dp).clip(CircleShape).background(TagColors.Lime).clickable { editing = null },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    val ink = TagColors.OnLime
-                                    androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
-                                        val path = androidx.compose.ui.graphics.Path().apply {
-                                            moveTo(size.width * 0.08f, size.height * 0.55f); lineTo(size.width * 0.38f, size.height * 0.85f); lineTo(size.width * 0.92f, size.height * 0.18f)
-                                        }
-                                        drawPath(path, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                            width = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                                    }
+                                    TagIcon(com.microtag.R.drawable.ic_check, TagColors.OnLime, size = 22.dp)
                                 }
                             }
                             if (r.manualMs > 0L) {

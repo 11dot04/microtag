@@ -150,24 +150,19 @@ fun FormSplitButton(label: String, onClick: () -> Unit, options: List<Pair<Strin
     Box(modifier) {
         androidx.compose.material3.SplitButtonLayout(
             leadingButton = {
-                androidx.compose.material3.SplitButtonDefaults.LeadingButton(onClick = { view.tick(Tick.Press); onClick() }, colors = colors) {
+                androidx.compose.material3.SplitButtonDefaults.LeadingButton(onClick = { view.tick(Tick.Press); onClick() }, modifier = Modifier.height(46.dp), colors = colors) {
                     Text(label, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.OnLime))
                 }
             },
             trailingButton = {
-                androidx.compose.material3.SplitButtonDefaults.TrailingButton(checked = open, onCheckedChange = { view.tick(Tick.Press); open = it }, colors = colors) {
+                androidx.compose.material3.SplitButtonDefaults.TrailingButton(checked = open, onCheckedChange = { view.tick(Tick.Press); open = it }, modifier = Modifier.height(46.dp), colors = colors) {
                     val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "split-arrow")
-                    val ink = TagColors.OnLime
-                    androidx.compose.foundation.Canvas(
-                        Modifier.size(androidx.compose.material3.SplitButtonDefaults.TrailingIconSize)
-                            .graphicsLayer { rotationZ = turn }
-                    ) {
-                        val path = androidx.compose.ui.graphics.Path().apply {
-                            moveTo(size.width * 0.15f, size.height * 0.35f); lineTo(size.width / 2, size.height * 0.68f); lineTo(size.width * 0.85f, size.height * 0.35f)
-                        }
-                        drawPath(path, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(
-                            width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                    }
+                    // The app's own chevron, turned down, and up while the menu is open.
+                    TagIcon(
+                        com.microtag.R.drawable.ic_chevron_right, TagColors.OnLime,
+                        Modifier.graphicsLayer { rotationZ = 90f + turn },
+                        androidx.compose.material3.SplitButtonDefaults.TrailingIconSize
+                    )
                 }
             }
         )

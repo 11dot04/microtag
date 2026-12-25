@@ -842,7 +842,7 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
                             Text(src.take(60), maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Image(
-                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_arrow_ne), contentDescription = null,
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_arrow_forward), contentDescription = null,
                                     colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(TagColors.Lime), modifier = Modifier.size(16.dp)
                                 )
                                 FormGapW(6)
