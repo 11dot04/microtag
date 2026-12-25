@@ -17,6 +17,7 @@
 - **The streak tells TAG when it ticked.** A streak notice that arrives while the app is open teaches the time from when you opened it, not the whole sitting, and an app taking its own reminder down counts as confirmation.
 - **The rule builder keeps the chip in view.** The preview is pinned at the top while you work; the test is one compact list; name, icon, chip length and stays-up sit in a Look step, and the pattern, chip text and sharing are under Advanced.
 - **Sequences use the same builder.** Each stage can be picked by tapping words from its logged notification (the pattern is built for you) and can have an icon of its own; the preview shows the progress chip, and Save and Delete float like in rules.
+- **Ongoing rules.** A third kind of rule, from the arrow next to New rule: it follows one persistent notification (a timer, a download, a ride), only matches while it is ongoing, keeps its chip up as long as the app does and updates it as it changes (at most every five seconds).
 - **New rule has an arrow.** New sequence now lives in the menu of a Material split button next to New rule.
 - **Sequences are easier to read.** The stage fields are visible, and the replay lists only the notifications that move the sequence.
 - **Interceptions no longer touches the numeral** on the docked stats header; it sits on two lines beside it.

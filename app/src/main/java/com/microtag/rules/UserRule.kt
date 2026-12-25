@@ -25,7 +25,12 @@ data class UserRule(
     val createdAt: Long = 0L,
     val contributed: Boolean = false,
     /** A sequence rule: the stages of a run of notifications, shown as one progress chip. [regex] is then built from them. */
-    val stages: List<SeqStage> = emptyList()
+    val stages: List<SeqStage> = emptyList(),
+    /**
+     * An ongoing rule follows one persistent notification (a timer, a download, a ride): it only matches while the app's
+     * notification is ongoing, the chip stays up as long as the notification does, and it updates as the notification changes.
+     */
+    val ongoing: Boolean = false
 ) {
     val isSequence: Boolean get() = stages.isNotEmpty()
 
@@ -39,7 +44,7 @@ data class UserRule(
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("pkg", pkg); put("label", appLabel); put("name", name); put("regex", regex); put("pill", pill)
         put("field", field.name); put("timeout", timeoutSeconds); put("ic", ignoreCase); put("iconMode", iconMode.name)
-        put("icon", iconName); put("pillMode", pillMode.name); put("on", enabled); put("t", createdAt); put("shared", contributed)
+        put("icon", iconName); put("pillMode", pillMode.name); put("on", enabled); put("t", createdAt); put("shared", contributed); if (ongoing) put("ongoing", true)
         if (stages.isNotEmpty()) put("stages", JSONArray().also { a -> stages.forEach { a.put(JSONObject().put("l", it.label).put("r", it.regex).apply { if (it.icon.isNotBlank()) put("i", it.icon) }) } })
     }
 
@@ -54,7 +59,7 @@ data class UserRule(
                 timeoutSeconds = o.optInt("timeout", 15), ignoreCase = o.optBoolean("ic", true),
                 iconMode = en(o.optString("iconMode"), IconMode.values(), IconMode.APP),
                 iconName = o.optString("icon", "ic_capsule_bolt"), pillMode = en(o.optString("pillMode"), PillMode.values(), PillMode.FIT),
-                enabled = o.optBoolean("on", true), createdAt = o.optLong("t", 0L), contributed = o.optBoolean("shared", false),
+                ongoing = o.optBoolean("ongoing", false), enabled = o.optBoolean("on", true), createdAt = o.optLong("t", 0L), contributed = o.optBoolean("shared", false),
                 stages = o.optJSONArray("stages")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { SeqStage(it.optString("l"), it.optString("r"), it.optString("i")) } } }.orEmpty()
             )
         }
@@ -175,9 +180,11 @@ class UserRuleBook(private val dir: File) {
     }
 
     /** The first enabled rule for [pkg] that matches, with its pill built and fitted. */
-    fun evaluate(pkg: String, title: String, text: String, limit: Int = PillText.LIMIT, shape: NotificationShape = NotificationShape.NONE): UserMatch? {
+    fun evaluate(pkg: String, title: String, text: String, limit: Int = PillText.LIMIT, shape: NotificationShape = NotificationShape.NONE, ongoing: Boolean = false): UserMatch? {
         for (rule in rules) {
             if (!rule.enabled || !rule.pkg.equals(pkg, ignoreCase = true)) continue
+            // An ongoing rule is about the app's persistent notification and leaves the app's other ones alone.
+            if (rule.ongoing && !ongoing) continue
             val rx = regexOf(rule) ?: continue
             val target = targetOf(rule.field, title, text, shape)
             // A rule about the sender or the conversation has nothing to read on a notification that has neither.

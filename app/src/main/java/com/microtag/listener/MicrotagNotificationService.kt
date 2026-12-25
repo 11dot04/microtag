@@ -510,10 +510,10 @@ class MicrotagNotificationService : NotificationListenerService() {
         //    that is off (tile off, app not picked for streaks) is never matched against the text.
         //    Rules the person made (UserRules) come first, then the built-in file.
         val shape = shapeOf(notif)
-        NotificationSamples.record(pkg, title, text, shape) // memory only, for the rule builder's sample picker
-        val userMatch = UserRules.evaluate(applicationContext, pkg, title, text, shape)
+        NotificationSamples.record(pkg, title, text, shape, ongoing = sbn.isOngoing) // memory only, for the rule builder's sample picker
+        val userMatch = UserRules.evaluate(applicationContext, pkg, title, text, shape, ongoing = sbn.isOngoing)
         val match = userMatch?.let {
-            MatchResult(pillText = it.pill, iconName = if (it.rule.iconMode == UserRule.IconMode.MATERIAL) "ic_capsule_bolt" else it.rule.iconName, timeoutSeconds = it.rule.timeoutSeconds, tile = UserRules.TILE)
+            MatchResult(pillText = it.pill, iconName = if (it.rule.iconMode == UserRule.IconMode.MATERIAL) "ic_capsule_bolt" else it.rule.iconName, timeoutSeconds = if (it.rule.ongoing) 0 else it.rule.timeoutSeconds, tile = UserRules.TILE)
         } ?: RuleEngine.evaluate(pkg, title, text) { rule ->
             TileGate.ruleAllowed(applicationContext, prefs, settings, rule)
         }
@@ -543,7 +543,7 @@ class MicrotagNotificationService : NotificationListenerService() {
                     match.pillText, match.iconName, ruleId)
                 return
             }
-            if (throttled(sbn, match.tile)) {
+            if (throttled(sbn, match.tile, if (userMatch?.rule?.ongoing == true) ONGOING_MIN_MS else 0L)) {
                 logDecision(sbn, "RULE", Decision.UNCHANGED, "$who matched, held back by refresh interval",
                     match.pillText, match.iconName, ruleId)
                 return
@@ -772,8 +772,8 @@ class MicrotagNotificationService : NotificationListenerService() {
      * The first capsule for a notification shows immediately; later changes wait for the interval.
      * A deferred re-check is scheduled so the update still lands when the interval is up.
      */
-    private fun throttled(sbn: StatusBarNotification, tile: String?): Boolean {
-        val interval = intervalMsFor(tile)
+    private fun throttled(sbn: StatusBarNotification, tile: String?, minMs: Long = 0L): Boolean {
+        val interval = maxOf(intervalMsFor(tile), minMs)
         if (interval <= 0L) return false
         if (!capsuleIds.containsKey(sbn.key)) return false
         val last = pillChangedAt[sbn.key] ?: return false
@@ -1053,6 +1053,7 @@ class MicrotagNotificationService : NotificationListenerService() {
         private const val TAG = "MicrotagListener"
         private const val REPLAY_WINDOW_MS = 30_000L   // after reconnecting, notifications replayed in this long are suspect
         private const val REPLAY_GRACE_MS = 5_000L     // posted this close to reconnecting still counts as new
+        private const val ONGOING_MIN_MS = 5_000L     // an ongoing rule re-posts its chip at most this often
         private const val POLL_INTERVAL_MS = 3_000L
         private const val IDLE_POLL_MS = 10_000L    // screen off
         private const val QUIET_POLL_MS = 30_000L   // night hours / Battery Saver

@@ -74,8 +74,9 @@ private sealed interface RulesPage {
     object Home : RulesPage
     object Pick : RulesPage
     object PickSeq : RulesPage
+    object PickOngoing : RulesPage
     class Seq(val pkg: String, val label: String, val rule: UserRule?) : RulesPage
-    class Build(val pkg: String, val label: String, val rule: UserRule?) : RulesPage
+    class Build(val pkg: String, val label: String, val rule: UserRule?, val ongoing: Boolean = rule?.ongoing == true) : RulesPage
 }
 
 private data class PickApp(val pkg: String, val label: String)
@@ -102,26 +103,27 @@ fun RulesScreen(onBack: () -> Unit, onOpenAi: () -> Unit, prefill: RulePrefill? 
             // Back out of a builder opened from Logs goes back to Logs.
             sample != null -> onBack()
             page is RulesPage.Home -> onBack()
-            page is RulesPage.Build && (page as RulesPage.Build).rule == null -> page = RulesPage.Pick
+            page is RulesPage.Build && (page as RulesPage.Build).rule == null -> page = if ((page as RulesPage.Build).ongoing) RulesPage.PickOngoing else RulesPage.Pick
             page is RulesPage.Seq && (page as RulesPage.Seq).rule == null -> page = RulesPage.PickSeq
             else -> page = RulesPage.Home
         }
     }
 
     when (val p = page) {
-        RulesPage.Home -> RulesHomePage(onBack, onOpenAi, onNew = { page = RulesPage.Pick }, onNewSequence = { page = RulesPage.PickSeq },
+        RulesPage.Home -> RulesHomePage(onBack, onOpenAi, onNew = { page = RulesPage.Pick }, onNewSequence = { page = RulesPage.PickSeq }, onNewOngoing = { page = RulesPage.PickOngoing },
             onEdit = { r -> page = if (r.isSequence) RulesPage.Seq(r.pkg, r.appLabel, r) else RulesPage.Build(r.pkg, r.appLabel, r) })
         RulesPage.PickSeq -> RuleAppPicker({ page = RulesPage.Home }) { e -> page = RulesPage.Seq(e.pkg, e.label, null) }
         is RulesPage.Seq -> SequenceBuilderPage(p.pkg, p.label, p.rule, onDone = { page = RulesPage.Home })
         RulesPage.Pick -> RuleAppPicker({ page = RulesPage.Home }) { e -> page = RulesPage.Build(e.pkg, e.label, null) }
-        is RulesPage.Build -> RuleBuilderPage(p.pkg, p.label, p.rule, sample?.takeIf { it.pkg == p.pkg }, onDone = { sample = null; page = RulesPage.Home })
+        RulesPage.PickOngoing -> RuleAppPicker({ page = RulesPage.Home }) { e -> page = RulesPage.Build(e.pkg, e.label, null, ongoing = true) }
+        is RulesPage.Build -> RuleBuilderPage(p.pkg, p.label, p.rule, sample?.takeIf { it.pkg == p.pkg }, p.ongoing, onDone = { sample = null; page = RulesPage.Home })
     }
 }
 
 // ------------------------------------------------------------------ home
 
 @Composable
-private fun RulesHomePage(onBack: () -> Unit, onOpenAi: () -> Unit, onNew: () -> Unit, onNewSequence: () -> Unit, onEdit: (UserRule) -> Unit) {
+private fun RulesHomePage(onBack: () -> Unit, onOpenAi: () -> Unit, onNew: () -> Unit, onNewSequence: () -> Unit, onNewOngoing: () -> Unit, onEdit: (UserRule) -> Unit) {
     val context = LocalContext.current
     val book = remember { UserRules.book(context) }
     var version by remember { mutableIntStateOf(0) }
@@ -133,11 +135,11 @@ private fun RulesHomePage(onBack: () -> Unit, onOpenAi: () -> Unit, onNew: () ->
         FormTitle("Rules")
         FormCaption("Your own rules, per app. When a notification matches, TAG shows what you chose instead of leaving it alone. They run before the built-in ones.")
         Row {
-            FormSplitButton("New rule", onNew, listOf("New sequence" to onNewSequence))
+            FormSplitButton("New rule", onNew, listOf("New ongoing" to onNewOngoing, "New sequence" to onNewSequence))
             FormGapW()
             FormButton(if (aiOn) "AI · On" else "AI · Off", onOpenAi, filled = false)
         }
-        FormCaption("The arrow next to New rule starts a sequence: it follows one app's run of notifications, like an order going from placed to delivered, as one progress chip.")
+        FormCaption("The arrow next to New rule has two more kinds. An ongoing rule follows one persistent notification, like a timer, a download or a ride, and its chip stays up and updates as long as that notification does. A sequence follows one app's run of notifications, like an order going from placed to delivered, as one progress chip.")
         if (rules.isEmpty()) {
             FormPlate { FormCaption("No rules yet. Pick an app, tap the words you want on the chip, and you are done.") }
         } else {
@@ -152,7 +154,7 @@ private fun RulesHomePage(onBack: () -> Unit, onOpenAi: () -> Unit, onNew: () ->
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TagColors.White)
                             )
-                            Text(if (r.isSequence) "Sequence · " + r.stages.joinToString(" → ") { it.label } else r.regex, maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono)
+                            Text(if (r.isSequence) "Sequence · " + r.stages.joinToString(" → ") { it.label } else if (r.ongoing) "Ongoing · " + r.regex else r.regex, maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono)
                             if (r.contributed) Text("Shared", style = FormMono)
                         }
                         TagSwitch(r.enabled, { book.setEnabled(r.id, it); version++ })
@@ -241,7 +243,7 @@ private fun RuleAppGlyph(pkg: String, size: Int, colour: Boolean = false) {
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, prefill: RulePrefill?, onDone: () -> Unit) {
+private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, prefill: RulePrefill?, ongoing: Boolean, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val book = remember { UserRules.book(context) }
@@ -250,7 +252,8 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
     // What this app has sent lately, plus one the person types or pastes.
     val seen = remember {
         // The log entry comes first, so it is the sample that is picked when the builder opens.
-        val recent = NotificationSamples.history(pkg)
+        // An ongoing rule is built from the app's persistent notification, so only those are offered (they are known for this session only).
+        val recent = NotificationSamples.history(pkg).let { all -> if (ongoing) all.filter { it.ongoing } else all }
         val fromLog = prefill?.let { p ->
             val shape = recent.firstOrNull { com.microtag.core.MicrotagLog.sanitize(it.title) == p.title && com.microtag.core.MicrotagLog.sanitize(it.text) == p.text }?.shape ?: NotificationShape.NONE
             listOf(AiRuleHelper.Sample(p.title, p.text, shape))
@@ -280,7 +283,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
     var materialName by remember { mutableStateOf(if (existing?.iconMode == UserRule.IconMode.MATERIAL) existing.iconName else "") }
     var materialStatus by remember { mutableStateOf<String?>(null) }
     var materialBusy by remember { mutableStateOf(false) }
-    var timeout by remember { mutableIntStateOf(existing?.timeoutSeconds ?: 15) }
+    var timeout by remember { mutableIntStateOf(if (ongoing) 0 else existing?.timeoutSeconds ?: 15) }
     var ignoreCase by remember { mutableStateOf(existing?.ignoreCase ?: true) }
     var note by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -302,7 +305,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
         id = existing?.id ?: java.util.UUID.randomUUID().toString().take(8), pkg = pkg, appLabel = label, name = name.trim(),
         regex = regex, pill = pill, field = field, timeoutSeconds = timeout, ignoreCase = ignoreCase, iconMode = iconMode,
         iconName = if (iconMode == UserRule.IconMode.MATERIAL && materialName.isNotBlank()) materialName else existing?.takeIf { it.iconMode != UserRule.IconMode.MATERIAL }?.iconName ?: "ic_capsule_bolt", pillMode = pillMode, enabled = existing?.enabled ?: true,
-        createdAt = existing?.createdAt ?: System.currentTimeMillis(), contributed = existing?.contributed ?: false
+        createdAt = existing?.createdAt ?: System.currentTimeMillis(), contributed = existing?.contributed ?: false, ongoing = ongoing
     )
 
     /** One turn of the chat: the message goes with the chat so far, the current rule and the samples. */
@@ -407,13 +410,13 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
         Row(verticalAlignment = Alignment.CenterVertically) {
             RuleAppGlyph(pkg, 44)
             FormGapW(12)
-            Column { ScreenTitleSmall(label); Text(pkg, style = FormMono) }
+            Column { ScreenTitleSmall(label); Text(if (ongoing) "ongoing · $pkg" else pkg, style = FormMono) }
         }
 
         // ---- 01 the notification to work from
         StepHeader("01", "Sample", if (seen.isEmpty()) "none logged" else "${seen.size} logged")
         if (sample == null) {
-            FormCaption(if (com.microtag.core.MicrotagLog.enabled) "Nothing from this app is in the log yet. Let it send one, then come back, or type one below." else "Logging is off, so nothing is kept. Turn it on in Logs, or type a sample below.")
+            FormCaption(if (ongoing) "No ongoing notification from this app has been seen since TAG started. Start the thing (a timer, a download, a ride), then come back, or type one below." else if (com.microtag.core.MicrotagLog.enabled) "Nothing from this app is in the log yet. Let it send one, then come back, or type one below." else "Logging is off, so nothing is kept. Turn it on in Logs, or type a sample below.")
         } else {
             FormPlate {
                 Column {
@@ -588,8 +591,13 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
             UserRule.PillMode.EXACT -> "Show as written, up to ${com.microtag.rules.UserRuleBook.EXACT_CAP} characters."
             UserRule.PillMode.AI -> "Cut now, then replaced by a shorter version from the AI a moment later."
         })
-        FormLabel("Stays up")
-        FormWrap { listOf(10, 15, 30, 60, 0).forEach { s -> FormChoice(if (s == 0) "Until gone" else "$s s", timeout == s, { timeout = s }) } }
+        if (ongoing) {
+            FormLabel("Stays up")
+            FormCaption("As long as the app's notification does. The chip updates as it changes, at most every few seconds, and goes when the app takes it down.")
+        } else {
+            FormLabel("Stays up")
+            FormWrap { listOf(10, 15, 30, 60, 0).forEach { s -> FormChoice(if (s == 0) "Until gone" else "$s s", timeout == s, { timeout = s }) } }
+        }
 
         // ---- the rest: how the match is made, and sharing
         FormGap(4)

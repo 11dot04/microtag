@@ -32,7 +32,9 @@ data class NotificationShape(
 object NotificationSamples {
     data class Sample(
         val pkg: String, val title: String, val text: String, val timeMs: Long,
-        val shape: NotificationShape = NotificationShape.NONE
+        val shape: NotificationShape = NotificationShape.NONE,
+        /** Seen while the app's notification was ongoing; only known for what was seen this session. */
+        val ongoing: Boolean = false
     )
 
     const val TTL_MS = 30 * 60 * 1000L
@@ -42,14 +44,14 @@ object NotificationSamples {
     private val lock = Any()
     private val byApp = LinkedHashMap<String, ArrayDeque<Sample>>()
 
-    fun record(pkg: String, title: String, text: String, shape: NotificationShape = NotificationShape.NONE, now: Long = System.currentTimeMillis()) {
+    fun record(pkg: String, title: String, text: String, shape: NotificationShape = NotificationShape.NONE, now: Long = System.currentTimeMillis(), ongoing: Boolean = false) {
         if (title.isBlank() && text.isBlank()) return
         if (OtpExtractor.isCodeMessage("$title $text")) return
         synchronized(lock) {
             prune(now)
             val q = byApp.getOrPut(pkg) { ArrayDeque() }
             if (q.firstOrNull()?.let { it.title == title && it.text == text } == true) return
-            q.addFirst(Sample(pkg, title, text, now, shape))
+            q.addFirst(Sample(pkg, title, text, now, shape, ongoing))
             while (q.size > PER_APP) q.removeLast()
             if (byApp.size > MAX_APPS) byApp.remove(byApp.keys.first())
         }
