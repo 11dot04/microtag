@@ -627,8 +627,6 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
     }
 }
 
-/** Tap up to three words from the sample to build a rule without the AI. */
-@Composable
 private fun sampleWords(sample: AiRuleHelper.Sample): List<String> =
     "${sample.title} ${sample.text}".trim().split(Regex("""\s+""")).map { it.trim(',', '.', ';', ':', '!', '?', '(', ')', '"', '\'') }.filter { it.isNotEmpty() }.distinct().take(60)
 
@@ -646,6 +644,7 @@ private fun LiveWords(sample: AiRuleHelper.Sample, picks: androidx.compose.runti
     }
 }
 
+/** Tap up to three words from the sample to build a rule without the AI. */
 @Composable
 private fun TapWords(sample: AiRuleHelper.Sample, picks: androidx.compose.runtime.snapshots.SnapshotStateList<String>, button: String = "Build rule", onBuild: (RuleSuggester.Suggestion?) -> Unit) {
     val words = remember(sample) { sampleWords(sample) }
