@@ -5,7 +5,8 @@ package com.microtag.rules
  * chip. The person confirms the stages once; after that a notification that matches a later stage moves the bar
  * forward, never back. Pure Kotlin, tested on the JVM.
  */
-class SeqStage(val label: String, val regex: String)
+/** [icon] is a Material icon name for this stage's chip, or blank to use the rule's own icon. */
+data class SeqStage(val label: String, val regex: String, val icon: String = "")
 
 object Sequence {
     const val MIN_STAGES = 2

@@ -15,6 +15,8 @@
 - **Streaks read at-risk notices.** A reminder such as "Your 2 day streak is waiting" now counts as seeing the streak, so the Streaks screen no longer says it has seen nothing.
 - **Streaks, laid out properly.** Each app's card shows the streak, the best and the done-after time as three tiles, today's sittings marked enough or short, and you can set the done-after time yourself by tapping its tile (Auto or Set by me); TAG keeps learning underneath. Times read as m:ss, and the third tile says how many days the time is based on.
 - **The streak tells TAG when it ticked.** A streak notice that arrives while the app is open teaches the time from when you opened it, not the whole sitting, and an app taking its own reminder down counts as confirmation.
+- **The rule builder keeps the chip in view.** The preview is pinned at the top while you work; the test is one compact list; name, icon, chip length and stays-up sit in a Look step, and the pattern, chip text and sharing are under Advanced.
+- **Sequences use the same builder.** Each stage can be picked by tapping words from its logged notification (the pattern is built for you) and can have an icon of its own; the preview shows the progress chip, and Save and Delete float like in rules.
 - **New rule has an arrow.** New sequence now lives in the menu of a Material split button next to New rule.
 - **Sequences are easier to read.** The stage fields are visible, and the replay lists only the notifications that move the sequence.
 - **Interceptions no longer touches the numeral** on the docked stats header; it sits on two lines beside it.

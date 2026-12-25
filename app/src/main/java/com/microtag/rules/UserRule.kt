@@ -40,7 +40,7 @@ data class UserRule(
         put("id", id); put("pkg", pkg); put("label", appLabel); put("name", name); put("regex", regex); put("pill", pill)
         put("field", field.name); put("timeout", timeoutSeconds); put("ic", ignoreCase); put("iconMode", iconMode.name)
         put("icon", iconName); put("pillMode", pillMode.name); put("on", enabled); put("t", createdAt); put("shared", contributed)
-        if (stages.isNotEmpty()) put("stages", JSONArray().also { a -> stages.forEach { a.put(JSONObject().put("l", it.label).put("r", it.regex)) } })
+        if (stages.isNotEmpty()) put("stages", JSONArray().also { a -> stages.forEach { a.put(JSONObject().put("l", it.label).put("r", it.regex).apply { if (it.icon.isNotBlank()) put("i", it.icon) }) } })
     }
 
     companion object {
@@ -55,7 +55,7 @@ data class UserRule(
                 iconMode = en(o.optString("iconMode"), IconMode.values(), IconMode.APP),
                 iconName = o.optString("icon", "ic_capsule_bolt"), pillMode = en(o.optString("pillMode"), PillMode.values(), PillMode.FIT),
                 enabled = o.optBoolean("on", true), createdAt = o.optLong("t", 0L), contributed = o.optBoolean("shared", false),
-                stages = o.optJSONArray("stages")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { SeqStage(it.optString("l"), it.optString("r")) } } }.orEmpty()
+                stages = o.optJSONArray("stages")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { SeqStage(it.optString("l"), it.optString("r"), it.optString("i")) } } }.orEmpty()
             )
         }
     }

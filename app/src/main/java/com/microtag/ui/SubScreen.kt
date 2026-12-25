@@ -138,9 +138,26 @@ fun SubScreen(
     modifier: Modifier = Modifier,
     spacing: Dp = 14.dp,
     action: (@Composable () -> Unit)? = null,
+    header: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     SubFrame(onBack, modifier, action) {
+        if (header != null) {
+            // A pinned header (the live preview of what is being built) stays put while the rest scrolls beneath it.
+            Column(Modifier.fillMaxSize()) {
+                Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+                Box(Modifier.fillMaxWidth().background(TagColors.Black).padding(horizontal = 20.dp, vertical = 8.dp)) { header() }
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(spacing)
+                ) {
+                    content()
+                    Spacer(Modifier.height(96.dp))
+                    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                }
+            }
+            return@SubFrame
+        }
         Column(
             Modifier
                 .fillMaxSize()

@@ -937,6 +937,10 @@ class MicrotagNotificationService : NotificationListenerService() {
         val started = state.stage < 0 || now - state.atMs > com.microtag.rules.Sequence.IDLE_RESET_MS || state.stage >= rule.stages.size - 1
         if (started) bump("seq:${rule.id}", sbn.packageName, "SEQUENCE")
         logDecision(sbn, "SEQUENCE", Decision.PROMOTED, "sequence \"${rule.name}\": ${stage.label} (${u.filled}/${u.total})", stage.label, null)
+        // A stage can have an icon of its own; one that is not saved yet is fetched now and shows from the next stage.
+        val stageIcon = stage.icon.takeIf { it.isNotBlank() }?.let { n ->
+            com.microtag.rules.MaterialIcons.icon(applicationContext, n) ?: run { Thread { com.microtag.rules.MaterialIcons.fetch(applicationContext, n) }.start(); null }
+        }
         MicrotagReminder.showCapsule(
             context = applicationContext,
             pillText = u.etaMin?.takeIf { !u.finished }?.let { "${it}m" } ?: stage.label,
@@ -945,10 +949,10 @@ class MicrotagNotificationService : NotificationListenerService() {
             notificationId = id,
             timeoutSeconds = if (u.finished) com.microtag.rules.Sequence.DONE_SHOW_SECONDS else 0,
             iconName = "ic_capsule_bolt",
-            customIcon = UserRules.iconFor(applicationContext, rule),
+            customIcon = stageIcon ?: UserRules.iconFor(applicationContext, rule),
             sourcePackage = sbn.packageName,
             sourceIntent = intent,
-            showAppName = rule.iconMode != UserRule.IconMode.APP,
+            showAppName = stageIcon != null || rule.iconMode != UserRule.IconMode.APP,
             progress = u.percent,
             progressSegments = u.total
         )

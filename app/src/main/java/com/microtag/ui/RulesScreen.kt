@@ -296,7 +296,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
     var moreSamples by remember { mutableStateOf(false) }
     var typeOwn by remember { mutableStateOf(false) }
     var tapOpen by remember { mutableStateOf(!aiReady) }
-    var tweakOpen by remember { mutableStateOf(existing != null) }
+    var tweakOpen by remember { mutableStateOf(false) }
 
     fun draft() = UserRule(
         id = existing?.id ?: java.util.UUID.randomUUID().toString().take(8), pkg = pkg, appLabel = label, name = name.trim(),
@@ -352,10 +352,12 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
     if (confirmDiscard) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard changes?") },
-            text = { Text("This rule has changes that are not saved.") },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmDiscard = false; onDone() }) { Text("Discard") } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } }
+            containerColor = TagColors.Surface, shape = RoundedCornerShape(28.dp),
+            titleContentColor = TagColors.White, textContentColor = TagColors.Outline,
+            title = { Text("Discard changes?", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 20.sp)) },
+            text = { Text("This rule has changes that are not saved.", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 15.sp)) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmDiscard = false; onDone() }) { Text("Discard", color = TagColors.Signal, fontWeight = FontWeight.Bold) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing", color = TagColors.Lime, fontWeight = FontWeight.Bold) } }
         )
     }
     val save = {
@@ -367,8 +369,23 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
     // Ready-made rules for the notification in use: from how it was posted and from what its words contain.
     val smart = remember(sample) { sample?.let { RuleSuggester.presets(it.title, it.text, it.shape) }.orEmpty() }
 
+    val madeCount = if (ruleOk) samples.count { book.preview(rule.copy(pillMode = previewMode), it.title, it.text) != null } else 0
     SubScreen(
         leave, spacing = 10.dp,
+        header = {
+            // The chip as it will look, always in view: whatever is changed below shows here at once.
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipPreview(pkg, iconMode, previewText, materialName, materialBusy)
+                Text(
+                    when {
+                        !ruleOk -> "Not built yet"
+                        previewText != null -> "Matches this notification · $madeCount of ${samples.size} logged make a chip"
+                        else -> "No match for this notification"
+                    },
+                    style = FormMono, modifier = Modifier.padding(horizontal = 6.dp)
+                )
+            }
+        },
         action = {
             // Save and Delete float beside Back, so they are in reach however far the page has scrolled.
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -499,9 +516,6 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
             StepHeader("02", "Describe it", "needs a sample first", Modifier.alpha(0.4f))
         }
 
-        // ---- 03 what you get
-        StepHeader("03", "Result", if (ruleOk) (if (previewText != null) "matches" else "no match") else "not built yet")
-        ChipPreview(pkg, iconMode, previewText, materialName, materialBusy)
         note?.let { FormCaption(it, color = TagColors.White) }
         problem?.let { FormNotice(it) }
         err?.let { FormNotice(it) }
@@ -509,33 +523,27 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
 
         // The test: every sample through the rule, and a way to say "not this one" so the helper can fix it.
         if (ruleOk && samples.isNotEmpty()) {
-            val made = samples.count { book.preview(rule.copy(pillMode = previewMode), it.title, it.text) != null }
-            FormLabel("Test · $made of ${samples.size} make a chip")
-            samples.forEach { s ->
-                val out = book.preview(rule.copy(pillMode = previewMode), s.title, s.text)
-                val isNeg = negatives.any { it.target == s.target }
-                FormPlate {
-                    Column {
+            StepHeader("03", "Check", "$madeCount of ${samples.size} make a chip")
+            FormPlate {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    samples.forEach { smp ->
+                        val out = book.preview(rule.copy(pillMode = previewMode), smp.title, smp.text)
+                        val isNeg = negatives.any { it.target == smp.target }
+                        val good = if (isNeg) out == null else out != null
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            val good = if (isNeg) out == null else out != null
                             Text(
-                                out ?: "no match", modifier = Modifier.width(110.dp), maxLines = 1,
-                                style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = if (!good) TagColors.Signal else if (out != null) TagColors.AccentText else TagColors.Dim)
+                                out ?: "no match", modifier = Modifier.width(96.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (!good) TagColors.Signal else if (out != null) TagColors.AccentText else TagColors.Dim)
                             )
-                            Text(s.target, maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono, modifier = Modifier.weight(1f))
-                        }
-                        if (isNeg || (aiReady && out != null)) {
-                            FormGap(6)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (isNeg) QuietTag("should not match", color = TagColors.Signal)
-                                Spacer(Modifier.weight(1f))
+                            Text(smp.target, maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono, modifier = Modifier.weight(1f))
+                            if (isNeg || (aiReady && out != null)) {
                                 Text(
-                                    if (isNeg) "UNDO" else "NOT THIS ONE",
+                                    if (isNeg) "UNDO" else "NOT THIS",
                                     Modifier.clickable {
-                                        if (isNeg) negatives.removeAll { it.target == s.target }
-                                        else { negatives.add(s); ask("That notification must not match: ${s.target.take(120)}") }
-                                    }.padding(vertical = 4.dp),
-                                    style = TextStyle(fontFamily = TagFonts.data, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.2.sp, color = TagColors.AccentText)
+                                        if (isNeg) negatives.removeAll { it.target == smp.target }
+                                        else { negatives.add(smp); ask("That notification must not match: ${smp.target.take(120)}") }
+                                    }.padding(start = 10.dp, top = 4.dp, bottom = 4.dp),
+                                    style = TextStyle(fontFamily = TagFonts.data, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.2.sp, color = if (isNeg) TagColors.Signal else TagColors.AccentText)
                                 )
                             }
                         }
@@ -544,11 +552,48 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
             }
         }
 
-        // ---- fine-tune
+        // ---- 04 how it looks
+        StepHeader("04", "Look", "name, icon, length")
+        FormField(name, { name = it }, "A name (optional)")
+        FormLabel("Icon")
+        // Every notification needs a small icon, so there is no "none": the chip is the icon and the text.
+        val icons = listOf(UserRule.IconMode.APP, UserRule.IconMode.BUILTIN, UserRule.IconMode.MATERIAL)
+        TagSegments(listOf("App’s icon", "TAG’s bolt", "Material"), icons.indexOf(iconMode).coerceAtLeast(0), { iconMode = icons[it] })
+        if (iconMode == UserRule.IconMode.MATERIAL) {
+            fun choose(raw: String) {
+                val n = raw.trim().lowercase().replace(' ', '_')
+                if (materialBusy || n.isEmpty()) return
+                materialName = n
+                materialBusy = true; materialStatus = "Downloading…"
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) { com.microtag.rules.MaterialIcons.fetch(context, n) }
+                    materialStatus = when (r) {
+                        is com.microtag.rules.MaterialIcons.Fetch.Ok -> null
+                        is com.microtag.rules.MaterialIcons.Fetch.NotFound -> { materialName = ""; "There is no icon called “$n”. Names are on fonts.google.com/icons, in lower case with underscores." }
+                        is com.microtag.rules.MaterialIcons.Fetch.Failed -> { materialName = ""; r.why + ", so nothing was saved. Try again when you are online." }
+                    }
+                    materialBusy = false
+                }
+            }
+            MaterialIconPicker(
+                label = label, pkg = pkg, sampleTitle = sample?.title.orEmpty(), sampleText = sample?.text.orEmpty(),
+                materialName = materialName, status = materialStatus, onChoose = { choose(it) }
+            )
+        }
+        FormLabel("Chip length")
+        val modes = buildList { add(UserRule.PillMode.FIT); add(UserRule.PillMode.EXACT); if (aiPills || pillMode == UserRule.PillMode.AI) add(UserRule.PillMode.AI) }
+        TagSegments(modes.map { when (it) { UserRule.PillMode.FIT -> "Fit"; UserRule.PillMode.EXACT -> "Exact"; UserRule.PillMode.AI -> "AI" } }, modes.indexOf(pillMode).coerceAtLeast(0), { pillMode = modes[it] })
+        FormCaption(when (pillMode) {
+            UserRule.PillMode.FIT -> "Cut to whole words so it fits the chip."
+            UserRule.PillMode.EXACT -> "Show as written, up to ${com.microtag.rules.UserRuleBook.EXACT_CAP} characters."
+            UserRule.PillMode.AI -> "Cut now, then replaced by a shorter version from the AI a moment later."
+        })
+        FormLabel("Stays up")
+        FormWrap { listOf(10, 15, 30, 60, 0).forEach { s -> FormChoice(if (s == 0) "Until gone" else "$s s", timeout == s, { timeout = s }) } }
+
+        // ---- the rest: how the match is made, and sharing
         FormGap(4)
-        Collapsible("Fine-tune the rule", tweakOpen, { tweakOpen = !tweakOpen }) {
-            FormLabel("Name")
-            FormField(name, { name = it }, "Optional")
+        Collapsible("Advanced", tweakOpen, { tweakOpen = !tweakOpen }) {
             FormLabel("Pattern")
             FormField(regex, { regex = it; note = null }, "What to look for", mono = true, singleLine = false, minHeight = 64)
             FormLabel("Chip text")
@@ -565,57 +610,20 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
                 fields.map { when (it) { UserRule.Field.TITLE -> "Title"; UserRule.Field.TEXT -> "Text"; UserRule.Field.BOTH -> "Both"; UserRule.Field.SENDER -> "Sender"; UserRule.Field.CONVERSATION -> "Chat" } },
                 fields.indexOf(field).coerceAtLeast(0), { field = fields[it] }
             )
-            FormLabel("Chip length")
-            val modes = buildList { add(UserRule.PillMode.FIT); add(UserRule.PillMode.EXACT); if (aiPills || pillMode == UserRule.PillMode.AI) add(UserRule.PillMode.AI) }
-            TagSegments(modes.map { when (it) { UserRule.PillMode.FIT -> "Fit"; UserRule.PillMode.EXACT -> "Exact"; UserRule.PillMode.AI -> "AI" } }, modes.indexOf(pillMode).coerceAtLeast(0), { pillMode = modes[it] })
-            FormCaption(when (pillMode) {
-                UserRule.PillMode.FIT -> "Cut to whole words so it fits the chip."
-                UserRule.PillMode.EXACT -> "Show as written, up to ${com.microtag.rules.UserRuleBook.EXACT_CAP} characters."
-                UserRule.PillMode.AI -> "Cut now, then replaced by a shorter version from the AI a moment later."
-            })
-            FormLabel("Icon")
-            // Every notification needs a small icon, so there is no "none": the chip is the icon and the text.
-            val icons = listOf(UserRule.IconMode.APP, UserRule.IconMode.BUILTIN, UserRule.IconMode.MATERIAL)
-            TagSegments(listOf("App’s icon", "TAG’s bolt", "Material"), icons.indexOf(iconMode).coerceAtLeast(0), { iconMode = icons[it] })
-            if (iconMode == UserRule.IconMode.MATERIAL) {
-                fun choose(raw: String) {
-                    val n = raw.trim().lowercase().replace(' ', '_')
-                    if (materialBusy || n.isEmpty()) return
-                    materialName = n
-                    materialBusy = true; materialStatus = "Downloading…"
-                    scope.launch {
-                        val r = withContext(Dispatchers.IO) { com.microtag.rules.MaterialIcons.fetch(context, n) }
-                        materialStatus = when (r) {
-                            is com.microtag.rules.MaterialIcons.Fetch.Ok -> null
-                            is com.microtag.rules.MaterialIcons.Fetch.NotFound -> { materialName = ""; "There is no icon called “$n”. Names are on fonts.google.com/icons, in lower case with underscores." }
-                            is com.microtag.rules.MaterialIcons.Fetch.Failed -> { materialName = ""; r.why + ", so nothing was saved. Try again when you are online." }
-                        }
-                        materialBusy = false
-                    }
-                }
-                MaterialIconPicker(
-                    label = label, pkg = pkg, sampleTitle = sample?.title.orEmpty(), sampleText = sample?.text.orEmpty(),
-                    materialName = materialName, status = materialStatus, onChoose = { choose(it) }
-                )
-            }
-            FormLabel("Stays up")
-            FormWrap { listOf(10, 15, 30, 60, 0).forEach { s -> FormChoice(if (s == 0) "Until gone" else "$s s", timeout == s, { timeout = s }) } }
             FormSwitch("Ignore capital letters", null, ignoreCase) { ignoreCase = it }
+            FormLabel("Share")
+            FormCaption("Think others would want it? This opens a ready-filled issue on the project’s GitHub page. Numbers, emails and names in the sample are masked first, and nothing is sent until you press Submit there.")
+            FormButton("Contribute this rule", {
+                val r = draft()
+                val e = book.upsert(r)
+                if (e != null) problem = e else {
+                    book.markContributed(r.id)
+                    val url = RuleExport.issueUrl(r, sample?.let { Redactor.redact(it.target) })
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        .onFailure { problem = "No browser to open it with" }
+                }
+            }, filled = false, enabled = regex.isNotBlank())
         }
-
-        // ---- share
-        StepHeader("04", "Share", "optional")
-        FormCaption("Think others would want it? This opens a ready-filled issue on the project’s GitHub page. Numbers, emails and names in the sample are masked first, and nothing is sent until you press Submit there.")
-        FormButton("Contribute this rule", {
-            val r = draft()
-            val e = book.upsert(r)
-            if (e != null) problem = e else {
-                book.markContributed(r.id)
-                val url = RuleExport.issueUrl(r, sample?.let { Redactor.redact(it.target) })
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { problem = "No browser to open it with" }
-            }
-        }, filled = false, enabled = regex.isNotBlank())
         MicroFooter("TAG_RULE", Micro.Diamond)
         FormGap(28)
     }
@@ -623,7 +631,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
 
 /** Tap up to three words from the sample to build a rule without the AI. */
 @Composable
-private fun TapWords(sample: AiRuleHelper.Sample, picks: androidx.compose.runtime.snapshots.SnapshotStateList<String>, onBuild: (RuleSuggester.Suggestion?) -> Unit) {
+private fun TapWords(sample: AiRuleHelper.Sample, picks: androidx.compose.runtime.snapshots.SnapshotStateList<String>, button: String = "Build rule", onBuild: (RuleSuggester.Suggestion?) -> Unit) {
     val words = remember(sample) { "${sample.title} ${sample.text}".trim().split(Regex("""\s+""")).map { it.trim(',', '.', ';', ':', '!', '?', '(', ')', '"', '\'') }.filter { it.isNotEmpty() }.distinct().take(60) }
     FormCaption("Tap what you want on the chip.", color = TagColors.Outline)
     FormWrap {
@@ -632,7 +640,7 @@ private fun TapWords(sample: AiRuleHelper.Sample, picks: androidx.compose.runtim
         }
     }
     Row {
-        FormButton("Build rule", { onBuild(RuleSuggester.suggest(sample.target, picks.toList())) }, enabled = picks.isNotEmpty())
+        FormButton(button, { onBuild(RuleSuggester.suggest(sample.target, picks.toList())) }, enabled = picks.isNotEmpty())
     }
 }
 
@@ -747,11 +755,84 @@ private fun QuietTag(text: String, color: androidx.compose.ui.graphics.Color = T
 
 // ------------------------------------------------------------------ sequence builder
 
-private data class StageDraft(val label: String, val regex: String)
+private data class StageDraft(val label: String, val regex: String, val icon: String = "", val sample: AiRuleHelper.Sample? = null)
+
+/** A small tappable word in the accent, for actions that sit inside a card. */
+@Composable
+private fun TextAction(text: String, color: androidx.compose.ui.graphics.Color = TagColors.AccentText, onClick: () -> Unit) {
+    Text(
+        text, Modifier.clickable(onClick = onClick).padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
+        style = TextStyle(fontFamily = TagFonts.data, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.2.sp, color = color)
+    )
+}
+
+/** The icon of one stage: a Material icon by name, downloaded when chosen. Blank means the sequence's own icon. */
+@Composable
+private fun StageIconField(label: String, pkg: String, sample: AiRuleHelper.Sample?, current: String, onSet: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        FormLabel("Icon for this stage")
+        Spacer(Modifier.weight(1f))
+        if (current.isNotBlank()) TextAction("USE THE SEQUENCE'S") { onSet(""); status = null }
+    }
+    MaterialIconPicker(
+        label = label, pkg = pkg, sampleTitle = sample?.title.orEmpty(), sampleText = sample?.text.orEmpty(),
+        materialName = current, status = status,
+        onChoose = { raw ->
+            val n = raw.trim().lowercase().replace(' ', '_')
+            if (!busy && n.isNotEmpty()) {
+                onSet(n); busy = true; status = "Downloading…"
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) { com.microtag.rules.MaterialIcons.fetch(context, n) }
+                    status = when (r) {
+                        is com.microtag.rules.MaterialIcons.Fetch.Ok -> null
+                        is com.microtag.rules.MaterialIcons.Fetch.NotFound -> { onSet(""); "There is no icon called “$n”. Names are on fonts.google.com/icons, in lower case with underscores." }
+                        is com.microtag.rules.MaterialIcons.Fetch.Failed -> { onSet(""); r.why + ", so nothing was saved. Try again when you are online." }
+                    }
+                    busy = false
+                }
+            }
+        }
+    )
+}
+
+/** The progress chip as it will look at the stage the replay ends on: icon, stage name, and one segment per stage. */
+@Composable
+private fun SeqPreview(pkg: String, stage: String?, filled: Int, total: Int, caption: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(TagColors.Surface).padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.clip(CircleShape).background(TagColors.Black).border(2.dp, TagColors.Outline, CircleShape).padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RuleAppGlyph(pkg, 24)
+                    FormGapW(8)
+                    Text(
+                        stage ?: "–", maxLines = 1,
+                        style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = if (stage != null) TagColors.White else TagColors.Dim)
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                QuietTag("chip preview")
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(total.coerceAtLeast(1)) { k ->
+                    Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(if (k < filled) TagColors.Lime else TagColors.Outline.copy(alpha = 0.35f)))
+                }
+            }
+        }
+        Text(caption, style = FormMono, modifier = Modifier.padding(horizontal = 6.dp))
+    }
+}
 
 /**
- * A sequence rule: tap an app's logged notifications in the order they arrived, name each stage, and the chip becomes one
- * progress bar that only moves forward. The replay below shows what the logged notifications would have done.
+ * A sequence rule: tap an app's logged notifications in the order they arrived, name each stage, pick its words and icon,
+ * and the chip becomes one progress bar that only moves forward. The preview above shows where the logged notifications
+ * would have taken it.
  */
 @Composable
 private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?, onDone: () -> Unit) {
@@ -759,31 +840,75 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
     val book = remember { UserRules.book(context) }
     val logged = remember { NotificationSamples.history(pkg, 20) }
     var name by remember { mutableStateOf(existing?.name ?: "") }
-    val stages = remember { mutableStateListOf<StageDraft>().also { l -> existing?.stages?.forEach { l.add(StageDraft(it.label, it.regex)) } } }
+    var iconMode by remember { mutableStateOf(existing?.iconMode?.takeIf { it != UserRule.IconMode.NONE } ?: UserRule.IconMode.APP) }
+    val stages = remember { mutableStateListOf<StageDraft>().also { l -> existing?.stages?.forEach { l.add(StageDraft(it.label, it.regex, it.icon)) } } }
     var note by remember { mutableStateOf<String?>(null) }
     var deleteArmed by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Int?>(null) }
     BackHandler(onBack = onDone)
 
     fun draft(): UserRule {
-        val st = stages.map { SeqStage(it.label.trim(), it.regex.trim()) }
+        val st = stages.map { SeqStage(it.label.trim(), it.regex.trim(), it.icon) }
         return UserRule(
             id = existing?.id ?: java.util.UUID.randomUUID().toString().take(8), pkg = pkg, appLabel = label, name = name.trim(),
             regex = if (st.isEmpty()) "" else Sequence.combined(st), pill = st.firstOrNull()?.label?.ifBlank { "Stage" } ?: "Stage",
-            field = UserRule.Field.BOTH, timeoutSeconds = 0, ignoreCase = true, iconMode = existing?.iconMode ?: UserRule.IconMode.APP,
+            field = UserRule.Field.BOTH, timeoutSeconds = 0, ignoreCase = true, iconMode = iconMode,
             iconName = existing?.iconName ?: "ic_capsule_bolt", pillMode = UserRule.PillMode.EXACT, enabled = existing?.enabled ?: true,
             createdAt = existing?.createdAt ?: System.currentTimeMillis(), stages = st
         )
     }
     val problem = remember(stages.toList(), name) { if (stages.isEmpty()) null else book.validate(draft()) }
 
-    SubScreen(onDone, spacing = 10.dp) {
+    // The replay: the logged notifications, oldest first, through the stages. The last move is what the chip would show.
+    val rx = stages.map { SafeRegex.compile(it.regex, true).getOrNull() }
+    var run = Sequence.State.NONE
+    var clock = 0L
+    var last: Sequence.Update? = null
+    val lines = logged.reversed().map { s ->
+        clock += 60_000L
+        val body = "${s.title} ${s.text}".trim()
+        val r = Sequence.advance(stages.size, run, clock, { k -> rx[k]?.let { SafeRegex.find(it, body) is SafeRegex.Outcome.Found } == true }, body)
+        if (r != null) { run = r.second; last = r.first }
+        (r?.first?.let { "${it.filled}/${it.total} · ${stages[it.stage].label.ifBlank { "…" }}" } ?: "—") to s.title.ifBlank { s.text }
+    }
+    val moves = lines.filter { it.first != "—" }
+
+    SubScreen(
+        onDone, spacing = 10.dp,
+        header = {
+            SeqPreview(
+                pkg, last?.let { stages[it.stage].label.ifBlank { null } } ?: stages.firstOrNull()?.label?.ifBlank { null },
+                last?.filled ?: if (stages.isEmpty()) 0 else 1, stages.size,
+                when {
+                    stages.isEmpty() -> "Add the stages below"
+                    last != null -> "Ends at stage ${last!!.filled} of ${last!!.total} on the logged notifications"
+                    else -> "None of the logged notifications moves it yet"
+                }
+            )
+        },
+        action = {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (existing != null) {
+                    FloatingButton(
+                        filled = deleteArmed, accent = if (deleteArmed) TagColors.Signal else TagColors.Lime,
+                        onAccent = if (deleteArmed) TagColors.OnSignal else TagColors.White,
+                        onClick = { if (deleteArmed) { book.delete(existing.id); onDone() } else deleteArmed = true }
+                    ) { tint -> TagIcon(R.drawable.ic_trash, tint, size = 26.dp) }
+                }
+                val ready = stages.size >= Sequence.MIN_STAGES && problem == null
+                FloatingButton(
+                    filled = true, modifier = Modifier.alpha(if (ready) 1f else 0.4f),
+                    onClick = { if (ready) { note = book.upsert(draft()); if (note == null) onDone() } }
+                ) { tint -> TagIcon(R.drawable.ic_check, tint, size = 26.dp) }
+            }
+        }
+    ) {
         FormGap(12)
         Row(verticalAlignment = Alignment.CenterVertically) {
             RuleAppGlyph(pkg, 44)
             FormGapW(12)
             Column { ScreenTitleSmall(label); Text("sequence", style = FormMono) }
         }
-        FormField(name, { name = it }, "A name, like “Food order”")
 
         StepHeader("01", "Stages", if (stages.isEmpty()) "in order" else "${stages.size} of ${Sequence.MAX_STAGES}")
         if (logged.isEmpty()) {
@@ -792,7 +917,9 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
             FormCaption("From the log, newest first. Tap each one that marks a step, oldest step first.")
             logged.forEach { s ->
                 FormPlate(onClick = {
-                    if (stages.size < Sequence.MAX_STAGES) stages.add(StageDraft(Sequence.labelOf(s.title, s.text), Sequence.phrase(s.title, s.text)))
+                    if (stages.size < Sequence.MAX_STAGES) stages.add(
+                        StageDraft(Sequence.labelOf(s.title, s.text), Sequence.phrase(s.title, s.text), "", AiRuleHelper.Sample(s.title, s.text, s.shape))
+                    )
                 }) {
                     Column {
                         Text(s.title.ifBlank { "(no title)" }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.White))
@@ -804,36 +931,38 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
         FormButton("Add a stage by hand", { if (stages.size < Sequence.MAX_STAGES) stages.add(StageDraft("", "")) }, filled = false)
 
         if (stages.isNotEmpty()) {
-            StepHeader("02", "Name them", "names and words")
+            StepHeader("02", "Name them", "name, words, icon")
             stages.forEachIndexed { i, st ->
                 FormPlate {
                     // Inside a plate the fields step down to black wells, so they read as fields.
                     androidx.compose.runtime.CompositionLocalProvider(LocalFormWell provides true) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            QuietTag("stage ${i + 1}")
-                            FormField(st.label, { stages[i] = st.copy(label = it) }, "Name on the chip")
-                            FormField(st.regex, { stages[i] = st.copy(regex = it) }, "Words to look for", mono = true)
-                            Row {
-                                if (i > 0) { FormButton("Up", { val t = stages.removeAt(i); stages.add(i - 1, t) }, filled = false); FormGapW() }
-                                FormButton("Remove", { stages.removeAt(i) }, filled = false)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                QuietTag("stage ${i + 1}")
+                                Spacer(Modifier.weight(1f))
+                                if (i > 0) TextAction("UP") { val t = stages.removeAt(i); stages.add(i - 1, t) }
+                                TextAction("REMOVE", TagColors.Signal) { stages.removeAt(i); editing = null }
                             }
+                            FormField(st.label, { stages[i] = st.copy(label = it) }, "Name on the chip")
+                            if (st.sample != null) {
+                                // From a logged notification: tap the words that tell this stage; the pattern is built for you.
+                                val picks = remember(st.sample) { mutableStateListOf<String>() }
+                                TapWords(st.sample, picks, button = "Use these words") { sug ->
+                                    if (sug != null) stages[i] = st.copy(regex = sug.regex)
+                                }
+                                FormCaption("Looks for: ${st.regex.replace(Regex("""\\[A-Za-z]\+?"""), " ").replace("\\", "").replace(Regex("""\s+"""), " ").trim()}", color = TagColors.Dim)
+                                TextAction(if (editing == i) "HIDE PATTERN" else "EDIT PATTERN") { editing = if (editing == i) null else i }
+                                if (editing == i) FormField(st.regex, { stages[i] = st.copy(regex = it) }, "Words to look for", mono = true)
+                            } else {
+                                FormField(st.regex, { stages[i] = st.copy(regex = it) }, "Words to look for", mono = true)
+                            }
+                            StageIconField(st.label.ifBlank { label }, pkg, st.sample, st.icon) { stages[i] = stages[i].copy(icon = it) }
                         }
                     }
                 }
             }
 
             StepHeader("03", "Replay", "dry run")
-            val rx = stages.map { SafeRegex.compile(it.regex, true).getOrNull() }
-            var st = Sequence.State.NONE
-            var t = 0L
-            val lines = logged.reversed().map { s ->
-                t += 60_000L
-                val body = "${s.title} ${s.text}".trim()
-                val r = Sequence.advance(stages.size, st, t, { k -> rx[k]?.let { SafeRegex.find(it, body) is SafeRegex.Outcome.Found } == true }, body)
-                if (r != null) st = r.second
-                (r?.first?.let { "${it.filled}/${it.total} · ${stages[it.stage].label.ifBlank { "…" }}" } ?: "—") to s.title.ifBlank { s.text }
-            }
-            val moves = lines.filter { it.first != "—" }
             if (lines.isEmpty()) FormCaption("Nothing logged to replay.") else FormPlate {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Only the notifications that move the sequence; the rest are counted, not listed.
@@ -855,21 +984,16 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
                 }
             }
         }
+
+        StepHeader("04", "Look", "name and icon")
+        FormField(name, { name = it }, "A name, like “Food order”")
+        FormLabel("Icon when a stage has none of its own")
+        val icons = listOf(UserRule.IconMode.APP, UserRule.IconMode.BUILTIN)
+        TagSegments(listOf("App’s icon", "TAG’s bolt"), icons.indexOf(iconMode).coerceAtLeast(0), { iconMode = icons[it] })
+
         problem?.let { FormNotice(it) }
         note?.let { FormNotice(it) }
-
-        FormGap(8)
-        Row {
-            FormButton("Save", {
-                val rule = draft()
-                note = book.upsert(rule)
-                if (note == null) onDone()
-            }, enabled = stages.size >= Sequence.MIN_STAGES && problem == null)
-            if (existing != null) {
-                FormGapW()
-                FormButton(if (deleteArmed) "Tap again to delete" else "Delete", { if (deleteArmed) { book.delete(existing.id); onDone() } else deleteArmed = true }, filled = false, danger = true)
-            }
-        }
+        if (deleteArmed) FormCaption("Tap the bin again to delete this sequence.", color = TagColors.Dim)
         FormGap(24)
     }
 }
