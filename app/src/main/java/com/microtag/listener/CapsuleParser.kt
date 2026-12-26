@@ -36,7 +36,9 @@ data class ParseContext(
     val stravaMetric: String = "pace",
     /** True when CalendarCountdown reads the calendar provider, so calendar notifications are ignored. */
     val calendarProviderActive: Boolean = false,
-    val calendarLeadMin: Int = 30
+    val calendarLeadMin: Int = 30,
+    /** The System tile is on with Timers: a clock app's running timer or stopwatch gets a chip. */
+    val timers: Boolean = false
 )
 
 object CapsuleParser {
@@ -50,7 +52,7 @@ object CapsuleParser {
     private const val ICON_WEATHER = "ic_weather"
     private const val ICON_RUN = "ic_capsule_run"
     private const val ICON_CHAT = "ic_capsule_chat"
-    private const val ICON_VPN = "ic_capsule_vpn"
+    private const val ICON_VPN = "ic_feat_sessions"
     private const val ICON_OTP = "ic_otp"
     private const val ICON_DOWNLOAD = "ic_download"
     private const val ICON_UPLOAD = "ic_upload"
@@ -220,6 +222,8 @@ object CapsuleParser {
         val parsed = when {
             isAmbient(pkg, notif.channelId, title) -> parseAmbientMusic(notif, title, text, subText)
             isMedia(extras) -> parseMedia(notif, title, text, subText)
+            // A clock that posts its own Live Update is left to it.
+            ctx.timers && AppFamilies.isClock(pkg) && sbn.isOngoing && !isPromoted(extras) -> parseTimer(notif, title, text, combined)
             // The calendar provider drives countdowns when it's readable; the notification is a fallback.
             isCalendar(pkg) -> if (ctx.calendarProviderActive) null else parseCalendar(notif, title, text, ctx)
             pkg == "com.android.bluetooth" || pkg == "com.android.systemui" -> parseSystemUi(pkg, notif, title, text, combined)
@@ -330,6 +334,25 @@ object CapsuleParser {
             }
             else -> null
         }
+    }
+
+    /** A running timer counts down by itself; a stopwatch or a timer without a countdown shows the time it says. */
+    private fun parseTimer(notif: Notification, title: String, text: String, combined: String): ParsedCapsule? {
+        val extras = notif.extras
+        val countdown = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && extras.getBoolean("android.chronometerCountDown") &&
+            notif.`when` > System.currentTimeMillis()
+        val shownTime = stravaTimePattern.find(combined)?.value
+        if (!countdown && shownTime == null) return null
+        return ParsedCapsule(
+            pillText = if (countdown) "{DUR}" else shownTime!!,
+            title = title.ifBlank { "Timer" },
+            content = text,
+            iconName = "ic_feat_timers",
+            timeoutSeconds = 0,
+            actions = notif.actions?.toList() ?: emptyList(),
+            chronometerTargetMillis = if (countdown) notif.`when` else null,
+            tile = MicrotagPrefs.KEY_SYSTEM
+        )
     }
 
     private fun parseWeather(combined: String, title: String, text: String): ParsedCapsule? {

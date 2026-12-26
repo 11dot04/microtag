@@ -211,11 +211,11 @@ class MicrotagNotificationService : NotificationListenerService() {
     }
 
     private fun watchSystem() = com.microtag.core.SystemWatcher.refresh(
-        applicationContext, prefs.isAppEnabled(MicrotagPrefs.KEY_SYSTEM), { settings.quietReason() != null }
+        applicationContext, com.microtag.core.Features.on(prefs, MicrotagPrefs.KEY_SYSTEM, com.microtag.core.Features.system), { settings.quietReason() != null }
     ) { source -> if (Interceptions.debounced(source, 5_000L)) bump(source, packageName, "SYSTEM") }
 
     private fun watchNetwork() = com.microtag.core.NetworkWatcher.refresh(
-        applicationContext, prefs.isAppEnabled(MicrotagPrefs.KEY_NETWORK), { settings.quietReason() != null }
+        applicationContext, com.microtag.core.Features.on(prefs, MicrotagPrefs.KEY_NETWORK, com.microtag.core.Features.network), { settings.quietReason() != null }
     ) { source -> if (Interceptions.debounced(source, 5_000L)) bump(source, packageName, "NETWORK") }
 
     private fun setRingerWatching(on: Boolean) {
@@ -286,6 +286,11 @@ class MicrotagNotificationService : NotificationListenerService() {
                     MicrotagPrefs.KEY_SYSTEM -> watchSystem()
                     MicrotagPrefs.KEY_NETWORK -> watchNetwork()
                 }
+                // A switch inside the System or Network screen.
+                if (tile.startsWith("${MicrotagPrefs.KEY_SYSTEM}.")) watchSystem()
+                if (tile.startsWith("${MicrotagPrefs.KEY_NETWORK}.")) watchNetwork()
+                if (tile == "${MicrotagPrefs.KEY_NETWORK}.sessions" && !prefs.isAppEnabled(tile)) clearCapsulesOfTile(MicrotagPrefs.KEY_NETWORK)
+                if (tile == "${MicrotagPrefs.KEY_SYSTEM}.timers" && !prefs.isAppEnabled(tile)) clearCapsulesOfTile(MicrotagPrefs.KEY_SYSTEM)
                 if (enabled) pollActiveNotifications()
             }
             key == "streak_apps" -> {
@@ -615,9 +620,17 @@ class MicrotagNotificationService : NotificationListenerService() {
             ParseContext(
                 stravaMetric = settings.stravaMetric,
                 calendarProviderActive = CalendarCountdown.isActive(applicationContext),
-                calendarLeadMin = settings.calendarLeadMin
+                calendarLeadMin = settings.calendarLeadMin,
+                timers = "timers" in com.microtag.core.Features.on(prefs, MicrotagPrefs.KEY_SYSTEM, com.microtag.core.Features.system)
             )
         )
+        if (parsed != null && parsed.tile == MicrotagPrefs.KEY_NETWORK &&
+            "sessions" !in com.microtag.core.Features.on(prefs, MicrotagPrefs.KEY_NETWORK, com.microtag.core.Features.network)
+        ) {
+            if (capsuleIds.containsKey(sbn.key)) clearCapsule(sbn.key)
+            logDecision(sbn, "PARSER", Decision.SKIPPED, "VPN sessions are off", parsed.pillText, parsed.iconName)
+            return
+        }
         if (parsed != null) {
             // System UI notifications only get their tile after parsing (bluetooth / DND).
             if (!TileGate.isOn(prefs, parsed.tile)) {

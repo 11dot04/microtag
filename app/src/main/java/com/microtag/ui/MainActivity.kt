@@ -35,7 +35,7 @@ import com.microtag.meds.MedScheduler
 import com.microtag.rules.RuleEngine
 import com.microtag.shizuku.ShizukuBridge
 
-private enum class Screen { Onboarding, Dashboard, Inspect, Priority, Pin, Moments, Rules, Meds, Ai, Settings, Stats, Logs, Streaks }
+private enum class Screen { Onboarding, Dashboard, Inspect, Priority, Pin, Moments, Rules, Meds, Ai, Settings, Stats, Logs, Streaks, System, Network }
 
 /** Screens opened from a dashboard tile that grow out of it. Matches the keys on the tiles. */
 private fun containerKey(s: Screen): String? = when (s) {
@@ -95,7 +95,9 @@ class MainActivity : ComponentActivity() {
                         transitionSpec = {
                             // Each screen grows out of the thing that opened it, and shrinks back into it.
                             fun origin(screen: Screen) = when (screen) {
-                                Screen.Stats -> TransformOrigin(if (TagHand.right) 0.15f else 0.85f, 0.78f)      // the numeral
+                                Screen.System -> FeatureScreen("System", com.microtag.core.MicrotagPrefs.KEY_SYSTEM, com.microtag.core.Features.system, prefs, onBack = { screen = Screen.Dashboard })
+                            Screen.Network -> FeatureScreen("Network", com.microtag.core.MicrotagPrefs.KEY_NETWORK, com.microtag.core.Features.network, prefs, onBack = { screen = Screen.Dashboard })
+                            Screen.Stats -> TransformOrigin(if (TagHand.right) 0.15f else 0.85f, 0.78f)      // the numeral
                                 Screen.Settings -> TransformOrigin(if (TagHand.right) 0.9f else 0.1f, 0.82f)   // the floating gear
                                 Screen.Logs -> TransformOrigin(if (TagHand.right) 0.9f else 0.1f, 0.86f)       // the floating menu
                                 Screen.Inspect -> TransformOrigin(0.80f, 0.72f)    // the Inspect tiles
@@ -151,6 +153,8 @@ class MainActivity : ComponentActivity() {
                                 onOpenSettings = { screen = Screen.Settings },
                                 onOpenStats = { screen = Screen.Stats },
                                 onOpenStreaks = { screen = Screen.Streaks },
+                                onOpenSystem = { screen = Screen.System },
+                                onOpenNetwork = { screen = Screen.Network },
                                 onOpenLogs = { screen = Screen.Logs },
                                 onBackdropChange = { dashboardLight = it }
                             )

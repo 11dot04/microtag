@@ -13,6 +13,12 @@ object AppFamilies {
         "com.huami.watch.hmwatchmanager", "com.xiaomi.wearable", "com.runtastic.android", "com.mapmyrun.android2"
     )
 
+    private val clock = setOf(
+        "com.google.android.deskclock", "com.android.deskclock", "com.sec.android.app.clockpackage",
+        "com.coloros.alarmclock", "com.oneplus.deskclock", "com.miui.clock"
+    )
+
+    fun isClock(pkg: String) = pkg in clock
     fun isVpn(pkg: String) = pkg in vpn
     fun isWorkout(pkg: String) = pkg in workout || pkg.contains("workout") || pkg.contains("fitness")
 }

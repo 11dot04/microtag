@@ -197,9 +197,10 @@ fun FormChoice(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
 }
 
 @Composable
-fun FormSwitch(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+fun FormSwitch(title: String, sub: String?, checked: Boolean, icon: Int? = null, onChange: (Boolean) -> Unit) {
     FormPlate(onClick = { onChange(!checked) }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) TagIcon(icon, if (checked) TagColors.Lime else TagColors.Outline, Modifier.padding(end = 14.dp), size = 24.dp)
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(title, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TagColors.White))
                 if (sub != null) Text(sub, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.Outline))

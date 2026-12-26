@@ -22,6 +22,7 @@ object NetworkWatcher {
     private var context: Context? = null
     private var shown: (String) -> Unit = {}
     private var muted: () -> Boolean = { false }
+    private var on: Set<String> = emptySet()
     private var latest: Link? = null
     private var announced: Link? = null
     private val settle = Runnable { announce() }
@@ -58,19 +59,20 @@ object NetworkWatcher {
         // The state found on start is not news.
         if (before == null || before == now) return
         when {
-            now.portal && !before.portal -> post(ctx, "Sign in", "Wi-Fi needs a sign-in", "Open the network's page to get online.", 60)
-            before.vpn && !now.vpn -> post(ctx, "VPN off", "VPN disconnected", "Traffic is no longer going through the VPN.", 30)
-            !now.internet && before.internet -> post(ctx, "Offline", "No internet", if (now.wifi) "Connected to Wi-Fi, but nothing gets through." else "There is no connection.", 30)
-            before.wifi && !now.wifi && now.internet -> post(ctx, "Mobile", "On mobile data", "Wi-Fi dropped.", 8)
+            "portal" in on && now.portal && !before.portal -> post(ctx, "ic_feat_portal", "Sign in", "Wi-Fi needs a sign-in", "Open the network's page to get online.", 60)
+            "vpn" in on && before.vpn && !now.vpn -> post(ctx, "ic_feat_vpn", "VPN off", "VPN disconnected", "Traffic is no longer going through the VPN.", 30)
+            "offline" in on && !now.internet && before.internet -> post(ctx, "ic_feat_offline", "Offline", "No internet", if (now.wifi) "Connected to Wi-Fi, but nothing gets through." else "There is no connection.", 30)
+            "mobile" in on && before.wifi && !now.wifi && now.internet -> post(ctx, "ic_feat_mobile", "Mobile", "On mobile data", "Wi-Fi dropped.", 8)
             now.internet && !before.internet -> MicrotagReminder.cancelCapsule(ctx, ID)
         }
     }
 
     /** Starts or stops to match the tile. Safe to call again. */
-    fun refresh(ctx: Context, on: Boolean, isMuted: () -> Boolean, onShown: (String) -> Unit) {
+    fun refresh(ctx: Context, features: Set<String>, isMuted: () -> Boolean, onShown: (String) -> Unit) {
         muted = isMuted
         shown = onShown
-        if (!on) return stop()
+        on = features
+        if (features.none { it != "sessions" }) return stop()
         if (context != null) return
         val app = ctx.applicationContext
         context = app
@@ -87,7 +89,7 @@ object NetworkWatcher {
         MicrotagReminder.cancelCapsule(app, ID)
     }
 
-    private fun post(ctx: Context, pill: String, title: String, content: String, seconds: Int) {
+    private fun post(ctx: Context, icon: String, pill: String, title: String, content: String, seconds: Int) {
         if (muted()) return
         val tap = PendingIntent.getActivity(
             ctx, ID, Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -95,7 +97,7 @@ object NetworkWatcher {
         )
         MicrotagReminder.showCapsule(
             context = ctx, pillText = pill, title = title, content = content, notificationId = ID,
-            timeoutSeconds = seconds, iconName = "ic_network", contentIntent = tap, showAppName = false
+            timeoutSeconds = seconds, iconName = icon, contentIntent = tap, showAppName = false
         )
         shown("network")
     }

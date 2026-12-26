@@ -157,6 +157,8 @@ fun DashboardScreen(
     onOpenStats: () -> Unit,
     onOpenLogs: () -> Unit,
     onOpenStreaks: () -> Unit = {},
+    onOpenSystem: () -> Unit = {},
+    onOpenNetwork: () -> Unit = {},
     onBackdropChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
@@ -408,7 +410,7 @@ fun DashboardScreen(
         // three accents reads as a patchwork; a single-accent palette (Lime) looks exactly as before.
         TagGrid {
             // ---- rows 0-1: System + Inspect
-            TileTone(0) { BigTile(Modifier.cell(0, 0, 2, 2), R.drawable.ic_system, "System", "PHONE", system) }
+            TileTone(0) { BigTile(Modifier.cell(0, 0, 2, 2), R.drawable.ic_system, "System", "PHONE", system, onOpenSystem) }
             InspectGroup(Modifier.cell(2, 0, 2, 2, outset = 6.dp), onOpenInspect)
 
             // ---- weather (top) / streaks (under it) / health
@@ -492,7 +494,7 @@ fun DashboardScreen(
 
             // ---- music pair (one interlocked shape) + network
             TileTone(2) { MusicPair(Modifier.cell(0f, b3, 2f, 2f), songNext, ambient) }
-            TileTone(1) { BigTile(Modifier.cell(2f, b3, 2f, 2f), R.drawable.ic_network, "Network", "VPN · LINK", network) }
+            TileTone(1) { BigTile(Modifier.cell(2f, b3, 2f, 2f), R.drawable.ic_network, "Network", "VPN · LINK", network, onOpenNetwork) }
 
             // ---- Your own: Rules is the major feature, so it is the big tile. Pin and Meds stack beside it
             // in different shapes, AI runs the full width under them, Moments (once found) closes the column.
@@ -598,10 +600,11 @@ internal fun PermissionBanner(perms: Permissions) {
 // ==========================================================
 
 @Composable
-private fun BigTile(modifier: Modifier, icon: Int, title: String, sub: String, t: PrefToggle) {
+private fun BigTile(modifier: Modifier, icon: Int, title: String, sub: String, t: PrefToggle, onOpen: (() -> Unit)? = null) {
     TagTile(modifier, TagShapes.Big, t.state, t::toggle) { fg ->
         TagIcon(icon, fg, Modifier.align(Alignment.TopStart).padding(20.dp), 32.dp)
         BigLabel(title, sub, fg, Modifier.align(Alignment.BottomEnd).padding(20.dp))
+        if (onOpen != null) ChevronButton(false, fg, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 10.dp), onClick = onOpen)
     }
 }
 
