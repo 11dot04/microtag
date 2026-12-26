@@ -25,8 +25,6 @@ data class ParsedCapsule(
     val tile: String? = null,
     /** 0-100 for a transfer: shown as the notification's own progress bar. */
     val progress: Int? = null,
-    /** A live voice call (Discord): shown as a real call card rather than an ordinary capsule. */
-    val call: Boolean = false,
     /** Android 17 semantic colour (see [Tone]). */
     val tone: Int = Tone.NONE,
     /** Android 17 MetricStyle values. */
@@ -62,8 +60,6 @@ object CapsuleParser {
     private fun isMedia(extras: Bundle) = extras.containsKey(Notification.EXTRA_MEDIA_SESSION)
     private fun isAmbient(pkg: String, channelId: String? = null, title: String = "") = NowPlaying.isSource(pkg, channelId, title)
     private fun isCalendar(pkg: String) = pkg == "com.google.android.calendar" || pkg.contains("calendar")
-    private fun isStrava(pkg: String) = pkg == "com.strava" || pkg.contains("workout") || pkg.contains("fitness")
-    private fun isDiscord(pkg: String) = pkg == "com.discord" || pkg.contains("discord")
     /**
      * A weather app's notifications are weather. The Google app posts everything (stocks, sports, news, reminders), so
      * there it counts only when the notification itself reads like weather: a temperature, or the word weather or forecast.
@@ -193,9 +189,8 @@ object CapsuleParser {
         isMedia(extras) -> TagKeys.SONG_NEXT
         isCalendar(pkg) -> TagKeys.CALENDAR
         pkg == "com.android.bluetooth" || pkg == "com.android.systemui" -> null
-        pkg == "ch.protonvpn.android" -> MicrotagPrefs.KEY_PROTON
-        isStrava(pkg) -> MicrotagPrefs.KEY_STRAVA
-        isDiscord(pkg) -> MicrotagPrefs.KEY_DISCORD
+        AppFamilies.isVpn(pkg) -> MicrotagPrefs.KEY_NETWORK
+        AppFamilies.isWorkout(pkg) -> MicrotagPrefs.KEY_HEALTH
         isWeather(pkg, extras) -> TagKeys.WEATHER
         isPromoted(extras) && isTransfer(extras) -> null
         carriesCode(extras) -> MicrotagPrefs.KEY_OTP
@@ -205,25 +200,12 @@ object CapsuleParser {
         else -> null
     }
 
-    private const val DISCORD_VOICE_CHANNEL_ID = "mediaConnections"
-
-    private val discordVoiceTextPattern = Regex(
-        """\bvoice\s+(?:connected|connection|channel)\b|\bin\s+call\b|\bon\s+call\b|\bconnecting\b|\bwaiting\s+for\s+voice\b""",
-        RegexOption.IGNORE_CASE
-    )
-    private val discordConnectingPattern = Regex(
-        """\b(?:connecting|reconnecting|authenticating|waiting|rtc|ice)\b""",
-        RegexOption.IGNORE_CASE
-    )
-    private val discordMutedPattern = Regex("""\bmuted\b""", RegexOption.IGNORE_CASE)
-    private val discordDeafenedPattern = Regex("""\bdeafened\b""", RegexOption.IGNORE_CASE)
-
     // Strava's "Stop" button pauses the recording and its notification then says "Stopped".
     private val stravaPausedPattern = Regex("""paused|stopped|暫停|暂停""", RegexOption.IGNORE_CASE)
     private val stravaDistancePattern = Regex("""\b\d+(?:[.,]\d+)?\s?(?:km|mi)\b""", RegexOption.IGNORE_CASE)
     private val stravaTimePattern = Regex("""\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b""")
 
-    private val protonCountryPattern = Regex("""(?i)connected\s*(?:to|:|-|–)?\s*(.+)""")
+    private val vpnPlacePattern = Regex("""(?i)\bconnected\b\s*(?:to|:|-|–)?\s*(.+)""")
 
     fun parse(sbn: StatusBarNotification, ctx: ParseContext = ParseContext()): ParsedCapsule? {
         val pkg = sbn.packageName ?: return null
@@ -241,11 +223,12 @@ object CapsuleParser {
             // The calendar provider drives countdowns when it's readable; the notification is a fallback.
             isCalendar(pkg) -> if (ctx.calendarProviderActive) null else parseCalendar(notif, title, text, ctx)
             pkg == "com.android.bluetooth" || pkg == "com.android.systemui" -> parseSystemUi(pkg, notif, title, text, combined)
-            pkg == "ch.protonvpn.android" -> parseProtonVpn(notif, title, text)
+            AppFamilies.isVpn(pkg) -> parseVpn(notif, title, text)
             // Only the recording itself (ongoing, or showing a running clock). "Great workout!" and streak notes are ordinary notifications
             // and used to leave a capsule up until every one of them was cleared.
-            isStrava(pkg) -> if (sbn.isOngoing || stravaTimePattern.containsMatchIn(combined)) parseStrava(notif, combined, title, text, ctx) else null
-            isDiscord(pkg) -> parseDiscord(notif, combined, title, text)
+            // Only Strava is trusted on either sign; other apps keep a step count or the like up all day, so they need both.
+            AppFamilies.isWorkout(pkg) -> if (if (pkg == "com.strava") sbn.isOngoing || stravaTimePattern.containsMatchIn(combined)
+                else sbn.isOngoing && stravaTimePattern.containsMatchIn(combined)) parseStrava(notif, combined, title, text, ctx) else null
             isWeather(pkg, extras) -> parseWeather(combined, title, text)
             isPromoted(extras) && isTransfer(extras) -> null
             carriesCode(extras) -> parseOtp(fullText(extras), title, text)
@@ -408,7 +391,7 @@ object CapsuleParser {
 
         return ParsedCapsule(
             pillText = value ?: stravaActivityLabel(combined),
-            title = title.ifBlank { "Strava" },
+            title = title.ifBlank { "Workout" },
             content = text,
             iconName = ICON_RUN,
             timeoutSeconds = 0,
@@ -431,88 +414,16 @@ object CapsuleParser {
     }
 
     // ---------------------------------------------------------------------
-    // Discord
-    //   voice session -> "On VC" / "On call" / "Muted" / "Deafened" / "Connecting"
-    //   anything else -> mention / DM as before
+    // VPN apps: "Connected to Japan" -> "Japan" with a VPN icon
     // ---------------------------------------------------------------------
-    private fun parseDiscord(notif: Notification, combined: String, title: String, text: String): ParsedCapsule? {
-        val actions = notif.actions?.toList() ?: emptyList()
-        val actionTitles = actions.mapNotNull { it.title?.toString()?.lowercase() }
-
-        val channelId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            notif.channelId?.trim().orEmpty()
-        } else {
-            ""
-        }
-        val isVoice = channelId.equals(DISCORD_VOICE_CHANNEL_ID, ignoreCase = true) ||
-                discordVoiceTextPattern.containsMatchIn(combined)
-
-        if (isVoice) {
-            // Discord titles look like "Voice Connected – Tap to return to call".
-            // Only the part before the dash is the state; the rest is boilerplate
-            // (it contains "call", which is why everything used to read "On call").
-            val status = title.substringBefore(" – ").substringBefore(" - ").trim()
-            val isConnecting = discordConnectingPattern.containsMatchIn(status)
-
-            // The action buttons show the *next* state, so "Unmute" means currently muted.
-            val isDeafened = actionTitles.any { it.contains("undeafen") } ||
-                    discordDeafenedPattern.containsMatchIn(status)
-            val isMuted = actionTitles.any { it.contains("unmute") } ||
-                    discordMutedPattern.containsMatchIn(status)
-
-            val pill = when {
-                isConnecting -> "Connecting"
-                isDeafened -> "Deafened"
-                isMuted -> "Muted"
-                else -> "On VC"
-            }
-
-            return ParsedCapsule(
-                pillText = pill,
-                title = title.ifBlank { "Discord" },
-                content = text,
-                iconName = ICON_CHAT,
-                timeoutSeconds = 0,
-                actions = actions,
-                call = true,
-                tone = when {
-                    isConnecting -> Tone.INFO
-                    isDeafened -> Tone.DANGER
-                    isMuted -> Tone.CAUTION
-                    else -> Tone.SAFE
-                }
-            )
-        }
-
-        val hasMention = combined.contains("@") || combined.contains("mentioned", ignoreCase = true)
-        val pill = if (hasMention) {
-            val sender = title.split(" ").firstOrNull()?.take(8) ?: "Msg"
-            "@$sender"
-        } else {
-            "DM"
-        }
-
-        return ParsedCapsule(
-            pillText = pill,
-            title = title.ifBlank { "Discord" },
-            content = text,
-            iconName = ICON_CHAT,
-            timeoutSeconds = 8,
-            actions = actions
-        )
-    }
-
-    // ---------------------------------------------------------------------
-    // ProtonVPN: "Connected to Japan" -> "Japan" with a VPN icon
-    // ---------------------------------------------------------------------
-    private fun parseProtonVpn(notif: Notification, title: String, text: String): ParsedCapsule? {
+    private fun parseVpn(notif: Notification, title: String, text: String): ParsedCapsule? {
         val source = when {
-            title.contains("Connected", ignoreCase = true) -> title
-            text.contains("Connected", ignoreCase = true) -> text
+            connectedWord.containsMatchIn(title) -> title
+            connectedWord.containsMatchIn(text) -> text
             else -> return null
         }
 
-        val rawPlace = protonCountryPattern.find(source)?.groupValues?.get(1).orEmpty()
+        val rawPlace = vpnPlacePattern.find(source)?.groupValues?.get(1).orEmpty()
         // Drop server suffixes like "Japan - JP#12", "Japan • JP#12", "Japan (P2P)"
         val place = rawPlace
             .split(" - ", " – ", " • ", " · ", "#", "(")
@@ -545,6 +456,9 @@ object CapsuleParser {
             actions = notif.actions?.toList() ?: emptyList()
         )
     }
+
+    /** Whole word, so "Disconnected" does not count. */
+    private val connectedWord = Regex("""(?i)\bconnected\b""")
 
     private val speedValue = Regex("""(?i)\d+(?:[.,]\d+)?\s?[KMG]?i?[Bb](?:/s|ps)""")
     private val upMarker = Regex("""(?i)↑|⬆|▲|\bupload\b|\bup\b""")

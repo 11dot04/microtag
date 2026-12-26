@@ -31,6 +31,7 @@
 - **Streaks tell you what is left.** The evening chip now lists every watched streak that is not done, including apps that never send a streak notice, with a Done button for each. The Streaks screen says how many are left, and every card has a Done today button that teaches TAG. Duolingo's "I froze your streak! ... Practice today or you'll lose your 12 day streak" is now read.
 - **A floating preview.** The chip preview in the builders floats over the page and fades into black, with no caption. In sequences, tapping words sets the stage's pattern straight away. Step numbers no longer skip.
 - **Lighter builders.** The preview is just the chip, with no box or caption around it. A sequence stage shows its icon as one line with Change, and the picker and its note only open when asked.
+- **System, Network and Health tiles.** Discord's tile is gone, since the system already promotes its calls. ProtonVPN becomes Network and reads other VPN apps too; Strava becomes Health and takes other workout apps. Your switches carry over.
 
 ## 1.1.1
 

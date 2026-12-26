@@ -22,9 +22,8 @@ Every tile on the dashboard is a toggle. Accent means on, a chevron means the ti
 
 | Feature | What the chip shows |
 | --- | --- |
-| **Discord calls** | Voice state: On VC, Muted, Deafened, Connecting (off by default, since Discord now posts its own call card) |
 | **Strava workouts** | Pace, time or distance, your choice, with Pause/Stop actions on the card |
-| **ProtonVPN sessions** | The country you're connected to |
+| **VPN sessions** | The country you're connected to |
 | **Weather** | The current temperature, refreshed at an interval you choose |
 | **Streaks** | Your current streak from learning and self-improvement apps (will be improved in later versions) |
 | **Bluetooth devices** | The device that just connected |
@@ -41,7 +40,7 @@ Every tile on the dashboard is a toggle. Accent means on, a chevron means the ti
 
 ### Android 17 extras
 
-On Android 17, TAG uses the platform's newer notification styles where they help. Cards for Strava workouts and ProtonVPN sessions use the new **MetricStyle**, which shows up to three values (time, distance and pace; server and speeds) side by side, and statuses such as muted, paused or connected get Android's semantic colours. On Android 16 these are skipped and you get the ordinary card.
+On Android 17, TAG uses the platform's newer notification styles where they help. Cards for Strava workouts and VPN sessions use the new **MetricStyle**, which shows up to three values (time, distance and pace; server and speeds) side by side, and statuses such as paused or connected get Android's semantic colours. On Android 16 these are skipped and you get the ordinary card.
 
 ### Your own rules
 
@@ -101,7 +100,6 @@ TAG works without it. With it, TAG can:
 | Approximate location | Optional. Weather for where you are, if you pick "auto" |
 | Exact alarms | Meds reminders on time |
 | Run at start-up | Picks the listener and reminders back up after a reboot |
-| Foreground service | Keeps the Discord call card alive during a call |
 | Screenshot detection | The Stats screen offers to share its poster when you screenshot it |
 | Internet | Inspect lookups, weather, the Material icon download, and the AI helper if you turn it on |
 
@@ -127,8 +125,7 @@ Your own rules (above) are stored on the phone. Rules that ship with TAG live in
 
 - **Screenshot Inspect, second try.** A first version (share a screenshot, outline what it can read, tap for a card) shipped in the code but is switched off: its flow is weaker than Circle to Search and it misses some clearly readable data. The code is still in `inspect/ImageInspectActivity.kt` and `inspect/ScreenshotScan.kt`, but nothing in the app reaches it. The plan is a flow closer to Circle to Search, and a better detector pass over what the OCR finds.
 - **Never miss a day.** Streaks today show your number in the status bar for a little while. In future TAG will do more than display it and work to make sure you never miss a day.
-- **Essential Chats.** Discord now posts its own native call notifications, so TAG's Discord call interception is no longer needed. It will be swapped out for an extensive Essential Chats feature that lifts the conversations that matter to you.
-- **One tile per kind of app.** The 2×2 tiles for specific apps will each cover a whole family. If Discord becomes an extensive tile for all messaging apps, then: Strava will take Google Fit and other health apps along with it, and ProtonVPN will take other popular VPN apps, with a fallback to the system VPN notification.
+- **Essential Chats.** Discord now posts its own native call notifications, so TAG's Discord call tile was removed. Still planned: an extensive Essential Chats feature that lifts the conversations that matter to you.
 - **Profile screen.** A local-only screen that reminds you about your personal things, medication included, with greetings and a bit more room to customise the app. Nothing leaves the phone.
 - Hybrid post-quantum APK signing for Android 17 (see `docs/RELEASING.md`).
 - Hiding the original notification with Shizuku, once there is a way to do it that does not stop its updates.
@@ -160,7 +157,7 @@ The full list of bundled fonts and libraries, with their licences, is in [NOTICE
 - [**Open-Meteo**](https://open-meteo.com/) for weather data.
 - Everyone whose notifications taught the parsers their manners.
 
-TAG is an independent project. Discord, Strava, Proton VPN, Google and other names are trademarks of their owners and are used only to describe compatibility.
+TAG is an independent project. Strava, Proton VPN, Google and other names are trademarks of their owners and are used only to describe compatibility.
 
 ## License
 

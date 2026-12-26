@@ -24,9 +24,9 @@ object TileGate {
         "downloads" -> MicrotagPrefs.KEY_DOWNLOADS
         "uploads" -> TagKeys.UPLOADS
         "otp" -> MicrotagPrefs.KEY_OTP
-        "strava" -> MicrotagPrefs.KEY_STRAVA
-        "discord" -> MicrotagPrefs.KEY_DISCORD
-        "proton" -> MicrotagPrefs.KEY_PROTON
+        "health", "strava" -> MicrotagPrefs.KEY_HEALTH
+        "system" -> MicrotagPrefs.KEY_SYSTEM
+        "network", "proton" -> MicrotagPrefs.KEY_NETWORK
         "clipboard" -> MicrotagPrefs.KEY_CLIPBOARD
         "bluetooth" -> TagKeys.BLUETOOTH
         "sound" -> TagKeys.SOUND_MODE

@@ -170,8 +170,8 @@ fun DashboardScreen(
         }
     }
 
-    val discord = rememberToggle(prefs, MicrotagPrefs.KEY_DISCORD)
-    val strava = rememberToggle(prefs, MicrotagPrefs.KEY_STRAVA)
+    val system = rememberToggle(prefs, MicrotagPrefs.KEY_SYSTEM)
+    val health = rememberToggle(prefs, MicrotagPrefs.KEY_HEALTH)
     val streaks = rememberToggle(prefs, TagKeys.STREAKS)
     val weather = rememberToggle(prefs, TagKeys.WEATHER)
     val upi = rememberToggle(prefs, TagKeys.UPI)
@@ -185,7 +185,7 @@ fun DashboardScreen(
     val sound = rememberToggle(prefs, TagKeys.SOUND_MODE)
     val songNext = rememberToggle(prefs, TagKeys.SONG_NEXT)
     val ambient = rememberToggle(prefs, TagKeys.AMBIENT_MUSIC)
-    val proton = rememberToggle(prefs, MicrotagPrefs.KEY_PROTON)
+    val network = rememberToggle(prefs, MicrotagPrefs.KEY_NETWORK)
 
     var paused by remember { mutableStateOf(settings.paused) }
     var pausedUntil by remember { mutableStateOf(settings.pausedUntil) }
@@ -393,25 +393,25 @@ fun DashboardScreen(
             animationSpec = TagMotion.spatial(),
             label = "weatherOpen"
         )
-        // Closed: Weather and Streaks are two 2x1 tiles stacked in the left column, beside Strava (2x2).
-        // Open: Weather becomes 2x2, level with Strava. Streaks drops one row first, then stretches
+        // Closed: Weather and Streaks are two 2x1 tiles stacked in the left column, beside Health (2x2).
+        // Open: Weather becomes 2x2, level with Health. Streaks drops one row first, then stretches
         // to 4x1 across the whole row under both of them.
         val streakDrop = ease((p / 0.35f).coerceIn(0f, 1f))
         val streakSlide = ease(((p - 0.35f) / 0.30f).coerceIn(0f, 1f))
         val weatherGrow = ease(((p - 0.30f) / 0.70f).coerceIn(0f, 1f))
         val b = 4f + p + 0.4f   // first Micro Tags row, with room above it for the group's tab
         val b2 = b + 3f      // earbuds / sound mode
-        val b3 = b2 + 2f     // music / VPN
+        val b3 = b2 + 2f     // music / network
         val hasMoments = remember { com.microtag.inspect.PillPrefs.attach(context); com.microtag.inspect.MomentsStore.any() }
 
         // Tones: 0 accent, 1 secondary, 2 tertiary. Neighbouring tiles never share one, so a palette with
         // three accents reads as a patchwork; a single-accent palette (Lime) looks exactly as before.
         TagGrid {
-            // ---- rows 0-1: Discord + Inspect
-            TileTone(0) { BigTile(Modifier.cell(0, 0, 2, 2), R.drawable.ic_discord, "Discord", "CALLS", discord) }
+            // ---- rows 0-1: System + Inspect
+            TileTone(0) { BigTile(Modifier.cell(0, 0, 2, 2), R.drawable.ic_system, "System", "PHONE", system) }
             InspectGroup(Modifier.cell(2, 0, 2, 2, outset = 6.dp), onOpenInspect)
 
-            // ---- weather (top) / streaks (under it) / strava
+            // ---- weather (top) / streaks (under it) / health
             TileTone(2) {
                 WeatherTile(
                     Modifier.cell(0f, 2f, 2f, 1f + weatherGrow),
@@ -440,8 +440,8 @@ fun DashboardScreen(
                 )
             }
             TileTone(1) {
-                StravaTile(
-                    Modifier.cell(2, 2, 2, 2), strava, stravaOpen, { stravaOpen = !stravaOpen },
+                HealthTile(
+                    Modifier.cell(2, 2, 2, 2), health, stravaOpen, { stravaOpen = !stravaOpen },
                     stravaMetric, { stravaMetric = it; settings.stravaMetric = it }
                 )
             }
@@ -490,9 +490,9 @@ fun DashboardScreen(
                 onChange = { ringerModes = it; settings.ringerModes = it }
             )
 
-            // ---- music pair (one interlocked shape) + VPN
+            // ---- music pair (one interlocked shape) + network
             TileTone(2) { MusicPair(Modifier.cell(0f, b3, 2f, 2f), songNext, ambient) }
-            TileTone(1) { BigTile(Modifier.cell(2f, b3, 2f, 2f), R.drawable.ic_vpn, "ProtonVPN", "SESSIONS", proton) }
+            TileTone(1) { BigTile(Modifier.cell(2f, b3, 2f, 2f), R.drawable.ic_network, "Network", "VPN · LINK", network) }
 
             // ---- Your own: Rules is the major feature, so it is the big tile. Pin and Meds stack beside it
             // in different shapes, AI runs the full width under them, Moments (once found) closes the column.
@@ -905,15 +905,15 @@ private fun LocationPair(auto: Boolean, fg: Color, face: Color, onAuto: () -> Un
 private fun ease(t: Float) = t * t * (3f - 2f * t)
 
 @Composable
-private fun StravaTile(
+private fun HealthTile(
     modifier: Modifier, t: PrefToggle, open: Boolean, onOpen: () -> Unit,
     metric: String, onMetric: (String) -> Unit
 ) {
     TagTile(modifier, TagShapes.Big, t.state, t::toggle) { fg ->
         val face = if (t.on) TagColors.tone(LocalTileTone.current) else TagColors.Black
         if (!open) {
-            TagIcon(R.drawable.ic_strava, fg, Modifier.align(Alignment.TopStart).padding(20.dp), 32.dp)
-            BigLabel("Strava", "WORKOUTS", fg, Modifier.align(Alignment.BottomEnd).padding(20.dp))
+            TagIcon(R.drawable.ic_health, fg, Modifier.align(Alignment.TopStart).padding(20.dp), 32.dp)
+            BigLabel("Health", "WORKOUTS", fg, Modifier.align(Alignment.BottomEnd).padding(20.dp))
         } else {
             // Heading and chevron share one row, and the chips split whatever height is left,
             // so nothing can overlap or run off the tile at any screen size.

@@ -19,7 +19,7 @@ class MicrotagPrefs(context: Context) {
         interceptCount += 1
     }
 
-    fun isAppEnabled(key: String, default: Boolean = key != KEY_DISCORD): Boolean {
+    fun isAppEnabled(key: String, default: Boolean = key != KEY_SYSTEM): Boolean {
         return prefs.getBoolean("app_toggle_$key", default)
     }
 
@@ -28,11 +28,12 @@ class MicrotagPrefs(context: Context) {
     }
 
     companion object {
-        const val KEY_STRAVA = "strava"
-        const val KEY_DISCORD = "discord"
+        /** Health and Network keep the old stored names, so switches set for Strava and ProtonVPN carry over. */
+        const val KEY_HEALTH = "strava"
+        const val KEY_SYSTEM = "system"
         const val KEY_OTP = "otp"
         const val KEY_DOWNLOADS = "downloads"
-        const val KEY_PROTON = "proton"
+        const val KEY_NETWORK = "proton"
         const val KEY_TEAMS = "teams"
         const val KEY_MAPS = "maps"
         const val KEY_CLIPBOARD = "clipboard"
