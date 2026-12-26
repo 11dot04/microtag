@@ -190,6 +190,8 @@ class MicrotagNotificationService : NotificationListenerService() {
         setRingerWatching(false)
         BluetoothWatcher.stop()
         WeatherWatcher.stop()
+        com.microtag.core.SystemWatcher.stop()
+        com.microtag.core.NetworkWatcher.stop()
         MomentsWatcher.stop(applicationContext)
         CalendarCountdown.stop()
         MicrotagLog.flush()
@@ -204,7 +206,17 @@ class MicrotagNotificationService : NotificationListenerService() {
         setRingerWatching(prefs.isAppEnabled(TagKeys.SOUND_MODE))
         BluetoothWatcher.refresh(applicationContext)
         WeatherWatcher.refresh(applicationContext)
+        watchSystem()
+        watchNetwork()
     }
+
+    private fun watchSystem() = com.microtag.core.SystemWatcher.refresh(
+        applicationContext, prefs.isAppEnabled(MicrotagPrefs.KEY_SYSTEM), { settings.quietReason() != null }
+    ) { source -> if (Interceptions.debounced(source, 5_000L)) bump(source, packageName, "SYSTEM") }
+
+    private fun watchNetwork() = com.microtag.core.NetworkWatcher.refresh(
+        applicationContext, prefs.isAppEnabled(MicrotagPrefs.KEY_NETWORK), { settings.quietReason() != null }
+    ) { source -> if (Interceptions.debounced(source, 5_000L)) bump(source, packageName, "NETWORK") }
 
     private fun setRingerWatching(on: Boolean) {
         if (on == ringerReceiverRegistered) return
@@ -271,6 +283,8 @@ class MicrotagNotificationService : NotificationListenerService() {
                     TagKeys.SOUND_MODE -> setRingerWatching(enabled)
                     TagKeys.BLUETOOTH -> BluetoothWatcher.refresh(applicationContext)
                     TagKeys.WEATHER -> WeatherWatcher.refresh(applicationContext)
+                    MicrotagPrefs.KEY_SYSTEM -> watchSystem()
+                    MicrotagPrefs.KEY_NETWORK -> watchNetwork()
                 }
                 if (enabled) pollActiveNotifications()
             }

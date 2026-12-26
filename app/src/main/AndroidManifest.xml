@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The Network tile: whether there is a connection, and whether a VPN carries it -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- The in-app updater hands the downloaded release to Android's installer (the person still confirms) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Usage Access, switched on by the person in system settings: how long a streak app stayed open, to tell whether today is done. -->

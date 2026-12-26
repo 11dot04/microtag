@@ -32,6 +32,7 @@
 - **A floating preview.** The chip preview in the builders floats over the page and fades into black, with no caption. In sequences, tapping words sets the stage's pattern straight away. Step numbers no longer skip.
 - **Lighter builders.** The preview is just the chip, with no box or caption around it. A sequence stage shows its icon as one line with Change, and the picker and its note only open when asked.
 - **System, Network and Health tiles.** Discord's tile is gone, since the system already promotes its calls. ProtonVPN becomes Network and reads other VPN apps too; Strava becomes Health and takes other workout apps. Your switches carry over.
+- **What System and Network watch.** System (off until you turn it on): torch left on, with Turn off; charge reaching 80% or full; the phone running hot. Network: VPN dropped, no internet, a Wi-Fi sign-in page, and falling back to mobile data.
 
 ## 1.1.1
 
