@@ -95,9 +95,9 @@ class MainActivity : ComponentActivity() {
                         transitionSpec = {
                             // Each screen grows out of the thing that opened it, and shrinks back into it.
                             fun origin(screen: Screen) = when (screen) {
-                                Screen.System -> FeatureScreen("System", com.microtag.core.MicrotagPrefs.KEY_SYSTEM, com.microtag.core.Features.system, prefs, onBack = { screen = Screen.Dashboard })
-                            Screen.Network -> FeatureScreen("Network", com.microtag.core.MicrotagPrefs.KEY_NETWORK, com.microtag.core.Features.network, prefs, onBack = { screen = Screen.Dashboard })
-                            Screen.Stats -> TransformOrigin(if (TagHand.right) 0.15f else 0.85f, 0.78f)      // the numeral
+                                Screen.System -> TransformOrigin(0.25f, 0.20f)     // the System tile, top left
+                                Screen.Network -> TransformOrigin(0.75f, 0.75f)    // the Network tile
+                                Screen.Stats -> TransformOrigin(if (TagHand.right) 0.15f else 0.85f, 0.78f)      // the numeral
                                 Screen.Settings -> TransformOrigin(if (TagHand.right) 0.9f else 0.1f, 0.82f)   // the floating gear
                                 Screen.Logs -> TransformOrigin(if (TagHand.right) 0.9f else 0.1f, 0.86f)       // the floating menu
                                 Screen.Inspect -> TransformOrigin(0.80f, 0.72f)    // the Inspect tiles
@@ -170,6 +170,8 @@ class MainActivity : ComponentActivity() {
                             Screen.Meds -> MedsScreen(onBack = { screen = Screen.Dashboard })
                             Screen.Ai -> AiSettingsScreen(onBack = { screen = aiBack })
                             Screen.Streaks -> StreaksScreen(onBack = { screen = Screen.Dashboard })
+                            Screen.System -> FeatureScreen("System", com.microtag.core.MicrotagPrefs.KEY_SYSTEM, com.microtag.core.Features.system, prefs, onBack = { screen = Screen.Dashboard })
+                            Screen.Network -> FeatureScreen("Network", com.microtag.core.MicrotagPrefs.KEY_NETWORK, com.microtag.core.Features.network, prefs, onBack = { screen = Screen.Dashboard })
                             Screen.Stats -> StatsScreen(prefs = prefs, onBack = { screen = Screen.Dashboard })
                             Screen.Logs -> LogsScreen(
                                 onBack = { screen = Screen.Dashboard },
