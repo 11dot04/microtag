@@ -2,6 +2,7 @@
 
 ## Next
 
+- **More on Network.** Weak Wi-Fi, roaming and private DNS switching off; a live speed chip while something is transferring, and mobile data used today in 500 MB steps (both off until you turn them on; data used needs usage access).
 - **System and Network, tidied.** Related switches are joined into blocks. Charging is three switches (time to full, 80%, full), and Network has a Wi-Fi icon.
 - **Torch from the card.** On phones whose torch has levels, step it down or up, or turn it off. Torch in the dark now also offers after you unlock.
 - **More VPN apps.** Any installed VPN app that says which country it is connected to gets a chip with the country's code.

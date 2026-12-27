@@ -38,7 +38,14 @@ object Features {
         listOf(
             Feature("offline", "No internet", "Connected, but nothing gets through."),
             Feature("portal", "Wi-Fi sign-in", "Networks that want you to log in first."),
-            Feature("mobile", "Mobile data", "When Wi-Fi drops and data takes over.")
+            Feature("mobile", "Mobile data", "When Wi-Fi drops and data takes over."),
+            Feature("weak", "Weak Wi-Fi", "When the signal gets poor."),
+            Feature("roaming", "Roaming", "When mobile data starts roaming."),
+            Feature("dns", "Private DNS off", "When it stops being used.")
+        ),
+        listOf(
+            Feature("speed", "Live speed", "While something is transferring.", byDefault = false),
+            Feature("usage", "Data used today", "Every 500 MB of mobile data. Needs usage access.", byDefault = false)
         )
     )
     val system = systemGroups.flatten()
@@ -59,7 +66,12 @@ object Features {
         "vpn" to R.drawable.ic_feat_vpn,
         "offline" to R.drawable.ic_feat_offline,
         "portal" to R.drawable.ic_feat_portal,
-        "mobile" to R.drawable.ic_feat_mobile
+        "mobile" to R.drawable.ic_feat_mobile,
+        "weak" to R.drawable.ic_feat_weak,
+        "roaming" to R.drawable.ic_feat_roaming,
+        "dns" to R.drawable.ic_feat_dns,
+        "speed" to R.drawable.ic_feat_speed,
+        "usage" to R.drawable.ic_feat_usage
     )
 
     fun key(tile: String, f: Feature) = "$tile.${f.id}"
