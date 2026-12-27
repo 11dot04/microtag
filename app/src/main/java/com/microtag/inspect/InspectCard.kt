@@ -143,10 +143,12 @@ internal class CardCtx(
 @Composable
 internal fun CardHeader(c: CardCtx, arrowHere: Boolean) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        // The label gives way (ellipsis) so a long one such as "WIKIPEDIA · CAUTION" never pushes OPEN off the card.
-        LabelPill(labelFor(c.p), pillTint(c.p), Modifier.weight(1f, fill = false))
-        PinGlyph(c)
-        Spacer(Modifier.weight(1f))
+        // Label and pin take what OPEN and the arrow leave, so the label only shortens when it truly does not fit. (A weighted
+        // label beside a weighted spacer would be held to half of the free space.)
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            LabelPill(labelFor(c.p), pillTint(c.p), Modifier.weight(1f, fill = false))
+            PinGlyph(c)
+        }
         if (canOpen(c.p)) {
             OpenPill(openLabel(c.p), c.accent, c.onOpen)
             Spacer(Modifier.size(14.dp))
