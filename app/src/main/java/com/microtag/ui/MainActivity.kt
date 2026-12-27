@@ -170,8 +170,8 @@ class MainActivity : ComponentActivity() {
                             Screen.Meds -> MedsScreen(onBack = { screen = Screen.Dashboard })
                             Screen.Ai -> AiSettingsScreen(onBack = { screen = aiBack })
                             Screen.Streaks -> StreaksScreen(onBack = { screen = Screen.Dashboard })
-                            Screen.System -> FeatureScreen("System", com.microtag.core.MicrotagPrefs.KEY_SYSTEM, com.microtag.core.Features.system, prefs, onBack = { screen = Screen.Dashboard })
-                            Screen.Network -> FeatureScreen("Network", com.microtag.core.MicrotagPrefs.KEY_NETWORK, com.microtag.core.Features.network, prefs, onBack = { screen = Screen.Dashboard })
+                            Screen.System -> FeatureScreen("System", com.microtag.core.MicrotagPrefs.KEY_SYSTEM, com.microtag.core.Features.systemGroups, prefs, onBack = { screen = Screen.Dashboard })
+                            Screen.Network -> FeatureScreen("Network", com.microtag.core.MicrotagPrefs.KEY_NETWORK, com.microtag.core.Features.networkGroups, prefs, onBack = { screen = Screen.Dashboard })
                             Screen.Stats -> StatsScreen(prefs = prefs, onBack = { screen = Screen.Dashboard })
                             Screen.Logs -> LogsScreen(
                                 onBack = { screen = Screen.Dashboard },

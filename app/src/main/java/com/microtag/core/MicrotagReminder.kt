@@ -221,7 +221,9 @@ object MicrotagReminder {
         /** Android 17 MetricStyle values. Ignored below API 37. */
         metrics: List<MetricSpec> = emptyList(),
         /** More than 1 draws the progress bar as this many equal segments, [progress] filling them from the left (a sequence's stages). */
-        progressSegments: Int = 1
+        progressSegments: Int = 1,
+        /** A running stopwatch's start. Android then draws the time in the chip, in place of [pillText]. */
+        chronometerSinceMillis: Long? = null
     ) {
         createNotificationChannel(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -315,6 +317,8 @@ object MicrotagReminder {
                 .setChronometerCountDown(true)
         }
 
+        if (chronometerSinceMillis != null) builder.setWhen(chronometerSinceMillis).setShowWhen(true).setUsesChronometer(true)
+
         // Name the app the capsule is about, unless the title already says it.
         if (showAppName && !sourcePackage.isNullOrBlank() && sourcePackage != context.packageName) {
             val label = appLabel(context, sourcePackage)
@@ -352,7 +356,7 @@ object MicrotagReminder {
 
         // 4. Attach Live Status Promotion
         if (promote) {
-            applyShortCriticalText(builder, currentPillText)
+            if (chronometerSinceMillis == null) applyShortCriticalText(builder, currentPillText)
             applyPromotedOngoing(builder)
             builder.extras.putString("oplus.liveNotificationType", "capsule")
         }

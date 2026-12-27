@@ -19,6 +19,8 @@ data class ParsedCapsule(
     val iconRes: Int = 0,
     val timeoutSeconds: Int = 0,
     val chronometerTargetMillis: Long? = null,
+    /** A count-up clock (a stopwatch): when it started. Android draws the running time in the chip itself. */
+    val chronometerSinceMillis: Long? = null,
     val payload: InspectPayload? = null,
     val actions: List<Notification.Action> = emptyList(),
     /** Dashboard tile (MicrotagPrefs key) this capsule belongs to, if any. */
@@ -191,7 +193,7 @@ object CapsuleParser {
         isMedia(extras) -> TagKeys.SONG_NEXT
         isCalendar(pkg) -> TagKeys.CALENDAR
         pkg == "com.android.bluetooth" || pkg == "com.android.systemui" -> null
-        AppFamilies.isVpn(pkg) -> MicrotagPrefs.KEY_NETWORK
+        AppFamilies.isVpn(pkg) || isVpnNotice(pkg, extras) -> MicrotagPrefs.KEY_NETWORK
         AppFamilies.isWorkout(pkg) -> MicrotagPrefs.KEY_HEALTH
         isWeather(pkg, extras) -> TagKeys.WEATHER
         isPromoted(extras) && isTransfer(extras) -> null
@@ -223,11 +225,13 @@ object CapsuleParser {
             isAmbient(pkg, notif.channelId, title) -> parseAmbientMusic(notif, title, text, subText)
             isMedia(extras) -> parseMedia(notif, title, text, subText)
             // A clock that posts its own Live Update is left to it.
-            ctx.timers && AppFamilies.isClock(pkg) && sbn.isOngoing && !isPromoted(extras) -> parseTimer(notif, title, text, combined)
+            ctx.timers && AppFamilies.isClock(pkg) && !isPromoted(extras) &&
+                (sbn.isOngoing || extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) -> parseTimer(notif, title, text, combined, sbn.isOngoing)
             // The calendar provider drives countdowns when it's readable; the notification is a fallback.
             isCalendar(pkg) -> if (ctx.calendarProviderActive) null else parseCalendar(notif, title, text, ctx)
             pkg == "com.android.bluetooth" || pkg == "com.android.systemui" -> parseSystemUi(pkg, notif, title, text, combined)
             AppFamilies.isVpn(pkg) -> parseVpn(notif, title, text)
+            sbn.isOngoing && isVpnNotice(pkg, extras) -> parseVpn(notif, title, text, listed = false)
             // Only the recording itself (ongoing, or showing a running clock). "Great workout!" and streak notes are ordinary notifications
             // and used to leave a capsule up until every one of them was cleared.
             // Only Strava is trusted on either sign; other apps keep a step count or the like up all day, so they need both.
@@ -337,20 +341,24 @@ object CapsuleParser {
     }
 
     /** A running timer counts down by itself; a stopwatch or a timer without a countdown shows the time it says. */
-    private fun parseTimer(notif: Notification, title: String, text: String, combined: String): ParsedCapsule? {
+    private fun parseTimer(notif: Notification, title: String, text: String, combined: String, ongoing: Boolean): ParsedCapsule? {
         val extras = notif.extras
-        val countdown = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && extras.getBoolean("android.chronometerCountDown") &&
-            notif.`when` > System.currentTimeMillis()
-        val shownTime = stravaTimePattern.find(combined)?.value
-        if (!countdown && shownTime == null) return null
+        val running = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
+        val down = extras.getBoolean("android.chronometerCountDown")
+        val countdown = running && down && notif.`when` > System.currentTimeMillis()
+        val since = notif.`when`.takeIf { running && !down && it > 0 && it <= System.currentTimeMillis() }
+        // A written time is only trusted on a notification that stays: "Alarm set for 7:00" is not a timer.
+        val shownTime = stravaTimePattern.find(combined)?.value?.takeIf { ongoing }
+        if (!countdown && since == null && shownTime == null) return null
         return ParsedCapsule(
-            pillText = if (countdown) "{DUR}" else shownTime!!,
+            pillText = if (countdown) "{DUR}" else shownTime ?: "Stopwatch",
             title = title.ifBlank { "Timer" },
             content = text,
             iconName = "ic_feat_timers",
             timeoutSeconds = 0,
             actions = notif.actions?.toList() ?: emptyList(),
             chronometerTargetMillis = if (countdown) notif.`when` else null,
+            chronometerSinceMillis = since,
             tile = MicrotagPrefs.KEY_SYSTEM
         )
     }
@@ -439,23 +447,22 @@ object CapsuleParser {
     // ---------------------------------------------------------------------
     // VPN apps: "Connected to Japan" -> "Japan" with a VPN icon
     // ---------------------------------------------------------------------
-    private fun parseVpn(notif: Notification, title: String, text: String): ParsedCapsule? {
-        val source = when {
-            connectedWord.containsMatchIn(title) -> title
-            connectedWord.containsMatchIn(text) -> text
-            else -> return null
-        }
+    private fun isVpnNotice(pkg: String, extras: Bundle): Boolean = AppFamilies.hasVpnService(pkg) &&
+        connectedWord.containsMatchIn("${extras.getCharSequence(Notification.EXTRA_TITLE)} ${extras.getCharSequence(Notification.EXTRA_TEXT)}")
 
-        val rawPlace = vpnPlacePattern.find(source)?.groupValues?.get(1).orEmpty()
-        // Drop server suffixes like "Japan - JP#12", "Japan • JP#12", "Japan (P2P)"
-        val place = rawPlace
-            .split(" - ", " – ", " • ", " · ", "#", "(")
-            .firstOrNull()
-            ?.trim()
-            ?.trimEnd('.', ',', ':')
-            .orEmpty()
-            .let { CountryCodes.shorten(it) }
-            .ifBlank { "VPN" }
+    /** What follows "connected", up to the speeds or the server's number. */
+    private fun vpnPlace(source: String): String = vpnPlacePattern.find(source)?.groupValues?.get(1).orEmpty()
+        .split(" - ", " – ", " • ", " · ", "#", "(", "↓", "↑", "⬇", "⬆", "▼", "▲", "\n")
+        .first()
+        .trim()
+        .trimEnd('.', ',', ':', ' ', '-')
+
+    private fun parseVpn(notif: Notification, title: String, text: String, listed: Boolean = true): ParsedCapsule? {
+        if (!connectedWord.containsMatchIn(title) && !connectedWord.containsMatchIn(text)) return null
+
+        // The title may only say "VPN Connected" (Turbo VPN): the place is then in the text.
+        val full = vpnPlace(title).ifBlank { vpnPlace(text) }
+        val place = CountryCodes.shorten(full).ifBlank { "VPN" }
 
         val lines = speedsOnSeparateLines(text).split('\n')
         val speeds = lines.mapNotNull { line ->
@@ -467,9 +474,13 @@ object CapsuleParser {
             }
         }
 
+        // An app that merely has a VPN service must name a country or show speeds.
+        if (!listed && speeds.isEmpty() && !CountryCodes.knows(full)) return null
+
         return ParsedCapsule(
             pillText = place,
-            title = title,
+            // The metrics replace the text, so the title carries the whole place.
+            title = if (speeds.size == 2 && full.isNotBlank()) full else title,
             content = speedsOnSeparateLines(text),
             tone = Tone.SAFE,
             // Only with both speeds: a MetricStyle replaces the text, and the country alone would lose information.

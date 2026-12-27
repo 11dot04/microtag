@@ -20,6 +20,7 @@ object CountryCodes {
     private const val MAX_FALLBACK_LENGTH = 10
 
     private val separators = Regex("""\s*(?:→|➝|->|>>|»|↔|\bvia\b)\s*""", RegexOption.IGNORE_CASE)
+    private val partMarks = Regex("""[-–,./|:]""")
     private val diacritics = Regex("""\p{M}+""")
     private val nonAlphanumeric = Regex("""[^a-z0-9]+""")
 
@@ -71,10 +72,26 @@ object CountryCodes {
         // Already a short code such as "JP" or "USA"
         if (name.length in 2..3 && name.all { it.isUpperCase() }) return name
 
+        return codeOf(name) ?: name.take(MAX_FALLBACK_LENGTH).trim()
+    }
+
+    /** Whether a country can be read out of [name]. */
+    fun knows(name: String): Boolean = codeOf(name) != null
+
+    private fun codeOf(name: String): String? {
+        exact(name)?.let { return it }
+        // "United States-Washington", "Washington, United States": one part of it is the country.
+        for (part in name.split(partMarks)) exact(part)?.let { return it }
+        // "Japan Tokyo 3": the country first, then more.
+        val words = normalize(name).split(' ')
+        for (n in words.size - 1 downTo 1) exact(words.take(n).joinToString(" "))?.let { return it }
+        return null
+    }
+
+    private fun exact(name: String): String? {
         val key = normalize(name)
-        overrides[key]?.let { return it }
-        isoNames[key]?.let { return it }
-        return name.take(MAX_FALLBACK_LENGTH).trim()
+        if (key.isEmpty()) return null
+        return overrides[key] ?: isoNames[key]
     }
 
     private fun normalize(value: String): String {

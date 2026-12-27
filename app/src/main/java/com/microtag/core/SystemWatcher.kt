@@ -35,6 +35,8 @@ object SystemWatcher {
     private const val DARK_ID = 0x58_0007
     private const val ACTION_TORCH_OFF = "com.microtag.TORCH_OFF"
     private const val ACTION_TORCH_ON = "com.microtag.TORCH_ON"
+    private const val ACTION_TORCH_UP = "com.microtag.TORCH_UP"
+    private const val ACTION_TORCH_DOWN = "com.microtag.TORCH_DOWN"
     private const val ACTION_VOLUME = "android.media.VOLUME_CHANGED_ACTION"
     private const val DARK_EVERY_MS = 30 * 60_000L
 
@@ -51,6 +53,8 @@ object SystemWatcher {
     private var torchId: String? = null
     private var torchOn = false
     private var lastLevel = -1
+    private var torchLevel = 1
+    private var torchMax = 1
     private var thermal: PowerManager.OnThermalStatusChangedListener? = null
     private var hot = false
     private var wasCharging = false
@@ -76,12 +80,28 @@ object SystemWatcher {
 
     private fun showTorch(ctx: Context, level: Int?) {
         if ("torch" !in on) return
-        val max = if (Build.VERSION.SDK_INT >= 33) runCatching {
-            (ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager).getCameraCharacteristics(torchId!!)
-                .get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL)
-        }.getOrNull() ?: 1 else 1
-        val pill = if (level != null && max > 1) "Torch $level/$max" else "Torch"
-        post(ctx, TORCH_ID, "ic_feat_torch", pill, "Torch is on", "Tap Turn off when you are done.", 0, listOf(action(ctx, ACTION_TORCH_OFF, "Turn off")))
+        val id = torchId ?: return
+        val cameras = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        torchMax = 1
+        if (Build.VERSION.SDK_INT >= 33) {
+            torchMax = runCatching { cameras.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) }.getOrNull() ?: 1
+            torchLevel = level ?: runCatching { cameras.getTorchStrengthLevel(id) }.getOrDefault(torchMax)
+        }
+        val off = action(ctx, ACTION_TORCH_OFF, "Off")
+        // A notification has no slider, so a phone whose torch has levels gets a step down and a step up.
+        val actions = if (torchMax > 1) listOf(action(ctx, ACTION_TORCH_DOWN, "\u2212"), action(ctx, ACTION_TORCH_UP, "+"), off) else listOf(off)
+        post(
+            ctx, TORCH_ID, "ic_feat_torch", if (torchMax > 1) "Torch $torchLevel/$torchMax" else "Torch", "Torch is on",
+            if (torchMax > 1) "Level $torchLevel of $torchMax" else "Tap Off when you are done.", 0, actions, count = level == null
+        )
+    }
+
+    private fun stepTorch(app: Context, up: Boolean) {
+        val id = torchId ?: return
+        if (Build.VERSION.SDK_INT < 33 || !torchOn) return
+        val step = (torchMax / 5).coerceAtLeast(1)
+        val next = (torchLevel + if (up) step else -step).coerceIn(1, torchMax)
+        runCatching { (app.getSystemService(Context.CAMERA_SERVICE) as CameraManager).turnOnTorchWithStrengthLevel(id, next) }
     }
 
     private fun action(ctx: Context, what: String, label: String): Notification.Action {
@@ -100,11 +120,18 @@ object SystemWatcher {
                     val id = torchId ?: return
                     runCatching { (app.getSystemService(Context.CAMERA_SERVICE) as CameraManager).setTorchMode(id, intent.action == ACTION_TORCH_ON) }
                 }
+                ACTION_TORCH_UP, ACTION_TORCH_DOWN -> stepTorch(app, intent.action == ACTION_TORCH_UP)
                 ACTION_VOLUME -> volume(app, intent)
                 NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED -> dnd(app)
                 AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED -> alarm(app, announce = true)
                 Intent.ACTION_SCREEN_ON -> sense(app, true)
                 Intent.ACTION_SCREEN_OFF -> sense(app, false)
+                // The sensor only speaks when the light changes, so the unlock has to ask again with the last reading.
+                Intent.ACTION_USER_PRESENT -> {
+                    sense(app, true)
+                    handler.removeCallbacks(offerTorch)
+                    if (sensing && lux >= 0f && lux < 1f) handler.postDelayed(offerTorch, 2_000L)
+                }
                 Intent.ACTION_BATTERY_CHANGED -> battery(app, intent)
             }
         }
@@ -119,21 +146,25 @@ object SystemWatcher {
         lastLevel = level
         wasCharging = plugged
         // Only what changes while TAG is watching, never what is found on start.
-        if (!plugged || before < 0 || "charge" !in on) {
+        if (!plugged || before < 0) {
             if (!plugged && wasPlugged) MicrotagReminder.cancelCapsule(app, CHARGE_ID)
             return
         }
         when {
-            !wasPlugged -> handler.postDelayed({ timeToFull(app) }, 5_000L) // the estimate needs a moment
-            before < 100 && level >= 100 -> post(app, CHARGE_ID, "ic_feat_charge", "Full", "Fully charged", "You can unplug now.", 30)
-            before < 80 && level >= 80 -> post(app, CHARGE_ID, "ic_feat_charge", "$level%", "Charged to $level%", "Unplug here to go easy on the battery.", 30)
+            !wasPlugged -> if ("chargeEta" in on) handler.postDelayed({ timeToFull(app, 3) }, 5_000L) // the estimate needs a moment
+            before < 100 && level >= 100 -> if ("chargeFull" in on) post(app, CHARGE_ID, "ic_feat_chargefull", "Full", "Fully charged", "You can unplug now.", 30)
+            before < 80 && level >= 80 -> if ("charge80" in on) post(app, CHARGE_ID, "ic_feat_charge80", "$level%", "Charged to $level%", "Unplug here to go easy on the battery.", 30)
         }
     }
 
-    private fun timeToFull(app: Context) {
+    private fun timeToFull(app: Context, tries: Int) {
         if (context == null || !wasCharging || Build.VERSION.SDK_INT < 28) return
         val ms = (app.getSystemService(Context.BATTERY_SERVICE) as BatteryManager).computeChargeTimeRemaining()
-        if (ms <= 0) return
+        // Some phones have no estimate yet this soon after plugging in.
+        if (ms <= 0) {
+            if (tries > 1) handler.postDelayed({ timeToFull(app, tries - 1) }, 20_000L)
+            return
+        }
         val mins = (ms / 60_000).coerceAtLeast(1)
         val left = if (mins >= 60) "${mins / 60}h ${mins % 60}m" else "${mins}m"
         post(app, CHARGE_ID, "ic_feat_charge", left, "Full in $left", "Charging, at $lastLevel%.", 10)
@@ -201,6 +232,7 @@ object SystemWatcher {
             manager.unregisterListener(light)
             handler.removeCallbacks(offerTorch)
             sensing = false
+            lux = -1f
         }
     }
 
@@ -216,7 +248,8 @@ object SystemWatcher {
         context = app
         val filter = IntentFilter().apply {
             listOf(
-                Intent.ACTION_BATTERY_CHANGED, Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, ACTION_TORCH_OFF, ACTION_TORCH_ON,
+                Intent.ACTION_BATTERY_CHANGED, Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_PRESENT,
+                ACTION_TORCH_OFF, ACTION_TORCH_ON, ACTION_TORCH_UP, ACTION_TORCH_DOWN,
                 ACTION_VOLUME, NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED, AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED
             ).forEach(::addAction)
         }

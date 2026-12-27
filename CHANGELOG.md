@@ -2,6 +2,10 @@
 
 ## Next
 
+- **System and Network, tidied.** Related switches are joined into blocks. Charging is three switches (time to full, 80%, full), and Network has a Wi-Fi icon.
+- **Torch from the card.** On phones whose torch has levels, step it down or up, or turn it off. Torch in the dark now also offers after you unlock.
+- **More VPN apps.** Any installed VPN app that says which country it is connected to gets a chip with the country's code.
+- **Stopwatches.** A clock app that posts a running chronometer gets a chip.
 - **Sequences.** A new kind of rule in the Rules builder: tap an app's logged notifications in the order they arrive (placed, preparing, out for delivery, arrived) and they become one progress chip that only moves forward, with a bar split into your stages and the minutes left when the app says them. A replay shows what your logged notifications would have done before you save.
 - **Streaks know when today is done.** Allow usage access from the Streaks sheet and TAG learns how long each streak app has to be open to finish a streak. In the evening, if a streak you still have has not been done, one chip says so, with a Done button for when TAG got it wrong. It only reads when the apps you picked were open, and nothing leaves the phone.
 - **Streak freeze reminders.** A notice like "A streak freeze saved your streak. Practice today to keep it going" now shows as a reminder for today, not as a plain freeze.

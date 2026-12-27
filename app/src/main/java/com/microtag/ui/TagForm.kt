@@ -88,10 +88,13 @@ fun FormNotice(text: String) {
 }
 
 @Composable
-fun FormPlate(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+fun FormPlate(
+    modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp), content: @Composable () -> Unit
+) {
     val view = LocalView.current
     Box(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (LocalFormWell.current) TagColors.Black else TagColors.Surface)
+        modifier.fillMaxWidth().clip(shape).background(if (LocalFormWell.current) TagColors.Black else TagColors.Surface)
             .then(if (onClick != null) Modifier.clickable { view.tick(Tick.Press); onClick() } else Modifier)
             .padding(horizontal = 18.dp, vertical = 12.dp)
     ) { content() }
@@ -197,8 +200,11 @@ fun FormChoice(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
 }
 
 @Composable
-fun FormSwitch(title: String, sub: String?, checked: Boolean, icon: Int? = null, onChange: (Boolean) -> Unit) {
-    FormPlate(onClick = { onChange(!checked) }) {
+fun FormSwitch(
+    title: String, sub: String?, checked: Boolean, icon: Int? = null,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp), onChange: (Boolean) -> Unit
+) {
+    FormPlate(onClick = { onChange(!checked) }, shape = shape) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) TagIcon(icon, if (checked) TagColors.Lime else TagColors.Outline, Modifier.padding(end = 14.dp), size = 24.dp)
             Column(Modifier.weight(1f).padding(end = 12.dp)) {

@@ -477,6 +477,7 @@ class MicrotagNotificationService : NotificationListenerService() {
         val id = capsuleIdFor(sbn.key)
 
         // Night hours / Battery Saver: stay silent, except for OTP codes.
+        AppFamilies.readVpnApps(applicationContext)
         val routedTile = CapsuleParser.tileFor(pkg, extras, notif.channelId)
         if (quiet(routedTile)) {
             if (capsuleIds.containsKey(sbn.key)) clearCapsule(sbn.key)
@@ -701,6 +702,7 @@ class MicrotagNotificationService : NotificationListenerService() {
                 customIcon = null,
                 detailPayload = parsed.payload,
                 chronometerTargetMillis = parsed.chronometerTargetMillis,
+                chronometerSinceMillis = parsed.chronometerSinceMillis,
                 actions = parsed.actions,
                 sourcePackage = if (isSystem) null else pkg,
                 sourceIntent = if (isSystem) systemTap(pkg, "${parsed.title} ${parsed.content}") else notif.contentIntent,
