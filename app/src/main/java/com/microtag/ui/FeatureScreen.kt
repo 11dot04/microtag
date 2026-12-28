@@ -1,9 +1,6 @@
 package com.microtag.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,24 +23,21 @@ fun FeatureScreen(title: String, tile: String, groups: List<List<Feature>>, pref
     SubScreen(onBack, spacing = 10.dp) {
         FormGap(12)
         FormTitle(title)
-        FormSwitch("$title tile", null, on) { prefs.setAppEnabled(tile, it); tick++ }
+        InterlockedRows(listOf(Item("$title tile", null, on, { prefs.setAppEnabled(tile, it); tick++ })))
         if (on) {
             FormLabel("What it shows")
             groups.forEachIndexed { g, features ->
-                if (g > 0) FormGap(2)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    features.forEachIndexed { i, f ->
-                        val checked = remember(tick) { Features.isOn(prefs, tile, f) }
-                        val top = if (i == 0) 22.dp else 6.dp
-                        val bottom = if (i == features.lastIndex) 22.dp else 6.dp
-                        FormSwitch(f.title, f.sub, checked, f.icon, RoundedCornerShape(top, top, bottom, bottom)) {
+                // The Settings shell, without its headings: each block wears the next accent in turn.
+                TileTone(g % 3) {
+                    InterlockedRows(features.map { f ->
+                        Item(f.title, f.sub, remember(tick) { Features.isOn(prefs, tile, f) }, { it: Boolean ->
                             prefs.setAppEnabled(Features.key(tile, f), it); tick++
                             // Android has no dialog for usage access, so switching this on opens the page that grants it.
                             if (it && f.id == "usage" && !UsageSessions.hasAccess(context)) {
                                 runCatching { context.startActivity(UsageSessions.settingsIntent(context)) }
                             }
-                        }
-                    }
+                        }, icon = f.icon)
+                    })
                 }
             }
         }

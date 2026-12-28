@@ -57,16 +57,18 @@ import com.microtag.R
 import java.util.Calendar
 
 /** One row inside a block. `checked == null` means the row is a plain action. */
-private class Item(
+internal class Item(
     val title: String,
-    val sub: String,
+    val sub: String?,
     val checked: Boolean? = null,
     val onChange: (Boolean) -> Unit = {},
     val onClick: (() -> Unit)? = null,
     /** Shown in accent at the end of an action row instead of the chevron (a time, a choice). */
     val value: String? = null,
     /** Draw the value in the quiet outline colour instead of the accent (e.g. "Missing"). */
-    val valueMuted: Boolean = false
+    val valueMuted: Boolean = false,
+    /** Drawn before the title, in the block's accent while the row is on. */
+    val icon: Int? = null
 )
 
 
@@ -345,6 +347,12 @@ private fun Block(label: String, items: List<Item>) {
 @Composable
 private fun BlockBody(label: String, items: List<Item>) {
     TagSectionLabel(label, Modifier.padding(start = 4.dp, top = 8.dp))
+    InterlockedRows(items)
+}
+
+/** A block without its heading: the rows alone, joined. Also what the System and Network screens are made of. */
+@Composable
+internal fun InterlockedRows(items: List<Item>) {
     Column(
         Modifier.then(
             if (TagMotion.enabled) Modifier.animateContentSize(TagMotion.spatial())
@@ -385,12 +393,16 @@ private fun SettingRow(item: Item, corners: List<Dp>) {
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (item.icon != null) TagIcon(
+            item.icon, if (item.checked == true) TagColors.tone(LocalTileTone.current) else TagColors.Outline,
+            Modifier.padding(end = 14.dp), size = 24.dp
+        )
         Column(Modifier.weight(1f).padding(end = 14.dp)) {
             Text(
                 item.title,
                 style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = TagColors.White)
             )
-            Text(
+            if (item.sub != null) Text(
                 item.sub,
                 style = TextStyle(
                     fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp,

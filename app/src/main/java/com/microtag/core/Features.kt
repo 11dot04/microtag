@@ -22,7 +22,9 @@ object Features {
         listOf(
             Feature("chargeEta", "Time to full", "When you plug in."),
             Feature("charge80", "At 80%", "A good point to unplug."),
-            Feature("chargeFull", "Full", "When the battery reaches 100%."),
+            Feature("chargeFull", "Full", "When the battery reaches 100%.")
+        ),
+        listOf(
             Feature("heat", "Phone is hot", "When it starts slowing itself down.")
         ),
         listOf(
