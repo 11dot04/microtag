@@ -73,9 +73,6 @@ class MicrotagNotificationService : NotificationListenerService() {
 
     // sbn.key -> signature of what we last showed (skip identical re-posts)
     private val lastShown = ConcurrentHashMap<String, String>()
-    // package -> the track last lifted, kept when the player's notification goes away. Pausing, resuming or a player
-    // re-posting its controls must not lift the same song again; only a different one does.
-    private val lastTrack = ConcurrentHashMap<String, String>()
     // sbn.key -> last title/content we showed, and when we last posted (for throttling)
     private val lastContent = ConcurrentHashMap<String, String>()
     private val lastShownAt = ConcurrentHashMap<String, Long>()
@@ -97,6 +94,8 @@ class MicrotagNotificationService : NotificationListenerService() {
                 !power.isInteractive -> { pollActiveNotifications(); IDLE_POLL_MS }
                 else -> { pollActiveNotifications(); POLL_INTERVAL_MS }
             }
+            // The last two hours' streak countdown follows along; it does nothing the rest of the day.
+            com.microtag.streaks.StreakNudge.follow(applicationContext)
             handler.postDelayed(this, delay)
         }
     }
@@ -148,6 +147,7 @@ class MicrotagNotificationService : NotificationListenerService() {
         connectedAt = System.currentTimeMillis()
         Log.i(TAG, "Listener connected")
         handler.post { adoptCapsules() }
+        com.microtag.core.NewYear.arm(applicationContext)
         handler.removeCallbacks(pollTask)
         handler.post(pollTask)
         if (!powerReceiverRegistered) {
@@ -465,6 +465,19 @@ class MicrotagNotificationService : NotificationListenerService() {
         sweepOrphans(active)
     }
 
+    /**
+     * Whether [name] is the song last lifted for [pkg]. Pausing, resuming or a player re-posting its controls must not lift
+     * the same song again. Kept on disk, so a restart does not forget it; two quiet hours do.
+     */
+    private fun sameTrack(pkg: String, name: String): Boolean {
+        val sp = getSharedPreferences("microtag_last_track", Context.MODE_PRIVATE)
+        val track = name.trim().lowercase()
+        val now = System.currentTimeMillis()
+        val same = sp.getString(pkg, null) == track && now - sp.getLong("$pkg.at", 0L) < SAME_TRACK_MS
+        sp.edit().putString(pkg, track).putLong("$pkg.at", now).apply()
+        return same
+    }
+
     private fun process(sbn: StatusBarNotification) {
         val pkg = sbn.packageName ?: return
         if (isOurs(pkg)) return // never react to our own capsules
@@ -482,6 +495,14 @@ class MicrotagNotificationService : NotificationListenerService() {
         if (quiet(routedTile)) {
             if (capsuleIds.containsKey(sbn.key)) clearCapsule(sbn.key)
             logDecision(sbn, "PARSER", Decision.SKIPPED, "quiet: ${settings.quietReason()}")
+            return
+        }
+
+        // Messaging and SMS apps post their unread notices afresh after a reboot, with yesterday's time still on them.
+        if (routedTile == MicrotagPrefs.KEY_OTP && !sbn.isOngoing && !capsuleIds.containsKey(sbn.key) &&
+            notif.`when` > 0 && System.currentTimeMillis() - notif.`when` > STALE_MESSAGE_MS
+        ) {
+            logDecision(sbn, "PARSER", Decision.SKIPPED, "an old message posted again")
             return
         }
 
@@ -645,13 +666,13 @@ class MicrotagNotificationService : NotificationListenerService() {
                 return
             }
 
-            if (routedTile == TagKeys.SONG_NEXT) {
-                val track = "${parsed.title}|${parsed.content}"
-                if (lastTrack[pkg] == track) {
+            if (routedTile == TagKeys.SONG_NEXT || routedTile == TagKeys.AMBIENT_MUSIC) {
+                // The song's name alone: players change the second line while paused, buffering or loading artwork.
+                // A recognised song has the same title every time, so there it is the content.
+                if (sameTrack(pkg, if (routedTile == TagKeys.SONG_NEXT) parsed.title else parsed.content)) {
                     logDecision(sbn, "PARSER", Decision.UNCHANGED, "same track (paused, resumed or controls re-posted)", parsed.pillText, parsed.iconName)
                     return
                 }
-                lastTrack[pkg] = track
             }
 
             // A pill/icon change posts immediately. Title/content-only changes (e.g. Strava's
@@ -1071,6 +1092,8 @@ class MicrotagNotificationService : NotificationListenerService() {
 
     companion object {
         private const val TAG = "MicrotagListener"
+        private const val STALE_MESSAGE_MS = 10 * 60_000L
+        private const val SAME_TRACK_MS = 2 * 3_600_000L
         private const val REPLAY_WINDOW_MS = 30_000L   // after reconnecting, notifications replayed in this long are suspect
         private const val REPLAY_GRACE_MS = 5_000L     // posted this close to reconnecting still counts as new
         private const val ONGOING_MIN_MS = 5_000L     // an ongoing rule re-posts its chip at most this often

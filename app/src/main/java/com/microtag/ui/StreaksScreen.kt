@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.microtag.R
 import com.microtag.streaks.StreakNudgeJob
 import com.microtag.streaks.StreakStore
 import com.microtag.streaks.UsageSessions
@@ -222,10 +223,10 @@ fun StreaksScreen(onBack: () -> Unit) {
                         if (notes.isNotEmpty()) Text(notes.joinToString(" "), style = body)
                     }
                     // Counted already? Say so here, and TAG learns from it.
-                    if (!r.done) FormButton("Done today", { StreakStore.markDone(context, app.pkg); tick++ })
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!r.done) FormIconButton(R.drawable.ic_done_today, "Done today", { StreakStore.markDone(context, app.pkg); tick++ }, Modifier.fillMaxHeight())
                         if (access) FormButton("Unlearn", { StreakStore.forget(context, app.pkg); tick++ }, Modifier.weight(1f).fillMaxHeight(), filled = false)
-                        FormButton("Don't watch", { save(picked - app.pkg) }, Modifier.weight(1f).fillMaxHeight(), filled = false)
+                        FormButton("Unwatch", { save(picked - app.pkg) }, Modifier.weight(1f).fillMaxHeight(), filled = false)
                     }
                 }
             }

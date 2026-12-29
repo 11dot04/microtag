@@ -557,7 +557,6 @@ fun MicroKatakana(text: String, modifier: Modifier = Modifier, color: Color = Ta
 @Composable
 fun MicroFooter(code: String, glyph: Micro = Micro.Slashes, modifier: Modifier = Modifier) {
     if (!TagColors.MicroOn) return
-    val year = remember { java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) }
     androidx.compose.foundation.layout.Column(
         modifier.fillMaxWidth().padding(top = 28.dp).clearAndSetSemantics { },
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -565,8 +564,6 @@ fun MicroFooter(code: String, glyph: Micro = Micro.Slashes, modifier: Modifier =
         Row(verticalAlignment = Alignment.CenterVertically) {
             MicroGlyph(glyph, size = 12.dp, color = TagColors.Dim)
             Text("ID ${code.uppercase()}", Modifier.padding(start = 8.dp), style = microStyle(TagColors.Dim))
-            Spacer(Modifier.weight(1f))
-            Text("11DOT04 / $year", style = microStyle(TagColors.Dim))
         }
     }
 }

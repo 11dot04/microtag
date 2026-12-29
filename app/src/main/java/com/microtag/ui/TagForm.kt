@@ -1,5 +1,6 @@
 package com.microtag.ui
 
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -138,6 +139,18 @@ fun FormButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
     ) {
         Text(label, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = fg.copy(alpha = if (enabled) 1f else 0.4f)))
     }
+}
+
+/** A filled button that is only an icon, for an action that sits in a row with worded ones. [label] is read out. */
+@Composable
+fun FormIconButton(icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val view = LocalView.current
+    Box(
+        modifier.heightIn(min = 46.dp).width(64.dp).clip(CircleShape).background(TagColors.Lime)
+            .clickable(onClickLabel = label) { view.tick(Tick.Press); onClick() }
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) { TagIcon(icon, TagColors.OnLime, size = 22.dp) }
 }
 
 /** Material 3 Expressive split button: the main action, and an arrow part that opens a short menu of related ones. */

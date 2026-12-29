@@ -22,7 +22,10 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import com.microtag.core.MicrotagLog.Decision
+import com.microtag.ui.TagSettings
 
 /** The System tile: volume, torch, charging, Do Not Disturb, the next alarm, heat, and a torch offer in the dark. None of it needs a permission. */
 object SystemWatcher {
@@ -44,6 +47,9 @@ object SystemWatcher {
     private var lastAlarm = 0L
     private var lastDark = 0L
     private var lux = -1f
+    /** The time-to-full estimate TAG makes itself, for phones where Android has none: the first level seen change, and when. */
+    private var etaFrom: Pair<Long, Int>? = null
+    private var etaShown = false
     private var sensing = false
     private val handler = Handler(Looper.getMainLooper())
 
@@ -131,6 +137,10 @@ object SystemWatcher {
                     sense(app, true)
                     handler.removeCallbacks(offerTorch)
                     if (sensing && lux >= 0f && lux < 1f) handler.postDelayed(offerTorch, 2_000L)
+                    // Says in the log what the sensor gave, so a torch that never offers can be explained.
+                    if (sensing) handler.postDelayed({
+                        if (context != null && lux !in 0f..0.999f) darkLog(app, if (lux < 0f) "the light sensor has sent no reading" else "the light sensor reads $lux, not below 1")
+                    }, 3_000L)
                 }
                 Intent.ACTION_BATTERY_CHANGED -> battery(app, intent)
             }
@@ -150,6 +160,8 @@ object SystemWatcher {
             if (!plugged && wasPlugged) MicrotagReminder.cancelCapsule(app, CHARGE_ID)
             return
         }
+        if (!wasPlugged) { etaFrom = null; etaShown = false }
+        else if ("chargeEta" in on && !etaShown && level > before && level < 98) estimate(app, level)
         when {
             !wasPlugged -> if ("chargeEta" in on) handler.postDelayed({ timeToFull(app, 3) }, 5_000L) // the estimate needs a moment
             before < 100 && level >= 100 -> if ("chargeFull" in on) post(app, CHARGE_ID, "ic_feat_chargefull", "Full", "Fully charged", "You can unplug now.", 30)
@@ -157,17 +169,31 @@ object SystemWatcher {
         }
     }
 
+    /** Time to full from how fast the level is climbing: two percent after the first change is enough to say. */
+    private fun estimate(app: Context, level: Int) {
+        val now = SystemClock.elapsedRealtime()
+        val from = etaFrom ?: run { etaFrom = now to level; return }
+        if (level - from.second < 2) return
+        val mins = ((100 - level) * (now - from.first) / (level - from.second) / 60_000).coerceAtLeast(1)
+        etaShown = true
+        showTimeToFull(app, mins)
+    }
+
+    private fun showTimeToFull(app: Context, mins: Long) {
+        val left = if (mins >= 60) "${mins / 60}h ${mins % 60}m" else "${mins}m"
+        post(app, CHARGE_ID, "ic_feat_charge", left, "Full in about $left", "Charging, at $lastLevel%.", 15)
+    }
+
     private fun timeToFull(app: Context, tries: Int) {
-        if (context == null || !wasCharging || Build.VERSION.SDK_INT < 28) return
+        if (context == null || !wasCharging || etaShown || Build.VERSION.SDK_INT < 28) return
         val ms = (app.getSystemService(Context.BATTERY_SERVICE) as BatteryManager).computeChargeTimeRemaining()
         // Some phones have no estimate yet this soon after plugging in.
         if (ms <= 0) {
             if (tries > 1) handler.postDelayed({ timeToFull(app, tries - 1) }, 20_000L)
             return
         }
-        val mins = (ms / 60_000).coerceAtLeast(1)
-        val left = if (mins >= 60) "${mins / 60}h ${mins % 60}m" else "${mins}m"
-        post(app, CHARGE_ID, "ic_feat_charge", left, "Full in $left", "Charging, at $lastLevel%.", 10)
+        etaShown = true
+        showTimeToFull(app, (ms / 60_000).coerceAtLeast(1))
     }
 
     private fun volume(app: Context, intent: Intent) {
@@ -218,10 +244,27 @@ object SystemWatcher {
         val locked = (app.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
         val now = System.currentTimeMillis()
         // Locked is left alone: a phone in a pocket reads zero too.
-        if (lux >= 1f || locked || torchOn || torchId == null || now - lastDark < DARK_EVERY_MS) return@Runnable
+        if (lux >= 1f) return@Runnable
+        val why = when {
+            locked -> "the phone is locked"
+            torchOn -> "the torch is already on"
+            torchId == null -> "no torch was found"
+            now - lastDark < DARK_EVERY_MS -> "offered less than half an hour ago"
+            // Night hours do not hold this back (dark is when it is wanted, and the phone is in hand); Disengage does.
+            TagSettings(app).paused -> "TAG is disengaged"
+            else -> null
+        }
+        if (why != null) return@Runnable darkLog(app, why)
         lastDark = now
-        post(app, DARK_ID, "ic_feat_dark", "Torch?", "It is dark", "Turn the torch on?", 10, listOf(action(app, ACTION_TORCH_ON, "Turn on")))
+        darkLog(app, "offered the torch")
+        post(app, DARK_ID, "ic_feat_dark", "Torch?", "It is dark", "Turn the torch on?", 10, listOf(action(app, ACTION_TORCH_ON, "Turn on")), always = true)
     }
+
+    private fun darkLog(app: Context, what: String) = MicrotagLog.add(
+        key = "system:dark", pkg = app.packageName, path = "SYSTEM",
+        decision = if (what.startsWith("offered the")) Decision.PROMOTED else Decision.SKIPPED,
+        reason = "torch in the dark: $what", pill = null, icon = null, title = "Torch in the dark", text = "", meta = ""
+    )
 
     private fun sense(app: Context, start: Boolean) {
         val manager = app.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -293,8 +336,8 @@ object SystemWatcher {
         listOf(TORCH_ID, CHARGE_ID, HEAT_ID, VOLUME_ID, DND_ID, ALARM_ID, DARK_ID).forEach { MicrotagReminder.cancelCapsule(app, it) }
     }
 
-    private fun post(ctx: Context, id: Int, icon: String, pill: String, title: String, content: String, seconds: Int, actions: List<Notification.Action> = emptyList(), count: Boolean = true) {
-        if (muted()) return
+    private fun post(ctx: Context, id: Int, icon: String, pill: String, title: String, content: String, seconds: Int, actions: List<Notification.Action> = emptyList(), count: Boolean = true, always: Boolean = false) {
+        if (!always && muted()) return
         MicrotagReminder.showCapsule(
             context = ctx, pillText = pill, title = title, content = content, notificationId = id,
             timeoutSeconds = seconds, iconName = icon, actions = actions, showAppName = false

@@ -906,7 +906,9 @@ private fun ByType(sessions: List<Session>) {
                     ) {
                         Box(Modifier.size(10.dp).clip(CircleShape).background(palette[i % palette.size]))
                         Text(
-                            name, maxLines = 1, modifier = Modifier.weight(1f),
+                            // The picked name turns bold and can outgrow its column by a hair: let it run into the gap.
+                            name, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
+                            modifier = Modifier.weight(1f),
                             style = TextStyle(fontFamily = Montserrat, fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp, color = TagColors.White)
                         )
                         Text(n.toString(), style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TagColors.Outline))

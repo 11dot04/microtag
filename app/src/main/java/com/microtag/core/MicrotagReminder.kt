@@ -223,7 +223,9 @@ object MicrotagReminder {
         /** More than 1 draws the progress bar as this many equal segments, [progress] filling them from the left (a sequence's stages). */
         progressSegments: Int = 1,
         /** A running stopwatch's start. Android then draws the time in the chip, in place of [pillText]. */
-        chronometerSinceMillis: Long? = null
+        chronometerSinceMillis: Long? = null,
+        /** With a countdown: the chip shows Android's own ticking clock instead of [pillText]. */
+        chronometerInChip: Boolean = false
     ) {
         createNotificationChannel(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -356,7 +358,7 @@ object MicrotagReminder {
 
         // 4. Attach Live Status Promotion
         if (promote) {
-            if (chronometerSinceMillis == null) applyShortCriticalText(builder, currentPillText)
+            if (chronometerSinceMillis == null && !(chronometerInChip && countdownActive)) applyShortCriticalText(builder, currentPillText)
             applyPromotedOngoing(builder)
             builder.extras.putString("oplus.liveNotificationType", "capsule")
         }
