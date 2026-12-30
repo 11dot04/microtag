@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 2.0.0
 
 - **System, Network and Health.** Discord's tile makes way for System (off until you turn it on), ProtonVPN's becomes Network and Strava's becomes Health, with your switches carried over. System and Network open their own screens with a switch for each thing: volume, Do Not Disturb, torch, charging, heat, alarms and timers; VPN, connection changes, live speed and data used. Network also takes other VPN apps, and Health other workout apps.
 - **Sequences and ongoing rules.** A sequence turns an app's notifications, in the order they arrive, into one progress chip. An ongoing rule follows a persistent notification for as long as it stays. The Rules builder now keeps the chip in view while you work.

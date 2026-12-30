@@ -41,11 +41,15 @@ object SystemWatcher {
     private const val ACTION_TORCH_UP = "com.microtag.TORCH_UP"
     private const val ACTION_TORCH_DOWN = "com.microtag.TORCH_DOWN"
     private const val ACTION_VOLUME = "android.media.VOLUME_CHANGED_ACTION"
-    private const val DARK_EVERY_MS = 30 * 60_000L
+    // Smartspacer's reading of "dark". Many sensors never get down to zero in a dark room.
+    private const val DARK_BELOW_LUX = 4f
+    private const val BRIGHT_ABOVE_LUX = 8f
 
     private var on: Set<String> = emptySet()
     private var lastAlarm = 0L
-    private var lastDark = 0L
+    /** Offered for this spell of dark: a swipe is not asked twice until it has been light, or the screen has been off. */
+    private var darkOffered = false
+    private var darkPending = false
     private var lux = -1f
     /** The time-to-full estimate TAG makes itself, for phones where Android has none: the first level seen change, and when. */
     private var etaFrom: Pair<Long, Int>? = null
@@ -133,14 +137,10 @@ object SystemWatcher {
                 Intent.ACTION_SCREEN_ON -> sense(app, true)
                 Intent.ACTION_SCREEN_OFF -> sense(app, false)
                 // The sensor only speaks when the light changes, so the unlock has to ask again with the last reading.
+                // The sensor only speaks when the light changes, so the unlock asks again with the last reading.
                 Intent.ACTION_USER_PRESENT -> {
                     sense(app, true)
-                    handler.removeCallbacks(offerTorch)
-                    if (sensing && lux >= 0f && lux < 1f) handler.postDelayed(offerTorch, 2_000L)
-                    // Says in the log what the sensor gave, so a torch that never offers can be explained.
-                    if (sensing) handler.postDelayed({
-                        if (context != null && lux !in 0f..0.999f) darkLog(app, if (lux < 0f) "the light sensor has sent no reading" else "the light sensor reads $lux, not below 1")
-                    }, 3_000L)
+                    if (lux >= 0f) onLux(app)
                 }
                 Intent.ACTION_BATTERY_CHANGED -> battery(app, intent)
             }
@@ -232,32 +232,43 @@ object SystemWatcher {
     private val light = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
             lux = event.values.firstOrNull() ?: return
-            handler.removeCallbacks(offerTorch)
-            // Dark has to last: a hand over the sensor is not a dark room.
-            if (lux < 1f) handler.postDelayed(offerTorch, 2_000L)
+            onLux(context ?: return)
         }
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
     }
 
+    private fun onLux(app: Context) {
+        if (lux >= DARK_BELOW_LUX) {
+            handler.removeCallbacks(offerTorch)
+            darkPending = false
+            if (lux > BRIGHT_ABOVE_LUX) endDark(app)
+        } else if (!darkPending && !darkOffered) {
+            // Dark has to last: a hand over the sensor is not a dark room.
+            darkPending = true
+            handler.postDelayed(offerTorch, 1_500L)
+        }
+    }
+
+    private fun endDark(app: Context) {
+        if (darkOffered) MicrotagReminder.cancelCapsule(app, DARK_ID)
+        darkOffered = false
+    }
+
     private val offerTorch = Runnable {
+        darkPending = false
         val app = context ?: return@Runnable
-        val locked = (app.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
-        val now = System.currentTimeMillis()
-        // Locked is left alone: a phone in a pocket reads zero too.
-        if (lux >= 1f) return@Runnable
         val why = when {
-            locked -> "the phone is locked"
             torchOn -> "the torch is already on"
             torchId == null -> "no torch was found"
-            now - lastDark < DARK_EVERY_MS -> "offered less than half an hour ago"
-            // Night hours do not hold this back (dark is when it is wanted, and the phone is in hand); Disengage does.
+            // Night hours do not hold this back (dark is when it is wanted); Disengage does.
             TagSettings(app).paused -> "TAG is disengaged"
             else -> null
         }
         if (why != null) return@Runnable darkLog(app, why)
-        lastDark = now
-        darkLog(app, "offered the torch")
-        post(app, DARK_ID, "ic_feat_dark", "Torch?", "It is dark", "Turn the torch on?", 10, listOf(action(app, ACTION_TORCH_ON, "Turn on")), always = true)
+        darkOffered = true
+        darkLog(app, "offered the torch at $lux lux")
+        // Stays for as long as it is dark, locked or not.
+        post(app, DARK_ID, "ic_feat_dark", "Torch?", "It is dark", "Turn the torch on?", 0, listOf(action(app, ACTION_TORCH_ON, "Turn on")), always = true)
     }
 
     private fun darkLog(app: Context, what: String) = MicrotagLog.add(
@@ -269,11 +280,17 @@ object SystemWatcher {
     private fun sense(app: Context, start: Boolean) {
         val manager = app.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         if (start && "dark" in on && !sensing) {
-            val sensor = manager.getDefaultSensor(Sensor.TYPE_LIGHT) ?: return
+            val sensor = manager.getDefaultSensor(Sensor.TYPE_LIGHT) ?: return darkLog(app, "this phone has no light sensor")
             sensing = manager.registerListener(light, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+            // Says in the log what the sensor gave, so a torch that never offers can be explained.
+            handler.postDelayed({
+                if (sensing && (lux < 0f || lux >= DARK_BELOW_LUX)) darkLog(app, if (lux < 0f) "the light sensor has sent no reading" else "the light sensor reads $lux lux, not dark")
+            }, 3_000L)
         } else if (!start && sensing) {
             manager.unregisterListener(light)
             handler.removeCallbacks(offerTorch)
+            darkPending = false
+            endDark(app)
             sensing = false
             lux = -1f
         }

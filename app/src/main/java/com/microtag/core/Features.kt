@@ -17,7 +17,7 @@ object Features {
         ),
         listOf(
             Feature("torch", "Torch", "Stays up while the torch is on, with its level and Off."),
-            Feature("dark", "Torch in the dark", "Offers the torch when the light sensor reads zero.", byDefault = false)
+            Feature("dark", "Torch in the dark", "Offers the torch while the room is dark.", byDefault = false)
         ),
         listOf(
             Feature("chargeEta", "Time to full", "When you plug in."),
