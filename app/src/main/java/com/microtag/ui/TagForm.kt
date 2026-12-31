@@ -29,8 +29,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
@@ -153,21 +156,53 @@ fun FormIconButton(icon: Int, label: String, onClick: () -> Unit, modifier: Modi
 /** Material 3 Expressive split button: the main action, and an arrow part that opens a short menu of related ones. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun FormSplitButton(label: String, onClick: () -> Unit, options: List<Pair<String, () -> Unit>>, modifier: Modifier = Modifier) {
+fun FormSplitButton(
+    label: String,
+    onClick: () -> Unit,
+    options: List<Pair<String, () -> Unit>>,
+    modifier: Modifier = Modifier,
+    onBounds: ((whole: Rect, leading: Rect, trailing: Rect) -> Unit)? = null
+) {
     val view = LocalView.current
     var open by remember { mutableStateOf(false) }
+    var wholeRect by remember { mutableStateOf(Rect.Zero) }
+    var leadingRect by remember { mutableStateOf(Rect.Zero) }
+    var trailingRect by remember { mutableStateOf(Rect.Zero) }
+    fun report() {
+        if (onBounds != null && wholeRect != Rect.Zero && leadingRect != Rect.Zero && trailingRect != Rect.Zero) {
+            onBounds(wholeRect, leadingRect, trailingRect)
+        }
+    }
     val colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = TagColors.Lime, contentColor = TagColors.OnLime)
     Box(modifier) {
         androidx.compose.material3.SplitButtonLayout(
+            modifier = Modifier.onGloballyPositioned {
+                val r = it.boundsInWindow()
+                if (r != wholeRect) { wholeRect = r; report() }
+            },
             leadingButton = {
-                androidx.compose.material3.SplitButtonDefaults.LeadingButton(onClick = { view.tick(Tick.Press); onClick() }, modifier = Modifier.height(46.dp), colors = colors) {
+                androidx.compose.material3.SplitButtonDefaults.LeadingButton(
+                    onClick = { view.tick(Tick.Press); onClick() },
+                    modifier = Modifier.height(46.dp).onGloballyPositioned {
+                        val r = it.boundsInWindow()
+                        if (r != leadingRect) { leadingRect = r; report() }
+                    },
+                    colors = colors
+                ) {
                     Text(label, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.OnLime))
                 }
             },
             trailingButton = {
-                androidx.compose.material3.SplitButtonDefaults.TrailingButton(checked = open, onCheckedChange = { view.tick(Tick.Press); open = it }, modifier = Modifier.height(46.dp), colors = colors) {
+                androidx.compose.material3.SplitButtonDefaults.TrailingButton(
+                    checked = open,
+                    onCheckedChange = { view.tick(Tick.Press); open = it },
+                    modifier = Modifier.height(46.dp).onGloballyPositioned {
+                        val r = it.boundsInWindow()
+                        if (r != trailingRect) { trailingRect = r; report() }
+                    },
+                    colors = colors
+                ) {
                     val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "split-arrow")
-                    // The app's own chevron, turned down, and up while the menu is open.
                     TagIcon(
                         com.microtag.R.drawable.ic_chevron_right, TagColors.OnLime,
                         Modifier.graphicsLayer { rotationZ = 90f + turn },

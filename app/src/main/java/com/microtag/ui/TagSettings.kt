@@ -103,6 +103,10 @@ class TagSettings(context: Context) {
         get() = sp.getString("seen_version", null)
         set(v) = sp.edit { putString("seen_version", v) }
 
+    var rulesIntroSeen: Boolean
+        get() = sp.getBoolean("rules_intro_seen", false)
+        set(v) = sp.edit { putBoolean("rules_intro_seen", v) }
+
     /** Swap the lime for the system accent colour. */
     var materialYou: Boolean
         get() = sp.getBoolean("material_you", false)

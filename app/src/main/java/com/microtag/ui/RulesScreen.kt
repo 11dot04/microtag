@@ -40,11 +40,14 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -125,21 +128,53 @@ fun RulesScreen(onBack: () -> Unit, onOpenAi: () -> Unit, prefill: RulePrefill? 
 @Composable
 private fun RulesHomePage(onBack: () -> Unit, onOpenAi: () -> Unit, onNew: () -> Unit, onNewSequence: () -> Unit, onNewOngoing: () -> Unit, onEdit: (UserRule) -> Unit) {
     val context = LocalContext.current
+    val view = LocalView.current
+    val settings = remember { TagSettings(context) }
     val book = remember { UserRules.book(context) }
     var version by remember { mutableIntStateOf(0) }
     val rules = remember(version) { book.all() }
     val aiOn = remember(version) { Ai.ready(context) }
+    var splitWhole by remember { mutableStateOf(Rect.Zero) }
+    var splitLeading by remember { mutableStateOf(Rect.Zero) }
+    var splitTrailing by remember { mutableStateOf(Rect.Zero) }
+    var showIntro by remember { mutableStateOf(false) }
+    var introAll by remember { mutableStateOf(false) }
+
+    LaunchedEffect(splitWhole, splitLeading, splitTrailing) {
+        if (!settings.rulesIntroSeen && !showIntro && splitWhole != Rect.Zero && splitLeading != Rect.Zero && splitTrailing != Rect.Zero) {
+            introAll = false
+            showIntro = true
+        }
+    }
 
     SubScreen(onBack, spacing = 10.dp) {
         FormGap(12)
         FormTitle("Rules")
         FormCaption("Your own rules, per app. When a notification matches, TAG shows what you chose instead of leaving it alone. They run before the built-in ones.")
-        Row {
-            FormSplitButton("New rule", onNew, listOf("New ongoing" to onNewOngoing, "New sequence" to onNewSequence))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            FormSplitButton(
+                "New rule", onNew,
+                listOf("New ongoing" to onNewOngoing, "New sequence" to onNewSequence),
+                onBounds = { w, l, t -> splitWhole = w; splitLeading = l; splitTrailing = t }
+            )
             FormGapW()
             FormButton(if (aiOn) "AI · On" else "AI · Off", onOpenAi, filled = false)
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.size(46.dp).clip(CircleShape).background(TagColors.Surface)
+                    .clickable {
+                        view.tick(Tick.Press)
+                        if (splitWhole != Rect.Zero && splitLeading != Rect.Zero && splitTrailing != Rect.Zero) {
+                            introAll = true
+                            showIntro = true
+                        }
+                    }
+                    .semantics { contentDescription = "About rule types" },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("?", style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = TagColors.White))
+            }
         }
-        FormCaption("The arrow next to New rule has two more kinds. An ongoing rule follows one persistent notification, like a timer, a download or a ride, and its chip stays up and updates as long as that notification does. A sequence follows one app's run of notifications, like an order going from placed to delivered, as one progress chip.")
         if (rules.isEmpty()) {
             FormPlate { FormCaption("No rules yet. Pick an app, tap the words you want on the chip, and you are done.") }
         } else {
@@ -163,6 +198,19 @@ private fun RulesHomePage(onBack: () -> Unit, onOpenAi: () -> Unit, onNew: () ->
             }
         }
         FormGap(24)
+    }
+
+    if (showIntro && splitWhole != Rect.Zero && splitLeading != Rect.Zero && splitTrailing != Rect.Zero) {
+        RulesIntroSheet(
+            whole = splitWhole,
+            leading = splitLeading,
+            trailing = splitTrailing,
+            allThree = introAll,
+            onDismiss = {
+                settings.rulesIntroSeen = true
+                showIntro = false
+            }
+        )
     }
 }
 
