@@ -144,18 +144,15 @@ private const val TEXT_BLOCK_DP = 135f
  */
 private const val META_SPAN_DP = 215f
 
-/** The hero numeral's typeface: res/font/style.ttf. Swap the file, never the name. */
 private fun heroTypeface(context: android.content.Context): Typeface? = ResourcesCompat.getFont(context, R.font.style)
 private val Mono: FontFamily get() = TagFonts.data
 
-/** The numeral always has at least this many digits ("0001"), so the poster keeps one height until a count reaches five. */
+/** Minimum padded digit width for the hero numeral. */
 private const val NUMERAL_MIN_DIGITS = 4
-/** How visible the leading zeros are next to the real digits. */
 private const val LEAD_DIM = 0.22f
 
 private fun numeralText(count: Int): String = count.toString().padStart(NUMERAL_MIN_DIGITS, '0')
 
-/** How many of the leading characters are padding zeros. The last digit is always real, even when it is a zero. */
 private fun leadingZeros(s: String): Int {
     var n = 0
     while (n < s.length - 1 && s[n] == '0') n++
@@ -173,11 +170,7 @@ private fun numeralInk(typeface: Typeface?, text: String): Rect {
 
 private fun smooth(t: Float) = t * t * (3f - 2f * t)
 
-/**
- * The numeral lies along the left edge. Its thickness is capped by the annotation column; its length by the room
- * between the control buttons and the foot of the poster. Both come from the measured ink, so a narrow digit string
- * and a wide one (the font is proportional) each get the size that fits them.
- */
+/** Computes the largest numeral font size that fits the rotated poster bounds. */
 private fun fitSize(
     l100: Float, h100: Float, wPx: Float, posterPx: Float, margin: Float, bottomMargin: Float, controlsBottom: Float
 ): Float {
@@ -186,11 +179,7 @@ private fun fitSize(
     return min(availLen / l100 * 100f, availThick / h100 * 100f)
 }
 
-/**
- * The poster height that hugs the numeral: control buttons, a small gap, the numeral at its natural length, then the
- * bottom margin. The length is measured from the real digits, so it changes with the count. Never shorter than the
- * annotation column and the marks need.
- */
+/** Poster height fitted to the numeral, controls, and annotation column. */
 fun monolithPosterHeightPx(
     typeface: Typeface?, count: Int, wPx: Float, margin: Float, bottomMargin: Float, controlsBottom: Float,
     metaSpan: Float
@@ -203,12 +192,10 @@ fun monolithPosterHeightPx(
     return max(hugging, controlsBottom + wPx * 0.9f)
 }
 
-/** The poster height that hugs the numeral, so the dashboard can cap the poster there and let the tiles come up. */
 fun monolithHugHeight(context: android.content.Context, count: Int, wPx: Float, density: androidx.compose.ui.unit.Density, statusTop: Dp, topPush: Dp = 0.dp): Dp = with(density) {
     monolithPosterHeightPx(heroTypeface(context), count, wPx, 20.dp.toPx(), 28.dp.toPx(), (statusTop + CONTROLS_DP.dp + topPush).toPx(), max(META_SPAN_DP, RULER_SPAN_DP).dp.toPx()).toDp()
 }
 
-/** Where the numeral sits in the poster state (rotated -90°, starting at the bottom-left and reading upward). */
 private class NumeralGeo(val size: Float, val capH: Float, val length: Float, val x0: Float, val y0: Float)
 
 private fun numeralGeo(
@@ -222,9 +209,7 @@ private fun numeralGeo(
     return NumeralGeo(size, capH, l100 * size / 100f, margin + capH, posterPx - bottomMargin)
 }
 
-// ----------------------------------------------------------
-// THE POSTER (scrolls with the page)
-// ----------------------------------------------------------
+// ---- Poster ----
 
 @Composable
 fun MonolithPoster(
@@ -235,13 +220,9 @@ fun MonolithPoster(
     perms: Permissions,
     onTogglePause: () -> Unit,
     active: Boolean = true,
-    /** When a timed pause ends (epoch ms), or 0. */
     pausedUntil: Long = 0L,
-    /** Pause for this many minutes; 0 means until it is turned back on. */
     onPauseFor: (Int) -> Unit = {},
-    /** How far the permission banner has pushed the numeral and everything under it down. */
     topPush: Dp = 0.dp,
-    /** Reports the banner's full height (spacer included) in px, so the page can make room for it. */
     onBannerHeight: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -267,21 +248,17 @@ fun MonolithPoster(
 
         if (TagColors.MicroOn) PosterArt(geo, hourly, paused, active, margin, Modifier.fillMaxSize())
 
-        // The annotation column, to the right of the numeral and level with its far end.
-        // The hour ruler is a slim strip on the right edge (ticks reach 24dp, labels sit left of them).
-        // Left-handed, everything swaps sides: the numeral (a big tap target) moves away from the scrolling thumb.
+        // Swap poster layout horizontally when left-handed.
         val right = TagHand.right
         val ruler = with(density) { 54.dp.toPx() }
         val gutter = with(density) { 16.dp.toPx() }
         val metaX = if (right) geo.x0 + gutter else margin + ruler
         val metaEnd = if (right) wPx - margin - ruler else wPx - margin - geo.capH - gutter
         val captionTop = geo.y0 - geo.length
-        // A short numeral still gets the column's full height, so the column ends at the foot and not below it.
         val metaTop = geo.y0 - max(geo.length, with(density) { META_SPAN_DP.dp.toPx() })
         val metaWidth = with(density) { (metaEnd - metaX).coerceAtLeast(60f).toDp() }
         val peakHour = hourly.indices.maxByOrNull { hourly[it] }?.takeIf { hourly[it] > 0 }
         if (!TagColors.MicroOn) {
-            // Micrographics off: the caption runs up the numeral's right side, so it can never wrap.
             VerticalCaption(
                 "INTERCEPTIONS SO FAR", with(density) { geo.length.toDp() },
                 Modifier.offset {
@@ -312,8 +289,6 @@ fun MonolithPoster(
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Spacer(Modifier.height(14.dp))
-            // The wordmark on the left and Disengage on the right, on one line. The top of the screen is out of the thumb's
-            // reach in either hand, so it never competes with the numeral, which is why it does not follow the handedness.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Image(
                     painter = painterResource(R.drawable.ic_tag_wordmark),
@@ -340,10 +315,7 @@ fun MonolithPoster(
     }
 }
 
-/**
- * Pause as a Material 3 split button: the leading half pauses or resumes, the trailing half opens how long to pause for.
- * Lit lime while paused, like the other poster buttons.
- */
+/** Split button for pausing/resuming with a duration menu. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PauseSplitButton(
@@ -411,7 +383,6 @@ private fun PauseSplitButton(
     }
 }
 
-/** A line of text set on its side, reading upward from the bottom of [length]. */
 @Composable
 private fun VerticalCaption(text: String, length: Dp, modifier: Modifier, color: Color) {
     val context = LocalContext.current
@@ -441,7 +412,6 @@ private fun mono(size: Int, color: Color, weight: FontWeight, spacing: Float) = 
     letterSpacing = spacing.sp, color = color
 )
 
-/** The TAG mark as a status light: fused while engaged, pulled into its two pieces while disengaged. */
 @Composable
 private fun EngageMark(disengaged: Boolean, tint: Color, size: Dp) {
     val apart by animateFloatAsState(if (disengaged) 1f else 0f, TagMotion.spatial(), label = "engageMark")
@@ -462,11 +432,7 @@ private fun EngageMark(disengaged: Boolean, tint: Color, size: Dp) {
     }
 }
 
-/**
- * The micrographic furniture of the poster: registration marks around the numeral, and a vertical
- * hour-by-hour readout (hour 0 at the numeral's foot, 23 at the top, so time reads upward like the numeral).
- * Each row is up to eight dots; the current hour pulses.
- */
+/** Poster registration marks and 24-hour activity ruler (0 at foot, 23 at top). */
 @Composable
 private fun PosterArt(
     geo: NumeralGeo, hourly: IntArray, paused: Boolean, active: Boolean, marginPx: Float, modifier: Modifier
@@ -497,9 +463,6 @@ private fun PosterArt(
         val accent = TagColors.Lime
         val mark = TagColors.Outline
         val step = 14.dp.toPx()
-        // A hairline ruler down the right margin. Each hour is one tick that grows leftward in proportion to
-        // that hour's interceptions; the current hour's tick is the accent and pulses. Hour 0 is at the numeral's
-        // foot and 23 at the top, so time reads upward like the numeral does.
         val right = TagHand.right
         val lineX = if (right) size.width - marginPx else marginPx
         val inward = if (right) -1f else 1f
@@ -551,16 +514,12 @@ private fun PosterArt(
     }
 }
 
-// ----------------------------------------------------------
-// THE OVERLAY (fixed to the screen: bands, numeral, dock, gear)
-// ----------------------------------------------------------
+// ---- Docked overlay ----
 
-/** The counter spins up once per launch of the app (and after a long absence), not on every visit to this screen. */
 private object SpinMemory {
     var played = false
 }
 
-/** Coming back after less than this is just moving between screens or apps, not opening TAG again. */
 private const val AWAY_MS = 30_000L
 
 @Composable
@@ -579,12 +538,9 @@ fun MonolithOverlay(
     val view = LocalView.current
     val typeface = remember { heroTypeface(context) }
 
-    // The numeral spins up from zero and lands with a detent (haptic tick plus a spring kick).
-    // That runs once per launch, and again after the app has been away for a while, but not each time
-    // the dashboard is shown again after another screen. After that it rolls digit by digit.
+    // Spin-up animation runs once per launch or after backgrounding longer than [REPLAY_AFTER_MS].
     val spin = remember { Animatable(0f) }
     val kick = remember { Animatable(1f) }
-    // The two printed plates slide in from out of register each time the numeral spins up (1 = at rest).
     val reg = remember { Animatable(1f) }
     var spun by remember { mutableStateOf(!TagMotion.enabled || SpinMemory.played) }
     var replays by remember { mutableIntStateOf(0) }
@@ -595,7 +551,6 @@ fun MonolithOverlay(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP -> { stopped = true; stoppedAt = android.os.SystemClock.elapsedRealtime() }
-                // Attaching to a started lifecycle replays ON_START once; only a real return after a while counts.
                 Lifecycle.Event.ON_START -> if (stopped) {
                     stopped = false
                     if (android.os.SystemClock.elapsedRealtime() - stoppedAt > AWAY_MS) replays++
@@ -607,8 +562,6 @@ fun MonolithOverlay(
         onDispose { owner?.lifecycle?.removeObserver(observer) }
     }
     LaunchedEffect(replays) {
-        // Reduced motion, or the poster is scrolled away (the docked counter shouldn't spin): just show the value.
-        // Also when it has already spun up in this launch and this is only the screen being shown again.
         if (!TagMotion.enabled || scroll.value > collapseDistance * 0.5f || (replays == 0 && SpinMemory.played)) {
             spun = true
             reg.snapTo(1f)
@@ -663,11 +616,8 @@ fun MonolithOverlay(
             }
         }
 
-        // Everything on screen is drawn from `shown`, the same value the roll animation is keyed to.
-        // The size comes from the final number so the numeral doesn't breathe while it spins up.
         val ink = remember(shown, typeface) { numeralInk(typeface, shown) }
         val inkSize = remember(count, typeface) { numeralInk(typeface, numeralText(count)) }
-        // In the dock only the real digits show, so that is the length the dock lays out for.
         val lPlain = remember(count, typeface) {
             val r = numeralInk(typeface, count.toString()); (r.right - r.left).toFloat().coerceAtLeast(1f)
         }
@@ -686,7 +636,6 @@ fun MonolithOverlay(
         val bandPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL } }
         val overlapPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL } }
         val plateBase = remember { NativePath() }
-        // Disengaging pulls the printed marks into their two pieces; engaging fuses them again.
         val apart by animateFloatAsState(if (paused) 1f else 0f, TagMotion.spatial(), label = "markSplit")
         val plateA = remember { NativePath() }
         val plateB = remember { NativePath() }
@@ -696,8 +645,7 @@ fun MonolithOverlay(
         val matrix = remember { Matrix() }
         val accent = TagColors.Lime.toArgb()
 
-        // Where the numeral is at dock progress p: its origin (the start of its baseline), turn and scale.
-        // At p = 0 it lies on its side (-90°) at the foot of the poster; at p = 1 it is upright in the dock.
+        // Interpolate numeral origin, rotation, and scale between poster (p=0) and dock (p=1).
         class Pose(val ox: Float, val oy: Float, val angle: Float, val scale: Float)
         fun poseAt(p: Float, kickScale: Float): Pose {
             val capH = h100 * sizePx / 100f
@@ -723,16 +671,13 @@ fun MonolithOverlay(
             val pose = poseAt(p, kick.value)
             val rolling = roll.value < 1f
 
-            // --- the TAG mark, printed twice a little out of register. A big one lies on its side across the foot of
-            // the numeral and bleeds off the left edge; a small upright one sits under the annotation text on the
-            // right. Both scroll away with the poster; the big one slides into register each time the numeral spins up.
+            // Overprinted background marks (scroll away with the poster).
             val sy = -scroll.value.toFloat()
             val unitA = wPx * 0.46f
             val unitB = wPx * 0.12f
             val slide = 1f - reg.value
             val right = TagHand.right
             val side = if (right) 1f else -1f
-            // The numeral lies the same way in both hands (its tops point left), so the mark is turned the same way too.
             val turn = MARK_TURN
             TagMark.buildSplit(plateBase, apart)
             fun place(path: NativePath, src: NativePath, srcW: Float, srcH: Float, cx: Float, cy: Float, scale: Float, angle: Float) {
@@ -747,23 +692,18 @@ fun MonolithOverlay(
             val numeralFoot = posterPx - bottomMargin
             val numeralTop = numeralFoot - max(l100 * s0 / 100f, META_SPAN_DP.dp.toPx())
             val textBottom = numeralTop + TEXT_BLOCK_DP.dp.toPx()
-            // where the annotation column starts (same rule as MonolithPoster), so the small mark lines up with it
             val metaX = if (right) margin + capH + 16.dp.toPx() else margin + 54.dp.toPx()
             val ax = (if (right) wPx * 0.20f else wPx * 0.80f) - side * slide * wPx * 0.30f
             val ay = numeralFoot + wPx * 0.03f - unitA / 2f + sy + slide * posterPx * 0.05f
-            // The arrow does not slide in: it stays put under the annotation text with the rest of the micrographics.
             val bx = metaX + unitB / 2f
             val by = textBottom + 28.dp.toPx() + unitB * InspectArrowShape.HEIGHT / 2f + sy
             place(plateA, plateBase, TagMark.WIDTH, TagMark.HEIGHT, ax, ay, unitA, turn)
-            // The small impression is the Inspect arrow, our other signature mark, so the TAG mark is not printed three times.
             place(plateB, arrowBase, InspectArrowShape.WIDTH, InspectArrowShape.HEIGHT, bx, by, unitB, 0f)
             val bandAlpha = (1f - p) * (if (paused) 0.22f else 1f)
             val c1 = TagColors.Lime
-            // The arrow is printed in the surface grey the cards and buttons use, not in an accent.
             val c2 = TagColors.Surface
             val numeralColor = TagColors.White
             fun mixOf(plate: Color): Color = if (TagColors.IsLight) {
-                // multiply, like ink printed over ink
                 Color(numeralColor.red * plate.red, numeralColor.green * plate.green, numeralColor.blue * plate.blue)
             } else {
                 lerp(plate, numeralColor, 0.55f)
@@ -776,7 +716,6 @@ fun MonolithOverlay(
                     n.drawPath(plateA, bandPaint)
                     bandPaint.color = c2.toArgb(); bandPaint.alpha = (c2.alpha * 255 * bandAlpha).toInt()
                     n.drawPath(plateB, bandPaint)
-                    // where the two impressions overlap, the colours mix
                     tmp.set(plateA)
                     if (tmp.op(plateB, NativePath.Op.INTERSECT)) {
                         val ab = if (TagColors.IsLight) {
@@ -804,7 +743,6 @@ fun MonolithOverlay(
                 n.translate(pose.ox, pose.oy)
                 n.rotate(pose.angle)
                 n.scale(pose.scale, pose.scale)
-                // Padding zeros are dimmed and fade out as the numeral docks; the real digits slide to the origin.
                 val lead = leadingZeros(shown)
                 var leadW = 0f
                 for (k in 0 until lead) leadW += paint.measureText(shown[k].toString())
@@ -838,11 +776,9 @@ fun MonolithOverlay(
                 paint.alpha = fullAlpha
                 n.restore()
 
-                // --- overprint: where numeral and band overlap, the two colours mix
                 if (!paused && !rolling && bandAlpha > 0.05f) {
                     paint.style = Paint.Style.FILL
                     glyph.rewind()
-                    // only the real digits take part; the dimmed padding zeros stay plain
                     val leadN = leadingZeros(shown)
                     var leadX = 0f
                     for (k in 0 until leadN) leadX += paint.measureText(shown[k].toString())
@@ -865,7 +801,6 @@ fun MonolithOverlay(
             }
         }
 
-        // Tap the numeral for the stats. The hit box tracks the numeral (turn and all) through the dock animation.
         val lengthRatio = l100 / h100
         fun box(): IntArray {
             val pose = poseAt(dockProgress(), 1f)
@@ -896,10 +831,8 @@ fun MonolithOverlay(
                 }
         )
 
-        // dock caption, on the numeral's inner side
-        // the dock shows only the real digits, so the caption sits against their length, not the padded one
+        // Dock caption positioned clear of the numeral glyph overhang.
         val dockInkW = with(density) { ((lPlain / h100) * dockInk).toDp() }
-        // Two lines, as tall as the docked numeral and level with its top; it keeps clear of the numeral, whose drawn ink runs a few dp wider than its measured width (the first version touched it).
         Text(
             "INTER-\nCEPTIONS",
             modifier = Modifier
@@ -911,9 +844,7 @@ fun MonolithOverlay(
             style = mono(11, TagColors.White, FontWeight.Bold, 1f).copy(lineHeight = with(density) { (dockInk / 2f).toSp() })
         )
 
-        // disengage, once the poster has scrolled away
-        // It is only in the tree while it can be used. Left in place and merely disabled, it sat invisibly over the
-        // poster's own Disengage buttons and swallowed taps on their upper half.
+        // Mount only when scrolled away so it does not intercept poster button taps.
         val dockShown by remember { derivedStateOf { scroll.value > dockDist * 0.6f } }
         if (dockShown) Box(
             Modifier

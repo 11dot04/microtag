@@ -13,14 +13,11 @@
 
 ### Fixes
 
-- Old notifications are no longer lifted again after a restart.
-- A music chip only returns when the song changes.
-- Crash reports are no longer read as songs.
-- Streak freeze notices show as reminders.
-- The OPEN button on long Inspect labels is no longer clipped.
-- Interceptions no longer touches its numeral.
-- The All apps chip matches the other chips' height.
-- The notch on sheets has rounded corners.
+- Old notifications and stale OTP messages are no longer lifted again after a restart.
+- Music chips only return when the song changes, and crash reports are no longer read as songs.
+- Torch-in-the-dark, Do Not Disturb, and Network chips stay in sync and clear properly.
+- Long Inspect labels like DEFINE and OPEN are no longer clipped.
+- Smaller UI and reliability fixes across Streaks, Stats, sequences, and sheets.
 
 ## 1.1.1
 

@@ -361,11 +361,7 @@ class MicrotagNotificationService : NotificationListenerService() {
         }
     }
 
-    /**
-     * After an automatic restart the system hands back the notifications still in the shade. A one-off one (not ongoing)
-     * that was posted well before we reconnected was almost certainly lifted already, and is too late to lift now.
-     * Ongoing ones are still read: they are live state, and polling and adoption handle them.
-     */
+    /** True for non-ongoing notifications posted well before listener reconnect (likely stale replays). */
     private fun isReplay(sbn: StatusBarNotification): Boolean {
         if (isOurs(sbn.packageName) || sbn.isOngoing) return false
         if (capsuleIds.containsKey(sbn.key)) return false
@@ -373,10 +369,10 @@ class MicrotagNotificationService : NotificationListenerService() {
         return now - connectedAt < REPLAY_WINDOW_MS && sbn.postTime < connectedAt - REPLAY_GRACE_MS
     }
 
-    /** This app, and its release or debug twin when both are installed: a chip from one must never be read by the other. */
+    /** Matches this package and its debug/release sibling so neither intercepts the other's capsules. */
     private fun isOurs(pkg: String) = pkg == packageName || pkg == "com.microtag" || pkg == "com.microtag.debug"
 
-    /** The reason tells an app taking its own notification down from the person swiping it away; a streak app doing the former means the streak is safe. */
+    /** Distinguishes app cancellation (confirms a streak) from user dismissal. */
     override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: NotificationListenerService.RankingMap?, reason: Int) {
         if (sbn != null && !isOurs(sbn.packageName) && (reason == NotificationListenerService.REASON_APP_CANCEL || reason == NotificationListenerService.REASON_APP_CANCEL_ALL)) {
             runCatching {
@@ -404,7 +400,6 @@ class MicrotagNotificationService : NotificationListenerService() {
         if (id != null) MicrotagReminder.cancelTicker(id)
         cancelDeferred(sbn.key)
 
-        // Timed capsules (OTP, songs...) expire on their own; everything else follows the source.
         if (!timedKeys.contains(sbn.key)) {
             if (capsuleIds.containsKey(sbn.key)) {
                 logDecision(sbn, "REMOVED", Decision.CLEARED, "source notification removed")
@@ -420,7 +415,7 @@ class MicrotagNotificationService : NotificationListenerService() {
         }
     }
 
-    // Some apps update in ways that never trigger a fresh post event, so re-check ongoing ones.
+    // Poll ongoing notifications because some apps mutate them without posting again.
     private fun pollActiveNotifications() {
         val active = try {
             activeNotifications
@@ -443,7 +438,7 @@ class MicrotagNotificationService : NotificationListenerService() {
     private fun sourceKeyOf(sbn: StatusBarNotification): String? =
         sbn.notification?.extras?.getString(MicrotagReminder.EXTRA_SOURCE_KEY)
 
-    /** Takes down capsules whose source is gone: a removal TAG slept through, or one that arrived while it was restarting. */
+    /** Removes capsules whose source notification is no longer active. */
     private fun sweepOrphans(active: Array<StatusBarNotification>) {
         val live = active.filter { it.packageName != packageName }.map { it.key }.toSet()
         for (mine in active) {
@@ -455,7 +450,7 @@ class MicrotagNotificationService : NotificationListenerService() {
         }
     }
 
-    /** After a restart: take ownership of capsules still up, and re-read their sources so stale ones are cleared. */
+    /** Re-indexes active capsules after restart and clears stale ones. */
     private fun adoptCapsules() {
         val active = try { activeNotifications } catch (e: Exception) { null } ?: return
         Dismissals.keepOnly(applicationContext, active.filter { it.packageName != packageName }.map { capsuleIdFor(it.key) }.toSet())
@@ -471,10 +466,7 @@ class MicrotagNotificationService : NotificationListenerService() {
         sweepOrphans(active)
     }
 
-    /**
-     * Whether [name] is the song last lifted for [pkg]. Pausing, resuming or a player re-posting its controls must not lift
-     * the same song again. Kept on disk, so a restart does not forget it; two quiet hours do.
-     */
+    /** Returns true if [name] matches the track last promoted for [pkg] within [SAME_TRACK_MS]. */
     private fun sameTrack(pkg: String, name: String): Boolean {
         val sp = getSharedPreferences("microtag_last_track", Context.MODE_PRIVATE)
         val track = name.trim().lowercase()
@@ -504,7 +496,7 @@ class MicrotagNotificationService : NotificationListenerService() {
             return
         }
 
-        // Messaging and SMS apps post their unread notices afresh after a reboot, with yesterday's time still on them.
+        // Skip old unread messages re-posted after a reboot.
         if (routedTile == MicrotagPrefs.KEY_OTP && !sbn.isOngoing && !capsuleIds.containsKey(sbn.key) &&
             notif.`when` > 0 && System.currentTimeMillis() - notif.`when` > STALE_MESSAGE_MS
         ) {
@@ -512,15 +504,13 @@ class MicrotagNotificationService : NotificationListenerService() {
             return
         }
 
-        // One weather chip, from one source. By default it comes from Open-Meteo and the weather app's own notification
-        // is left alone; with "System weather notification" on it is the other way round.
+        // Only one weather source is active at a time (API or system notification).
         if (routedTile == TagKeys.WEATHER && WeatherWatcher.usesApi(applicationContext)) {
             logDecision(sbn, "PARSER", Decision.SKIPPED, "weather chip comes from Open-Meteo (system weather is off in Settings)")
             return
         }
 
-        // Streaks: one reader for any app the person picked. A chip shows when something changed (a new day, a risk, a loss),
-        // not on every repeated reminder. Text that is not about a streak falls through to the rules below.
+        // Streaks: evaluate selected apps before general rules.
         if (TileGate.isOn(prefs, TagKeys.STREAKS) && settings.streakApps.any { it.equals(pkg, ignoreCase = true) } && StreakStore.reads(title, text)) {
             val sig = "streak|$title|$text"
             if (lastShown[sbn.key] == sig) return
@@ -553,9 +543,7 @@ class MicrotagNotificationService : NotificationListenerService() {
             return
         }
 
-        // 1. Dynamic rules (custom_rules.json). The gate runs before each rule's regex, so a rule
-        //    that is off (tile off, app not picked for streaks) is never matched against the text.
-        //    Rules the person made (UserRules) come first, then the built-in file.
+        // 1. User and built-in dynamic rules (gated before regex matching).
         val shape = shapeOf(notif)
         NotificationSamples.record(pkg, title, text, shape, ongoing = sbn.isOngoing) // memory only, for the rule builder's sample picker
         val userMatch = UserRules.evaluate(applicationContext, pkg, title, text, shape, ongoing = sbn.isOngoing)
@@ -565,14 +553,12 @@ class MicrotagNotificationService : NotificationListenerService() {
             TileGate.ruleAllowed(applicationContext, prefs, settings, rule)
         }
         if (match != null) {
-            // Messaging apps route to the OTP tile, which quiet hours let through for codes. A rule of the person's own on such an
-            // app is not a code, so it waits like everything else.
+            // Quiet-hour OTP exemption applies only to built-in OTP parsing, not user rules.
             if (userMatch != null && settings.quietReason() != null) {
                 if (capsuleIds.containsKey(sbn.key)) clearCapsule(sbn.key)
                 logDecision(sbn, "RULE", Decision.SKIPPED, "quiet: ${settings.quietReason()}", match.pillText, match.iconName)
                 return
             }
-            // A sequence follows one app's run of notifications as one progress chip, so it is not tied to this notification.
             if (userMatch != null && userMatch.rule.isSequence) {
                 handleSequence(sbn, userMatch.rule, title, text, notif.contentIntent)
                 return
@@ -581,7 +567,6 @@ class MicrotagNotificationService : NotificationListenerService() {
                 logDecision(sbn, "RULE", Decision.SKIPPED, "you dismissed this one", match.pillText, match.iconName)
                 return
             }
-            // Say which rule fired, so the log answers "why did this match".
             val who = userMatch?.let { "your rule \"${it.rule.name}\"" } ?: "a built-in rule"
             val ruleId = userMatch?.rule?.id.orEmpty()
             val signature = "${match.pillText}|$title|$text|${match.iconName}"
@@ -595,7 +580,6 @@ class MicrotagNotificationService : NotificationListenerService() {
                     match.pillText, match.iconName, ruleId)
                 return
             }
-            // Same pill as before (only the text moved on, e.g. a VPN's duration) is an update, not a new interception.
             val pillChanged = lastShown[sbn.key]?.startsWith("${match.pillText}|") != true
             val isNew = countsAsNew(sbn.key, match.tile, match.timeoutSeconds, pillChanged)
             Log.d(TAG, "RULE   $pkg pill='${match.pillText}' icon=${match.iconName}")
@@ -609,7 +593,6 @@ class MicrotagNotificationService : NotificationListenerService() {
             remember(sbn.key, pkg, match.tile)
             trackTimeout(sbn.key, match.timeoutSeconds)
             if (isNew) bump(sbn.key, pkg, "RULE")
-            // A rule of the person's own can wear the app's monochrome icon, and can ask the model for a better pill.
             val ruleIcon = userMatch?.let { UserRules.iconFor(applicationContext, it.rule) }
             val showName = userMatch?.let { it.rule.iconMode != UserRule.IconMode.APP } ?: namesApp(match.tile)
             fun post(pill: String) = MicrotagReminder.showCapsule(
@@ -635,8 +618,7 @@ class MicrotagNotificationService : NotificationListenerService() {
             return
         }
 
-        // 2. Capsule parser. The owning tile is known from package/extras alone, so an off tile
-        //    never reaches the parser.
+        // 2. Built-in capsule parser.
         if (!TileGate.isOn(prefs, routedTile)) {
             if (capsuleIds.containsKey(sbn.key)) clearCapsule(sbn.key)
             logDecision(sbn, "PARSER", Decision.SKIPPED, "tile is off in dashboard")
@@ -660,7 +642,6 @@ class MicrotagNotificationService : NotificationListenerService() {
             return
         }
         if (parsed != null) {
-            // System UI notifications only get their tile after parsing (bluetooth / DND).
             if (!TileGate.isOn(prefs, parsed.tile)) {
                 logDecision(sbn, "PARSER", Decision.SKIPPED, "tile is off in dashboard",
                     parsed.pillText, parsed.iconName)
@@ -673,16 +654,14 @@ class MicrotagNotificationService : NotificationListenerService() {
             }
 
             if (routedTile == TagKeys.SONG_NEXT || routedTile == TagKeys.AMBIENT_MUSIC) {
-                // The song's name alone: players change the second line while paused, buffering or loading artwork.
-                // A recognised song has the same title every time, so there it is the content.
+                // Compare track name only; secondary text changes on pause/buffering.
                 if (sameTrack(pkg, if (routedTile == TagKeys.SONG_NEXT) parsed.title else parsed.content)) {
                     logDecision(sbn, "PARSER", Decision.UNCHANGED, "same track (paused, resumed or controls re-posted)", parsed.pillText, parsed.iconName)
                     return
                 }
             }
 
-            // A pill/icon change posts immediately. Title/content-only changes (e.g. Strava's
-            // per-second timer) are throttled so we don't re-post the capsule every second.
+            // Throttle content-only updates; pill/icon changes post immediately.
             val headline = "${parsed.pillText}|${parsed.iconName}"
             val content = "${parsed.title}|${parsed.content}"
             val now = System.currentTimeMillis()
@@ -708,15 +687,12 @@ class MicrotagNotificationService : NotificationListenerService() {
             lastShown[sbn.key] = headline
             lastContent[sbn.key] = content
             lastShownAt[sbn.key] = now
-            // A content-only refresh must not restart the weather interval.
             if (!headlineSame) pillChangedAt[sbn.key] = now
             capsuleIds[sbn.key] = id
             remember(sbn.key, pkg, parsed.tile)
             trackTimeout(sbn.key, parsed.timeoutSeconds)
 
             if (isNew) bump(sbn.key, pkg, "PARSER")
-            // System capsules (Bluetooth, DND, battery) open the matching settings page; every other
-            // capsule names its app and opens what the original notification would have opened.
             val isSystem = pkg == "com.android.bluetooth" || pkg == "com.android.systemui"
             MicrotagReminder.showCapsule(
                 context = applicationContext,
@@ -752,24 +728,19 @@ class MicrotagNotificationService : NotificationListenerService() {
         }
         if (handled) return
 
-        // The source stopped matching anything (VPN disconnected, call ended, workout stopped...)
         Dismissals.unmute(applicationContext, id)
         if (lastShown.containsKey(sbn.key) && !timedKeys.contains(sbn.key)) {
             Log.d(TAG, "CLEAR  $pkg (no longer matches)")
             logDecision(sbn, "PARSER", Decision.CLEARED, "source no longer matches any rule or parser")
             clearCapsule(sbn.key)
         } else {
-            // A song source that was not read as a song says why, so a rule that works where the built-in one did not can be compared.
             val why = if (NowPlaying.isSource(pkg, notif.channelId, title))
                 NowPlaying.whyNot(title, text, extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()) else null
             logDecision(sbn, "NONE", Decision.IGNORED, if (why != null) "song source, but $why" else "no rule, parser or fallback matched")
         }
     }
 
-    /**
-     * Once: the old log's promoted sessions become history in the new store, and the old counter carries over.
-     * Sessions are folded the way Stats used to: a key's later updates inside 30 minutes belong to the first.
-     */
+    /** One-time migration from legacy log history into [Interceptions]. */
     private fun migrateInterceptions() {
         if (Interceptions.migrated(applicationContext)) return
         val lastSeen = HashMap<String, Long>()
@@ -782,16 +753,12 @@ class MicrotagNotificationService : NotificationListenerService() {
         Interceptions.migrate(applicationContext, history)
     }
 
-    /** One interception, written to the store at once. See [Interceptions] for what counts as one. */
     private fun bump(key: String, pkg: String, path: String) {
         Interceptions.record(applicationContext, key, pkg, path)
         MomentsWatcher.intercepted(applicationContext)
     }
 
-    /**
-     * The card names its source app only where the pill itself can't say it: a streak (which app?) and a transfer
-     * (which app is downloading or backing up?). A workout or VPN pill already carries its own icon.
-     */
+    /** Shows source app name only where the capsule icon doesn't identify it. */
     private fun namesApp(tile: String?): Boolean =
         tile == TagKeys.STREAKS || tile == MicrotagPrefs.KEY_DOWNLOADS || tile == TagKeys.UPLOADS
 
@@ -800,10 +767,7 @@ class MicrotagNotificationService : NotificationListenerService() {
         if (tile != null) tiles[key] = tile else tiles.remove(key)
     }
 
-    /**
-     * How soon a content-only change may be posted again. Strava's and the VPN's cards carry live numbers (pace, speeds), so
-     * while the screen is on they follow the source second by second; everything else, and the screen being off, waits.
-     */
+    /** Minimum interval between content-only capsule refreshes. */
     private fun contentRefreshMs(tile: String?): Long {
         val live = tile == MicrotagPrefs.KEY_HEALTH || tile == MicrotagPrefs.KEY_NETWORK
         if (!live) return CONTENT_REFRESH_MS
@@ -816,11 +780,7 @@ class MicrotagNotificationService : NotificationListenerService() {
     private fun intervalMsFor(tile: String?): Long =
         if (tile == TagKeys.WEATHER) settings.weatherIntervalMin * 60_000L else 0L
 
-    /**
-     * True when this tile only updates every N minutes and the last update was more recent than that.
-     * The first capsule for a notification shows immediately; later changes wait for the interval.
-     * A deferred re-check is scheduled so the update still lands when the interval is up.
-     */
+    /** True while a rate-limited tile is within its refresh cooldown (schedules deferred re-check). */
     private fun throttled(sbn: StatusBarNotification, tile: String?, minMs: Long = 0L): Boolean {
         val interval = maxOf(intervalMsFor(tile), minMs)
         if (interval <= 0L) return false
@@ -955,7 +915,7 @@ class MicrotagNotificationService : NotificationListenerService() {
         }
     }
 
-    /** One segmented progress chip per sequence rule, moved on by whichever of its stages the app's notifications reach. */
+    /** Advances a sequence rule's segmented progress capsule. */
     private fun handleSequence(sbn: StatusBarNotification, rule: UserRule, title: String, text: String, intent: android.app.PendingIntent?) {
         val sp = applicationContext.getSharedPreferences("microtag_sequences", MODE_PRIVATE)
         val now = System.currentTimeMillis()
@@ -984,7 +944,6 @@ class MicrotagNotificationService : NotificationListenerService() {
         val started = state.stage < 0 || now - state.atMs > com.microtag.rules.Sequence.IDLE_RESET_MS || state.stage >= rule.stages.size - 1
         if (started) bump("seq:${rule.id}", sbn.packageName, "SEQUENCE")
         logDecision(sbn, "SEQUENCE", Decision.PROMOTED, "sequence \"${rule.name}\": ${stage.label} (${u.filled}/${u.total})", stage.label, null)
-        // A stage can have an icon of its own; one that is not saved yet is fetched now and shows from the next stage.
         val stageIcon = stage.icon.takeIf { it.isNotBlank() }?.let { n ->
             com.microtag.rules.MaterialIcons.icon(applicationContext, n) ?: run { Thread { com.microtag.rules.MaterialIcons.fetch(applicationContext, n) }.start(); null }
         }
@@ -1031,7 +990,6 @@ class MicrotagNotificationService : NotificationListenerService() {
         val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         val sub = extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
-        // UNCHANGED entries drop title/text so per-second timers don't defeat the log's repeat-collapsing.
         val quiet = decision == Decision.UNCHANGED
         MicrotagLog.add(
             key = sbn.key,
@@ -1048,10 +1006,7 @@ class MicrotagNotificationService : NotificationListenerService() {
         )
     }
 
-    /**
-     * What the notification is made of beyond its two lines: the style it was posted in, who sent the latest message
-     * (or who is calling) and the chat's name. Rules can read these as fields, and the builder suggests presets from them.
-     */
+    /** Extracts notification metadata (style, sender, chat) for rule matching and presets. */
     private fun shapeOf(n: Notification): NotificationShape {
         val x = n.extras ?: return NotificationShape.NONE
         return try {

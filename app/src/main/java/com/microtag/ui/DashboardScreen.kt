@@ -191,7 +191,6 @@ fun DashboardScreen(
 
     var paused by remember { mutableStateOf(settings.paused) }
     var pausedUntil by remember { mutableStateOf(settings.pausedUntil) }
-    // Pausing dims the tile section with a scrim that runs edge to edge, so the group frames in the gutter dim too.
     val dimAlpha by animateFloatAsState(
         if (paused) 0.62f else 0f, TagMotion.effects(), label = "pausedDim"
     )
@@ -215,7 +214,6 @@ fun DashboardScreen(
         if (ok) bluetooth.set(true)
     }
 
-    // Auto needs the phone's approximate location; without it the tile stays on the chosen city.
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) {
             WeatherEngine.setAuto(context)
@@ -223,7 +221,6 @@ fun DashboardScreen(
             WeatherWatcher.refresh(context)
         }
     }
-    // The live reading shown on the open tile. Fetched when it opens or the place changes (the engine rate-limits itself).
     var weatherNow by remember { mutableStateOf<Weather?>(WeatherEngine.cached(context)) }
     var weatherF by remember { mutableStateOf(false) }
     LaunchedEffect(weatherOpen, weatherAuto, weatherCity, sheet) {
@@ -232,7 +229,6 @@ fun DashboardScreen(
             if (r is WeatherEngine.Result.Ok) { weatherNow = r.weather; weatherF = r.fahrenheit }
         }
     }
-    // The chip follows the tile: switching it on or off, or changing how often, starts, stops or retimes it.
     var weatherFirst by remember { mutableStateOf(true) }
     LaunchedEffect(weather.on, weatherIdx) {
         if (weatherFirst) { weatherFirst = false; return@LaunchedEffect }
@@ -247,7 +243,6 @@ fun DashboardScreen(
         paused = !paused
         settings.paused = paused
         pausedUntil = 0L
-        // Coming back on posts the same Live Update the old simulate button did.
         if (!paused) {
             MicrotagReminder.showCapsule(
                 context = context,
@@ -261,7 +256,6 @@ fun DashboardScreen(
         }
     }
 
-    // A timed pause ends by itself while this screen is open; the listener re-reads the setting on its own.
     LaunchedEffect(paused, pausedUntil) {
         if (paused && pausedUntil > 0L) {
             kotlinx.coroutines.delay((pausedUntil - System.currentTimeMillis()).coerceAtLeast(0L))
@@ -275,9 +269,6 @@ fun DashboardScreen(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(TagColors.Black)) {
-        // The poster fills the screen except for a strip of tiles that peeks out below it.
-        // Tall enough for the numeral and no taller: what is left of the screen goes to the tiles, which rise to fill it.
-        // The permission banner sits at the top of the poster. When it shows, the numeral and the rest move down by its height.
         val showBanner = !perms.hasListener || !perms.hasNotif
         var bannerPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
         val bannerDp = with(LocalDensity.current) { bannerPx.toDp() }
@@ -291,18 +282,11 @@ fun DashboardScreen(
         val density = LocalDensity.current
         val view = LocalView.current
         val posterPx = with(density) { posterH.toPx() }
-        // The poster is fully collapsed when its bottom edge sits exactly under the dock bar.
         val dockBarPx = with(density) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 48.dp).toPx() }
         val collapse = (posterPx - dockBarPx).coerceAtLeast(1f)
         val posterVisible by remember { derivedStateOf { scroll.value < posterPx } }
 
-        // Detent: never rest half-collapsed. Past 40% it settles collapsed, before that it bounces back open.
-        //
-        // This used to work once and then stop. A finger release ends the drag a beat before the fling
-        // starts, so the settle animation could be interrupted by that fling (or by the next touch).
-        // An interrupted animateScrollTo throws a CancellationException, and thrown inside collect it
-        // silently ended this whole effect, so no later scroll was ever settled. Now the settle waits
-        // for the fling to claim the scroll, and an interruption only ends that one animation.
+        // Snap poster past 40% collapsed; guard against fling/touch cancellation ending the collector.
         LaunchedEffect(collapse) {
             snapshotFlow { scroll.isScrollInProgress }.collect { scrolling ->
                 if (scrolling) return@collect
@@ -318,29 +302,22 @@ fun DashboardScreen(
                             spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
                         )
                     } catch (e: CancellationException) {
-                        // Interrupted by a new touch or fling: end this settle only. If the effect itself
-                        // was cancelled (leaving the screen), this rethrows.
+                        // Ignore touch/fling interruption; rethrow if the coroutine itself is cancelled.
                         ensureActive()
                     }
                 }
             }
         }
 
-        // Status bar icons follow whatever is behind them. The poster is drawn on the palette's base, so
-        // that is the palette's own light or dark at the top and after scrolling alike. (It used to ask for
-        // dark icons whenever the Lime accent was bright, which made them vanish on the black poster.)
+        // Status bar icon contrast follows the palette base, not the accent colour.
         val lightBackdrop = TagColors.IsLight
         LaunchedEffect(lightBackdrop) { onBackdropChange(lightBackdrop) }
 
-      // No header band. As the poster docks, the content itself fades out under the status bar and the
-      // numeral, so there is no solid strip and no edge where the header ends and the tiles begin.
-      // Progressive blur under the docked numeral (Android 13+): the tiles get blurrier toward the top edge and keep
-      // their colour. Older Androids get a short gradient fade.
+      // Top progressive blur under status bar and docked numeral (gradient fallback below Android 13).
       val blurShader = remember { ProgressiveBlur.newShader() }
       val blurMax = with(density) { 7.dp.toPx() }
       val blurBand = dockBarPx + with(density) { 28.dp.toPx() }
       val shortFadePx = with(density) { 24.dp.toPx() }
-      // The foot: the same blur, mirrored, under the search bar and the floating buttons.
       val navPx = with(density) { WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().toPx() }
       val footBand = navPx + with(density) { 150.dp.toPx() }
       Column(
@@ -381,23 +358,18 @@ fun DashboardScreen(
             topPush = push,
             onBannerHeight = { bannerPx = it }
         )
-        // Graphite's orange strip: a divider that is also a ticker. Other palettes have no highlight and skip it.
         InfoStrip()
         UpdateBanner(Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         Box {
         Column(Modifier.padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(20.dp))
 
-        // p glides 0 -> 1 as Weather opens. Everything below it follows the same number,
-        // so the whole column moves as one piece instead of snapping.
         val p by animateFloatAsState(
             targetValue = if (weatherOpen) 1f else 0f,
             animationSpec = TagMotion.spatial(),
             label = "weatherOpen"
         )
-        // Closed: Weather and Streaks are two 2x1 tiles stacked in the left column, beside Health (2x2).
-        // Open: Weather becomes 2x2, level with Health. Streaks drops one row first, then stretches
-        // to 4x1 across the whole row under both of them.
+        // p = 0 (closed) -> 1 (open): expands Weather to 2x2 and reflows Streaks to 4x1 underneath.
         val streakDrop = ease((p / 0.35f).coerceIn(0f, 1f))
         val streakSlide = ease(((p - 0.35f) / 0.30f).coerceIn(0f, 1f))
         val weatherGrow = ease(((p - 0.30f) / 0.70f).coerceIn(0f, 1f))
@@ -406,8 +378,6 @@ fun DashboardScreen(
         val b3 = b2 + 2f     // music / network
         val hasMoments = remember { com.microtag.inspect.PillPrefs.attach(context); com.microtag.inspect.MomentsStore.any() }
 
-        // Tones: 0 accent, 1 secondary, 2 tertiary. Neighbouring tiles never share one, so a palette with
-        // three accents reads as a patchwork; a single-accent palette (Lime) looks exactly as before.
         TagGrid {
             // ---- rows 0-1: System + Inspect
             TileTone(0) { BigTile(Modifier.cell(0, 0, 2, 2), R.drawable.ic_system, "System", "PHONE", system, onOpenSystem) }
@@ -417,7 +387,6 @@ fun DashboardScreen(
             TileTone(2) {
                 WeatherTile(
                     Modifier.cell(0f, 2f, 2f, 1f + weatherGrow),
-                    // Pill when closed, settles to the standard tile radius as it opens.
                     RoundedCornerShape((100f + (26f - 100f) * weatherGrow).dp),
                     weather, weatherOpen, weatherIdx, intervalLabels,
                     auto = weatherAuto, city = weatherCity,
@@ -449,7 +418,6 @@ fun DashboardScreen(
             }
 
             // ---- Micro Tags: small, single-purpose chips
-            // The band runs edge to edge: 20 dp of screen padding plus the 6 dp outset on each side.
             TagFrame("Micro Tags", TagColors.Outline, Modifier.cell(0f, b, 4f, 3f, outset = 6.dp), labelBias = 0.55f, bleed = 26.dp)
             TileTone(1) { MicroTile(Modifier.cell(0f, b, 2f, 1f), R.drawable.ic_upi_rupee, "UPI", "Credit", upi) }
             TileTone(1, always = true) { IconTile(Modifier.cell(2f, b), R.drawable.ic_download, download) }
@@ -472,7 +440,6 @@ fun DashboardScreen(
 
             // ---- earbuds + sound mode
             TileTone(1) {
-                // Easter egg: on the Material You palette this tile morphs circle, cookie, gem each time it is pressed.
                 val egg = rememberShapeEgg(TagColors.Id == "material")
                 TagTile(
                     Modifier.cell(0f, b2, 2f, 2f), egg.shape, bluetooth.state,
@@ -496,24 +463,19 @@ fun DashboardScreen(
             TileTone(2) { MusicPair(Modifier.cell(0f, b3, 2f, 2f), songNext, ambient) }
             TileTone(1) { BigTile(Modifier.cell(2f, b3, 2f, 2f), R.drawable.ic_network, "Network", "VPN · LINK", network, onOpenNetwork) }
 
-            // ---- Your own: Rules is the major feature, so it is the big tile. Pin and Meds stack beside it
-            // in different shapes, AI runs the full width under them, Moments (once found) closes the column.
+            // ---- Your own
             val own = b3 + 2f
             TileTone(0) { NavBigTile(Modifier.cell(0f, own, 2f, 2f).containerBounds("screen-Rules", TagShapes.Big), "Rules", "BUILDER", onOpenRules) }
             TileTone(2) { NavTile(Modifier.cell(2f, own, 2f, 1f).containerBounds("screen-Ai", TagShapes.Pill), "AI", "Rule helper", onOpenAi) }
             TileTone(1) { NavTile(Modifier.cell(2f, own + 1f, 2f, 1f).containerBounds("screen-Meds", TagShapes.Pill), "Meds", "Reminders", onOpenMeds) }
-            // Pin runs the full width. Once Moments has something to show, Pin narrows to 3 wide and Moments
-            // takes the last square, so the row morphs instead of jumping.
             val momentsP by animateFloatAsState(if (hasMoments) 1f else 0f, TagMotion.spatial(), label = "momentsIn")
             TileTone(2) { PinTile(Modifier.cell(0f, own + 2f, 4f - momentsP, 1f).containerBounds("screen-Pin", TagShapes.Rect), onOpenPin) }
             if (momentsP > 0.01f) TileTone(1) {
                 MomentsTile(Modifier.cell(4f - momentsP, own + 2f, momentsP, 1f).containerBounds("screen-Moments", TagShapes.Pill), onOpenMoments)
             }
         }
-        // Room for the last tiles to scroll clear of the floating buttons.
         Spacer(Modifier.height(190.dp))
         }
-        // Pause scrim: matches the whole section, margins and gutters included.
         Box(Modifier.matchParentSize().graphicsLayer { alpha = dimAlpha }.background(TagColors.Black))
         }
         EasterEgg(bottomSpace = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 150.dp)
@@ -529,13 +491,11 @@ fun DashboardScreen(
           onTogglePause = togglePause,
           topPush = push
       )
-      // The same fade the other screens put under their floating buttons, so the buttons never sit on a bare tile.
       Box(
           Modifier
               .align(Alignment.BottomCenter)
               .fillMaxWidth()
               .height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 150.dp)
-              // With the blur the scrim is only a light veil, so the search bar still reads as glass; without it, a full fade.
               .background(Brush.verticalGradient(listOf(Color.Transparent, TagColors.Black.copy(alpha = if (blurShader != null) 0.55f else 1f))))
       )
       FloatingMenu(onSettings = onOpenSettings, onStats = onOpenStats, onLogs = onOpenLogs)
@@ -552,16 +512,12 @@ fun DashboardScreen(
         null -> Unit
     }
 
-    // After an update: what changed since the version last seen. A fresh install records the version and shows nothing.
     var whatsNew by remember { mutableStateOf(whatsNewFor(context, settings)) }
     whatsNew?.let { WhatsNewSheet(settings, it) { whatsNew = null } }
 }
 
-// ==========================================================
-// HEADER + HERO
-// ==========================================================
+// ---- Header ----
 
-/** Shown while the listener or notification permission is off, because TAG does nothing without them. */
 @Composable
 internal fun PermissionBanner(perms: Permissions) {
     val noListener = !perms.hasListener
@@ -595,9 +551,7 @@ internal fun PermissionBanner(perms: Permissions) {
     }
 }
 
-// ==========================================================
-// TILES
-// ==========================================================
+// ---- Tiles ----
 
 @Composable
 private fun BigTile(modifier: Modifier, icon: Int, title: String, sub: String, t: PrefToggle, onOpen: (() -> Unit)? = null) {
@@ -622,7 +576,6 @@ private fun BigLabel(title: String, sub: String, fg: Color, modifier: Modifier =
     }
 }
 
-/** Label left, icon right. The Micro Tags look. */
 @Composable
 private fun MicroTile(
     modifier: Modifier, icon: Int, bold: String, light: String?, t: PrefToggle,
@@ -636,16 +589,13 @@ private fun MicroTile(
     }
 }
 
-/** Opens the Moments screen. Only drawn once something has been found. */
 @Composable
 private fun MomentsTile(modifier: Modifier, onClick: () -> Unit) {
-    // A single square: just the mark. The name is on the screen it opens.
     TagTile(modifier, TagShapes.Pill, TileState.Static, onClick) { fg ->
         TagIcon(R.drawable.ic_capsule_bolt, fg, Modifier.align(Alignment.Center), 30.dp)
     }
 }
 
-/** A plain tile that opens a screen: label, small line under it, no icon and no on/off. */
 @Composable
 private fun NavTile(
     modifier: Modifier, bold: String, light: String, onClick: () -> Unit,
@@ -659,7 +609,6 @@ private fun NavTile(
     }
 }
 
-/** Opens the Pin screen. A squarer tile than the pills around it: label left, pin right. */
 @Composable
 private fun PinTile(modifier: Modifier, onClick: () -> Unit) {
     TagTile(modifier, TagShapes.Rect, TileState.Static, onClick) { fg ->
@@ -670,12 +619,10 @@ private fun PinTile(modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
-/** A big tile that opens a screen: small caption top-left, arrow top-right, the name set large at the bottom. */
 @Composable
 private fun NavBigTile(modifier: Modifier, title: String, caption: String, onClick: () -> Unit) {
     TagTile(modifier, TagShapes.Big, TileState.Static, onClick) { fg ->
         TagIcon(R.drawable.ic_chevron_right, fg, Modifier.align(Alignment.TopEnd).padding(18.dp), 26.dp)
-        // Name and its one line together at the bottom left, the line directly under the name.
         Column(Modifier.align(Alignment.BottomStart).padding(start = 22.dp, end = 16.dp, bottom = 20.dp)) {
             Text(
                 title,
@@ -696,11 +643,7 @@ private fun IconTile(modifier: Modifier, icon: Int, t: PrefToggle) {
     }
 }
 
-/**
- * The Inspect group: Material's four-sided cookie in the palette's paper colour. The four function icons sit straight on it, one
- * in each lobe, with no tile behind them, and "inspect" runs across the middle in the card-title display face: black,
- * outlined in the accent so it stands out from the icons.
- */
+/** Inspect quick-action cluster arranged inside a four-lobed cookie shape. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun InspectGroup(modifier: Modifier, onOpen: () -> Unit) {
@@ -709,11 +652,10 @@ private fun InspectGroup(modifier: Modifier, onOpen: () -> Unit) {
     BoxWithConstraints(modifier) {
         val side = minOf(maxWidth, maxHeight)
         val icon = side * 0.27f
-        // Lobe centres, as fractions of the box. The icons are the glyphs themselves, so they need no frame.
         val at: (Float, Float) -> Modifier = { fx, fy ->
             Modifier.offset(x = maxWidth * fx - icon / 2f, y = maxHeight * fy - icon / 2f).size(icon)
         }
-        // In a light palette the paper colour is the page colour, so the cookie would vanish: flip it to the dark ink there.
+        // Use ink fill on light palettes so the shape contrasts with the page.
         val flip = TagColors.IsLight
         val paper = if (flip) TagColors.PaperInk else TagColors.Paper
         val ink = if (flip) TagColors.Paper else TagColors.PaperInk
@@ -733,7 +675,6 @@ private fun InspectGroup(modifier: Modifier, onOpen: () -> Unit) {
             letterSpacing = (-0.5).sp, fontSynthesis = androidx.compose.ui.text.font.FontSynthesis.None
         )
         Box(Modifier.align(Alignment.Center).clearAndSetSemantics { }) {
-            // The outline is drawn first and the black type over it, so only the outer half of the stroke shows.
             Text(
                 "inspect", maxLines = 1, softWrap = false,
                 style = title.copy(
@@ -749,7 +690,6 @@ private fun InspectGroup(modifier: Modifier, onOpen: () -> Unit) {
     }
 }
 
-/** Optional icon, label, optional chevron. Tapping the body toggles; tapping the chevron opens options. */
 @Composable
 private fun PillTile(
     modifier: Modifier, icon: Int?, bold: String, light: String?, t: PrefToggle,
@@ -774,7 +714,6 @@ private fun PillTile(
     }
 }
 
-/** One tile for both states. Its bounds glide; only the content swaps. */
 @Composable
 private fun WeatherTile(
     modifier: Modifier, shape: androidx.compose.ui.graphics.Shape, t: PrefToggle, open: Boolean, index: Int, labels: List<String>,
@@ -798,14 +737,9 @@ private fun WeatherTile(
                     ChevronButton(false, fg) { onOpenChange(true) }
                 }
             } else {
-                // Off, a palette with several accents grades the wheel from its third accent to its second; otherwise
-                // the marks fade from the tile's ink.
                 val tones = !t.on && TagColors.HasTones
                 val cool = if (tones) TagColors.Tertiary else fg.copy(alpha = 0.55f)
                 val warm = if (tones) TagColors.Secondary else fg.copy(alpha = 0.85f)
-                // The open tile is 2x2: about 150 to 180 dp square, so every line is sized to fit that and
-                // nothing is allowed to wrap. Header, the two location buttons, temperature, one line for the
-                // place and the refresh interval, and whatever is left over goes to the wheel.
                 Column(Modifier.fillMaxSize().padding(start = 14.dp, top = 4.dp, end = 14.dp)) {
                     Row(Modifier.height(30.dp), verticalAlignment = Alignment.CenterVertically) {
                         TagLabel("Weather", null, fg, Modifier.weight(1f), 15.sp)
@@ -824,7 +758,6 @@ private fun WeatherTile(
                                 color = fg, fontSynthesis = TagFonts.NoSynthesis
                             )
                         )
-                        // The refresh interval the wheel is set to, at the temperature's size on the right where it can be read.
                         Spacer(Modifier.weight(1f))
                         Text(
                             labels.getOrElse(index) { "" }, maxLines = 1, softWrap = false,
@@ -834,14 +767,12 @@ private fun WeatherTile(
                             )
                         )
                     }
-                    // The place gets the whole row, so a long name is not cut short.
                     Text(
                         if (auto) "Auto" else city.ifBlank { "Set city" },
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = fg.copy(alpha = 0.85f))
                     )
-                    // The wheel is far bigger than this box: its centre is below the bottom edge, so only the top of the arc shows.
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                         TagDial(labels, index, onIndex, ink = fg, cool = cool, warm = warm, modifier = Modifier.fillMaxSize(), showValue = false, compact = true)
                     }
@@ -851,10 +782,7 @@ private fun WeatherTile(
     }
 }
 
-/**
- * The search field and the auto-fetch button: one pill broken into two connected pieces. Pressing either opens
- * all of its corners out to a full round (Material 3 Expressive) and springs back.
- */
+/** Split search bar and auto-fetch button with expressive corner morphing. */
 @Composable
 private fun LocationPair(auto: Boolean, fg: Color, face: Color, onAuto: () -> Unit, onSearch: () -> Unit) {
     val view = LocalView.current
@@ -918,8 +846,6 @@ private fun HealthTile(
             TagIcon(R.drawable.ic_health, fg, Modifier.align(Alignment.TopStart).padding(20.dp), 32.dp)
             BigLabel("Health", "WORKOUTS", fg, Modifier.align(Alignment.BottomEnd).padding(20.dp))
         } else {
-            // Heading and chevron share one row, and the chips split whatever height is left,
-            // so nothing can overlap or run off the tile at any screen size.
             Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 14.dp, bottom = 14.dp)) {
                 Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.CenterStart) {
                     TagLabel("Chip", "shows", fg, Modifier.padding(end = 40.dp), 14.sp, inline = true)

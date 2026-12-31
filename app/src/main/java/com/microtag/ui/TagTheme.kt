@@ -127,17 +127,9 @@ import android.os.Build
 import com.microtag.R
 import kotlin.math.max
 
-// ==========================================================
-// PALETTE
-// Every colour in the app comes from one palette with a handful of roles:
-//   base    the page and the "off" tiles          (TagColors.Black)
-//   ink     text and the always-on tiles          (TagColors.White)
-//   accent  the poster and everything switched on (TagColors.Lime)
-// The old names stay so existing screens keep working; on a light palette Black is simply
-// cream and White is simply dark. Lime fill = on. Outline only = off.
-// ==========================================================
+// ---- Palette (roles: base = page/off, ink = text/on, accent = active) ----
 
-/** Axis values for one use of a variable font. The weight axis always comes from the requested FontWeight. */
+/** Variable font axes; weight always comes from FontWeight. */
 data class FlexAxes(
     val width: Float = 100f,      // wdth: 25 (very narrow) to 151 (very wide)
     val roundness: Float = 0f,    // ROND: 0 (sharp terminals) to 100 (fully round)
@@ -145,7 +137,7 @@ data class FlexAxes(
     val opsz: Float = 18f         // opsz: 1 to 144, the size the letterforms are drawn for (small = sturdier)
 )
 
-/** How a variable font is set in each role. This is the one place to tune it. */
+/** Per-role variable font axis tuning. */
 data class FlexTuning(
     val body: FlexAxes = FlexAxes(),
     val display: FlexAxes = FlexAxes(),
@@ -158,43 +150,29 @@ data class TagPalette(
     val base: Color,
     val ink: Color,
     val accent: Color,
-    /** Whatever reads on top of the accent. */
     val onAccent: Color,
-    /** The accent as small text on the base, when the plain accent is too weak for that. */
+    /** High-contrast accent tint for small text on [base]. */
     val accentText: Color = accent,
-    /** Settings rows and other raised surfaces. */
     val surface: Color,
-    /** The poster while TAG is paused. */
     val pausedPoster: Color,
     val outline: Color,
     val dim: Color,
     val signal: Color = Color(0xFFFF4A2B),
-    /** Light tile colour for sitting on the accent poster (onboarding), and the ink that reads on it. */
     val paper: Color,
     val paperInk: Color,
-    /**
-     * Second and third accents, like Material You's secondary and tertiary. A palette without them is
-     * single-accent on purpose (Lime). Dashboard tiles, chart series, log stripes and switches take
-     * their colour from these when they exist.
-     */
+    /** Optional secondary and tertiary accents (null on single-accent palettes). */
     val secondary: Color? = null,
     val tertiary: Color? = null,
-    /** Extra colours for moments that want more than three (the onboarding pile, previews). */
     val extras: List<Color> = emptyList(),
-    /**
-     * A restrained accent that is not the tile colour: an orange strip on a grey palette. Null means the palette
-     * has none and anything that would use it is simply left out.
-     */
+    /** Optional subtle accent separate from tile fills (e.g. Graphite's orange strip). */
     val highlight: Color? = null
 ) {
     val isLight: Boolean get() = base.luminance() > 0.5f
 
-    /** Everything beyond the primary accent, for previews and the onboarding pile. */
     val supporting: List<Color> get() = if (extras.isNotEmpty()) extras else listOfNotNull(secondary, tertiary)
 }
 
 object TagPalettes {
-    /** The original: lime on black. */
     val Lime = TagPalette(
         id = "lime", name = "Lime",
         base = Color(0xFF000000), ink = Color(0xFFF6F6F6),
@@ -204,7 +182,6 @@ object TagPalettes {
         paper = Color(0xFFF6F6F6), paperInk = Color(0xFF000000)
     )
 
-    /** Racing green, cream, brass, with burgundy and tweed blue behind. Dark; Light turns it into cream and green. */
     val OldMoney = TagPalette(
         id = "oldmoney", name = "Old money",
         base = Color(0xFF0E1A14), ink = Color(0xFFEDE6D3),
@@ -217,11 +194,7 @@ object TagPalettes {
         extras = listOf(Color(0xFF8C2F39), Color(0xFF3E5C7A), Color(0xFF2F4B3C), Color(0xFFEDE6D3))
     )
 
-    /**
-     * Black, grey and white, with orange held back: active tiles are filled grey, inactive ones are outlined, and the
-     * orange appears only as the strip under the main screen's numeral and a few small marks. Dark; Light inverts it.
-     * Warnings use a red that cannot be mistaken for the orange.
-     */
+    /** Monochrome palette with reserved orange highlight. */
     val Graphite = TagPalette(
         id = "graphite", name = "Graphite",
         base = Color(0xFF0C0C0C), ink = Color(0xFFEDEDED),
@@ -234,11 +207,7 @@ object TagPalettes {
         highlight = Color(0xFFFF6A00)
     )
 
-    /**
-     * Material 3 in its own right: on Android 12+ the colours come from the system's dynamic scheme (wallpaper
-     * tones), light or dark with the phone; elsewhere the baseline purple. Pairs well with the Google Sans Flex typeface.
-     * The values here are the baseline dark scheme; TagColors swaps in the real ones (see materialPalettes).
-     */
+    /** Baseline Material 3 scheme; overridden on Android 12+ by dynamic system tones. */
     val Material = TagPalette(
         id = "material", name = "Material You",
         base = Color(0xFF1C1B1F), ink = Color(0xFFE6E1E5),
@@ -252,7 +221,7 @@ object TagPalettes {
 
     val All = listOf(Lime, OldMoney, Graphite, Material)
 
-    /** Palettes from before accent, typeface and base were split; each folds into the closest one that remains. */
+    /** Legacy palette ID aliases. */
     private val legacy = mapOf(
         "atelier" to "oldmoney", "rouge" to "oldmoney", "maison" to "oldmoney", "sage" to "oldmoney",
         "signal" to "graphite", "vermilion" to "graphite", "red" to "graphite", "nothing" to "graphite", "verdant" to "lime", "dusk" to "material"
@@ -262,11 +231,7 @@ object TagPalettes {
     fun byId(id: String?): TagPalette = migrate(id).let { m -> All.firstOrNull { it.id == m } ?: Lime }
 }
 
-// ==========================================================
-// TYPEFACE PACKS
-// Display, body and mono faces chosen as one set, independent of the accent colours and of the base.
-// Names are res/font bases (see TagFonts); a missing file falls back to Montserrat, so a pack never breaks.
-// ==========================================================
+// ---- Typeface packs (res/font base names; missing weights fall back to Montserrat) ----
 
 data class TypefacePack(
     val id: String,
@@ -274,15 +239,12 @@ data class TypefacePack(
     val display: String? = null,
     val body: String? = null,
     val mono: String? = null,
-    /** Axis settings when the faces above are one variable font file (see [FlexTuning]). */
     val flex: FlexTuning? = null
 )
 
 object TypefacePacks {
-    /** Montserrat everywhere: the original. */
     val Sans = TypefacePack("sans", "Montserrat", mono = "dm_mono")
 
-    /** Google Sans Flex, drawn with soft terminals; wider and rounder for headings, narrower for the small caps. */
     val Flex = TypefacePack(
         "flex", "Google Sans Flex",
         display = "google_sans_flex", body = "google_sans_flex", mono = "google_sans_flex",
@@ -294,18 +256,17 @@ object TypefacePacks {
     )
 
     val Bodoni = TypefacePack("bodoni", "Bodoni Moda", display = "bodoni_moda", mono = "dm_mono")
-    /** Id stays "didot" so saved choices and the "rouge" palette mapping keep working. */
+    /** ID kept as "didot" for persisted preference compatibility. */
     val Didot = TypefacePack("didot", "Redaction 35", display = "redaction_35", mono = "dm_mono")
     val Playfair = TypefacePack("playfair", "Playfair", display = "playfair_display", mono = "dm_mono")
     val Instrument = TypefacePack("instrument", "Instrument Serif", display = "instrument_serif", mono = "dm_mono")
 
-    /** The blocky pixel face of the main screen's numeral, for headings. Pairs well with Graphite. */
     val Dot = TypefacePack("dot", "Dot", display = "style", mono = "dm_mono")
 
     val All = listOf(Sans, Flex, Bodoni, Didot, Playfair, Instrument, Dot)
     fun byId(id: String?): TypefacePack = All.firstOrNull { it.id == id } ?: Sans
 
-    /** The face a retired palette used to carry, so nobody's headings change under them. */
+    /** Legacy typeface mappings for retired palette IDs. */
     fun legacyFor(oldPaletteId: String?): String = when (oldPaletteId) {
         "atelier" -> "bodoni"
         "rouge" -> "didot"
@@ -316,7 +277,6 @@ object TypefacePacks {
     }
 }
 
-/** How a palette's own light or dark nature is treated. */
 enum class Appearance(val id: String, val label: String) {
     Native("native", "Original"),     // each palette as designed
     Light("light", "Light"),          // every palette on a light base
@@ -336,7 +296,7 @@ private fun contrastRatio(a: Color, b: Color): Float {
     return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
 }
 
-/** Nudges [c] toward black or white (whichever helps) until it has at least [min]:1 against [against]. */
+/** Adjusts [c] toward black or white to meet [min]:1 contrast against [against]. */
 private fun fitContrast(c: Color, against: Color, min: Float): Color {
     if (contrastRatio(c, against) >= min) return c
     val target = if (against.luminance() > 0.5f) Color.Black else Color.White
@@ -348,11 +308,7 @@ private fun fitContrast(c: Color, against: Color, min: Float): Color {
     return out
 }
 
-/**
- * The opposite-brightness version of a palette: base and ink trade places (a cream-and-teal palette becomes
- * deep teal-black with cream ink), and every accent is nudged until it still reads on its new base. Fonts,
- * name and id are kept, so a serif palette stays serif in the dark.
- */
+/** Builds the opposite-brightness variant of a palette while preserving contrast. */
 fun TagPalette.inverted(): TagPalette {
     val newBase = ink
     val newInk = base
@@ -379,7 +335,6 @@ fun TagPalette.inverted(): TagPalette {
     )
 }
 
-/** What a palette looks like under the current Appearance setting. */
 fun TagPalettes.resolve(p: TagPalette, appearance: Appearance, systemDark: Boolean): TagPalette {
     val wantDark = when (appearance) {
         Appearance.Native -> return p
@@ -390,10 +345,10 @@ fun TagPalettes.resolve(p: TagPalette, appearance: Appearance, systemDark: Boole
     return if (wantDark == !p.isLight) p else p.inverted()
 }
 
-/** Pure black page for dark palettes (OLED pixels switch off). Only the base changes; surfaces and accents are untouched. */
+/** Forces pure black base on dark palettes for OLED displays. */
 fun TagPalette.amoled(): TagPalette = if (isLight) this else copy(base = Color.Black)
 
-/** The system's Material You tones as (light, dark) TagPalettes. Null below Android 12. */
+/** Returns dynamic Material You (light, dark) palettes on Android 12+, or null below. */
 private fun systemMaterial(context: Context, baseline: TagPalette): Pair<TagPalette, TagPalette>? {
     if (Build.VERSION.SDK_INT < 31) return null
     fun c(id: Int) = Color(context.getColor(id))
@@ -422,7 +377,6 @@ private fun systemMaterial(context: Context, baseline: TagPalette): Pair<TagPale
     return light to dark
 }
 
-/** Baseline Material 3 (the purple scheme) for light, derived from the dark one. */
 private fun baselineLight(dark: TagPalette) = dark.copy(
     base = Color(0xFFFFFBFE), ink = Color(0xFF1C1B1F),
     accent = Color(0xFF6750A4), onAccent = Color(0xFFFFFFFF), accentText = Color(0xFF6750A4),
@@ -438,7 +392,6 @@ object TagColors {
     private var _systemDark by mutableStateOf(true)
     private var _amoledOn by mutableStateOf(false)
     private var _microOn by mutableStateOf(true)
-    // The Material palette's real colours (light, dark); baseline until the system's are read.
     private var _materialLight by mutableStateOf(baselineLight(TagPalettes.Material))
     private var _materialDark by mutableStateOf(TagPalettes.Material)
     private var _multicolourOn by mutableStateOf(false)
@@ -446,53 +399,41 @@ object TagColors {
 
     private fun resolve(p: TagPalette, a: Appearance, sysDark: Boolean): TagPalette {
         val base = if (p.id == "material") {
-            // Material has no "native" side: it follows the phone unless told otherwise.
             val dark = when (a) { Appearance.Light -> false; Appearance.Dark -> true; else -> sysDark }
             if (dark) _materialDark else _materialLight
         } else TagPalettes.resolve(p, a, sysDark)
         return if (_amoledOn) base.amoled() else base
     }
 
-    // Cached until the palette, the _appearance, the AMOLED switch or the phone's mode changes.
     private val _resolved by derivedStateOf { resolve(_basePalette, _appearance, _systemDark) }
     private val palette: TagPalette get() = _resolved
 
-    /** The accent. */
     val Lime: Color get() = palette.accent
     val Accent: Color get() = Lime
 
-    /** Whatever reads on top of the accent. */
     val OnLime: Color get() = palette.onAccent
 
-    /** Second and third accents. Fall back to the primary when a palette has none. */
     val Secondary: Color get() = palette.secondary ?: Lime
     val Tertiary: Color get() = palette.tertiary ?: Lime
-    /** True when this palette really has more than one accent to hand out. */
     val HasTones: Boolean get() = palette.secondary != null
 
-    /** The "Micrographics" setting: tiny marks, rules and annotations. Everything decorative checks this. */
     val MicroOn: Boolean get() = _microOn
     fun useMicro(on: Boolean) { _microOn = on }
 
-    /** Pure black on dark palettes. */
     val AmoledOn: Boolean get() = _amoledOn
     fun useAmoled(on: Boolean) { _amoledOn = on }
 
-    /** The "Multicolour tiles" setting. Off by default: one accent carries the layout, the others punctuate. */
     val Multicolour: Boolean get() = _multicolourOn
     fun useMulticolour(on: Boolean) { _multicolourOn = on }
 
-    /** Decorative variety: the i-th accent when Multicolour is on, otherwise the primary. */
     fun patch(i: Int): Color = if (_multicolourOn) tone(i % 3) else Lime
 
-    /** 0 = accent, 1 = secondary, 2 = tertiary. */
     fun tone(i: Int): Color = when (i) {
         1 -> Secondary
         2 -> Tertiary
         else -> Lime
     }
 
-    /** Whatever reads best on top of tone(i): the dark end or the light end of the palette. */
     fun onTone(i: Int): Color {
         if (i == 0) return OnLime
         val bg = tone(i)
@@ -505,13 +446,9 @@ object TagColors {
         return if (contrast(bg, dark) >= contrast(bg, light)) dark else light
     }
 
-    /**
-     * The colour of the i-th series in a chart or list. A multi-accent palette gives each series its
-     * own accent; a single-accent one keeps one colour and steps the alpha instead.
-     */
+    /** Series colour for charts/lists; steps alpha on single-accent palettes. */
     fun series(i: Int, alpha: Float = 1f): Color = if (HasTones) tone(i % 3) else Lime.copy(alpha = alpha)
 
-    /** The accent as small text on the base. */
     val AccentText: Color get() = palette.accentText
 
     val Black: Color get() = palette.base     // the base: page, off tiles, plates
@@ -522,20 +459,15 @@ object TagColors {
     val PausedPoster: Color get() = palette.pausedPoster
     val Outline: Color get() = palette.outline
     val Steel: Color get() = palette.outline
-    /** The restrained accent of a palette that has one (Graphite's orange), or null. */
     val Highlight: Color? get() = palette.highlight
 
-    /** A rare warning colour: the permission banner and the armed bin, nothing else. */
     val Signal: Color get() = palette.signal
     val Dim: Color get() = palette.dim
-    /** Whatever reads on top of [Signal]: dark on a bright warning colour, light on a deep one. */
     val OnSignal: Color
         get() = if (palette.signal.luminance() > 0.4f) Color(0xFF14110F) else Color(0xFFF6F6F6)
     val Extras: List<Color> get() = palette.supporting
     val Name: String get() = palette.name
-    /** Axis settings of the active palette's variable font, if it has one. */
     val Flex: FlexTuning? get() = _pack.flex
-    /** res/font base names of the chosen typeface pack's display, body and mono faces, or null for Montserrat. */
     val BodyBase: String? get() = _pack.body
     val DisplayBase: String? get() = _pack.display
     val MonoBase: String? get() = _pack.mono
@@ -546,7 +478,6 @@ object TagColors {
     val Id: String get() = palette.id
 
     fun usePalette(context: Context, id: String) {
-        // The system's own Material You tones, when this Android has them.
         systemMaterial(context, TagPalettes.Material)?.let { (light, dark) ->
             _materialLight = light
             _materialDark = dark
@@ -554,34 +485,24 @@ object TagColors {
         _basePalette = TagPalettes.byId(id)
     }
 
-    /** The typeface pack: display, body and mono faces, independent of the accent. */
     fun useTypeface(context: Context, id: String) {
         _pack = TypefacePacks.byId(id)
         TagFonts.apply(context, _pack)
     }
 
-    /** Original, Light, Dark or System (see [Appearance]). */
     fun useAppearance(id: String) { _appearance = Appearance.fromId(id) }
     val AppearanceId: String get() = _appearance.id
 
-    /** Fed by TagTheme from the phone's own dark mode. */
     fun setSystemDark(dark: Boolean) { if (_systemDark != dark) _systemDark = dark }
 
-    /** A palette as it would look right now, for previews (the palette picker). */
     fun preview(p: TagPalette): TagPalette = resolve(p, _appearance, _systemDark)
 }
 
-/** Global motion and haptics switches, driven from Settings. */
 object TagMotion {
     var enabled by mutableStateOf(true)
     var haptics by mutableStateOf(true)
 
-    /**
-     * Material 3 Expressive's motion physics, and only that: the springs, none of its components or look.
-     * Two kinds. Spatial specs move or reshape things (position, size, scale, shape) and may overshoot a little;
-     * effects specs fade or recolour things and never overshoot. Each comes in fast, default and slow.
-     * The scheme is a plain interface, so it works without MaterialTheme.
-     */
+    /** Material 3 Expressive spring physics: spatial specs may overshoot; effects specs do not. */
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     val scheme: MotionScheme = MotionScheme.expressive()
 
@@ -592,14 +513,11 @@ object TagMotion {
     fun <T> effects(): FiniteAnimationSpec<T> = if (enabled) scheme.defaultEffectsSpec() else snap()
     fun <T> slowEffects(): FiniteAnimationSpec<T> = if (enabled) scheme.slowEffectsSpec() else snap()
 
-    /** A spring with no bounce, for movements that should simply glide to a stop (a screen closing back into its tile). */
+    /** Non-bouncy spring for container transitions. */
     fun <T> smooth(): FiniteAnimationSpec<T> = if (enabled) spring(dampingRatio = 1f, stiffness = 320f) else snap()
 }
 
-// ==========================================================
-// TYPE: Montserrat. Weight does the talking: the first word is Bold,
-// the rest of the label drops to Light. Drop the TTFs in res/font.
-// ==========================================================
+// ---- Typography ----
 
 private val MontserratBase = FontFamily(
     Font(R.font.montserrat_light, FontWeight.Light),
@@ -608,27 +526,10 @@ private val MontserratBase = FontFamily(
     Font(R.font.montserrat_black, FontWeight.Black)
 )
 
-/**
- * The body and label face used all over the app. Still Montserrat unless the palette brings its own
- * (the Material palette uses Google Sans Flex), so every existing `fontFamily = Montserrat` follows the palette.
- */
+/** Body/label family; resolves to the active typeface pack's body face. */
 val Montserrat: FontFamily get() = TagFonts.body
 
-/**
- * Font roles a palette can change. Montserrat stays the label face everywhere; a palette may
- * swap the display face (big headings) and the mono face (small data and captions).
- *
- * Drop static TTFs into res/font named <base>_<weight>.ttf, for example bodoni_moda_regular,
- * bodoni_moda_bold, bodoni_moda_black, redaction_35_regular, xanh_mono_regular. Weights looked
- * for: light, regular, medium, bold, black; a bare <base>.ttf also works. Nothing found means
- * Montserrat is used, so a palette never breaks for want of a file.
- */
-/**
- * One line-height rule for every typeface. Fonts differ in built-in ascent and descent, so a bare fixed
- * line height leaves the glyphs sitting at a different height in each face. Centre alignment splits the
- * spare leading evenly above and below, and Trim.None keeps each line exactly the height that was asked for.
- */
-/** Moves text up by [drop] em (from [TagFonts.capDrop]) so its capitals sit in the middle of the box. */
+/** Centred line-height style for consistent vertical metrics across fonts. */
 @Composable
 fun Modifier.capLift(drop: Float, size: TextUnit): Modifier {
     val density = LocalDensity.current
@@ -644,7 +545,6 @@ object TagFonts {
 
     private var _dataFamily by mutableStateOf<ComposeFontFamily>(FontFamily.Monospace)
 
-    /** Resource base name of the display face now in use, for [capDrop]. */
     var displayBase: String? = null
         private set
 
@@ -652,15 +552,12 @@ object TagFonts {
     val display: ComposeFontFamily get() = _displayFamily
     val mono: ComposeFontFamily get() = _monoFamily
 
-    /** Timestamps, repeat counts, log lines: the system monospace, or the palette's own mono face. */
     val data: ComposeFontFamily get() = _dataFamily
 
-    /** Single-weight faces must not be faux-bolded. Use this on any style that uses [display]. */
     val NoSynthesis = FontSynthesis.None
 
     fun apply(context: Context, p: TypefacePack) {
         val flex = p.flex
-        // One variable file drawn with role-specific axes when the palette has a tuning; plain static files otherwise.
         fun face(base: String?, axes: FlexAxes?): ComposeFontFamily? = base?.let { b ->
             (if (axes != null) variableFamily(context, b, axes) else null) ?: family(context, b)
         }
@@ -669,18 +566,12 @@ object TagFonts {
         _displayFamily = face(p.display, flex?.display) ?: _bodyFamily
         val customMono = face(p.mono, flex?.label)
         _monoFamily = customMono ?: _bodyFamily
-        // Timestamps and log lines want a real monospace unless the palette brings a mono face of its own.
         _dataFamily = if (flex != null) FontFamily.Monospace else (customMono ?: FontFamily.Monospace)
     }
 
     private val dropCache = HashMap<String, Float>()
 
-    /**
-     * How far, in em, a face's capital letters sit below the middle of its line box. Fonts put their ascent and
-     * descent in different places, so a line centred by the font's own metrics still looks high or low. Measured
-     * from the real glyphs at runtime, so a face dropped into res/font needs no tuning. Lift text by this much
-     * (see [capLift]) to centre the capitals.
-     */
+    /** Vertical offset (in em) of cap height below line-box centre, measured at runtime. */
     fun capDrop(context: Context, base: String?): Float {
         val key = base ?: "montserrat"
         return dropCache.getOrPut(key) {
@@ -697,14 +588,12 @@ object TagFonts {
         }
     }
 
-    /** The display face of a pack, for previews (the typeface picker). */
     fun displayPreview(context: Context, p: TypefacePack): ComposeFontFamily {
         val base = p.display ?: return MontserratBase
         val axes = p.flex?.display
         return (if (axes != null) variableFamily(context, base, axes) else null) ?: family(context, base) ?: MontserratBase
     }
 
-    /** One variable font file as a family of weights, with the axes set for a role. */
     fun variableFamily(context: Context, base: String, axes: FlexAxes): ComposeFontFamily? {
         val id = context.resources.getIdentifier(base, "font", context.packageName)
         if (id == 0) return null
@@ -723,11 +612,9 @@ object TagFonts {
         )
     }
 
-    /** The same axes as a string for android.graphics.Paint.setFontVariationSettings (the shared stats card). */
     fun variationString(weight: Int, axes: FlexAxes): String =
         "'wght' $weight, 'wdth' ${axes.width}, 'slnt' ${axes.slant}, 'ROND' ${axes.roundness}, 'opsz' ${axes.opsz}"
 
-    /** A native Typeface from res/font for canvas drawing (the shared card): the first of [weights] that exists. */
     fun typeface(context: Context, base: String?, weights: List<String> = listOf("black", "bold", "regular", "")): android.graphics.Typeface? {
         if (base == null) return null
         for (w in weights) {
@@ -753,11 +640,7 @@ object TagFonts {
     }
 }
 
-/**
- * Single-purpose text that never wraps mid-word. It keeps every line whole and
- * shrinks the type until the widest line fits the space it is given.
- * Measured up front, so there is no visible resize flicker.
- */
+/** Text that shrinks to fit without wrapping mid-word. */
 @Composable
 fun FitText(
     text: AnnotatedString,
@@ -827,7 +710,6 @@ fun TagLabel(
 fun TagTheme(content: @Composable () -> Unit) {
     val systemDark = isSystemInDarkTheme()
     SideEffect { TagColors.setSystemDark(systemDark) }
-    // No dynamic colour of its own: the palette is the identity (Material You is an accent override).
     val scheme = if (TagColors.IsLight) {
         lightColorScheme(
             primary = TagColors.Lime,
@@ -854,27 +736,20 @@ fun TagTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
-// ==========================================================
-// SHAPES
-// ==========================================================
+// ---- Shapes ----
 
 object TagShapes {
     val Rect = RoundedCornerShape(22.dp)
     val Big = RoundedCornerShape(26.dp)
     val Pill = RoundedCornerShape(percent = 50)
     val Circle = CircleShape
-    /** Left cap round, right edge square. Pairs with CapRight to interlock. */
     val CapLeft = RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50, topEndPercent = 0, bottomEndPercent = 0)
     val CapRight = RoundedCornerShape(topStartPercent = 0, bottomStartPercent = 0, topEndPercent = 50, bottomEndPercent = 50)
-    /** Onboarding pills that nearly touch: round outside, tight inside. */
     val JoinLeft = RoundedCornerShape(topStart = CornerSize(50), bottomStart = CornerSize(50), topEnd = CornerSize(6.dp), bottomEnd = CornerSize(6.dp))
     val JoinRight = RoundedCornerShape(topStart = CornerSize(6.dp), bottomStart = CornerSize(6.dp), topEnd = CornerSize(50), bottomEnd = CornerSize(50))
 }
 
-
-// ==========================================================
-// HAPTICS
-// ==========================================================
+// ---- Haptics ----
 
 enum class Tick { Press, On, Off, Detent, Confirm, Minor }
 
@@ -893,14 +768,8 @@ fun View.tick(kind: Tick) {
     )
 }
 
-// ==========================================================
-// THE INVISIBLE GRID
-// A square cell, a fixed gutter, and tiles that span whole cells.
-// 1x1 and 2x2 are exact squares, 2x1 is exactly two cells wide.
-// A tile's position is (col, row); it never floats.
-// ==========================================================
+// ---- Layout grid ----
 
-/** The one gutter used everywhere, so tiles that bridge it (like the music pair) line up. */
 val TagGap = 18.dp
 
 data class CellData(
@@ -913,7 +782,6 @@ data class CellData(
     override fun Density.modifyParentData(parentData: Any?): Any = this@CellData
 }
 
-/** Fractional cells are allowed so tiles can glide between grid positions. */
 fun Modifier.cell(col: Float, row: Float, w: Float = 1f, h: Float = 1f, outset: Dp = 0.dp): Modifier =
     this.then(CellData(col, row, w, h, outset))
 
@@ -948,19 +816,14 @@ fun TagGrid(
     }
 }
 
-/**
- * Names a block of tiles with a small solid tab on its top edge. Nothing else is drawn, so the tiles stay on the grid and
- * the mark stays quiet.
- */
+/** Draws a framed tile group with an optional top-edge label tab. */
 @Composable
 fun TagFrame(
     label: String, color: Color, modifier: Modifier = Modifier, labelBias: Float = 0f, note: String? = null,
-    /** How far the surface panel runs past the frame on each side; a full-width band uses the screen's side padding. */
     bleed: Dp = 0.dp,
     panelRadius: Dp = 10.dp
 ) {
     // A panel in the surface colour behind the group says which tiles belong together, and a small tab on its top edge
-    // names it. The tab is a tab colour (never a tile colour) with sharp corners, like a bookmark. The tiles sit in front.
     val panel = TagColors.Surface
     Box(
         modifier.drawBehind {
@@ -972,7 +835,6 @@ fun TagFrame(
         Row(
             modifier = Modifier
                 .align(BiasAlignment(labelBias, -1f))
-                // The tab sits wholly above the panel's top edge, so it never runs into the first row of tiles.
                 .layout { measurable, constraints ->
                     val p = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
                     layout(p.width, 0) { p.place(0, -p.height) }
@@ -995,21 +857,13 @@ fun TagFrame(
     }
 }
 
-
-// ==========================================================
-// TILE
-// ==========================================================
+// ---- Tile ----
 
 enum class TileState { Off, On, Static, Signal }
 
-/** Which accent switched-on tiles and switches below this point use: 0 accent, 1 secondary, 2 tertiary. */
 val LocalTileTone = compositionLocalOf { 0 }
 
-/**
- * Gives everything inside it the chosen accent, but only when "Multicolour tiles" is on, unless
- * `always` is set (small fixed accents such as the upload/download pair). A palette with a single
- * accent shows no difference.
- */
+/** Overrides active accent within [content] when multicolour tiles are enabled (or [always] is true). */
 @Composable
 fun TileTone(tone: Int, always: Boolean = false, content: @Composable () -> Unit) {
     val effective = if (always || TagColors.Multicolour) tone else 0
@@ -1033,19 +887,13 @@ private fun fgOf(state: TileState, tone: Int): Color = when (state) {
 private fun edgeOf(state: TileState, tone: Int): Color =
     if (state == TileState.Off) TagColors.Outline else fillOf(state, tone)
 
-/** The one decelerating curve used for reveals and transitions. */
 object TagEase { val Reveal = CubicBezierEasing(0.2f, 0f, 0f, 1f) }
 
 private const val FLOOD_EDGE = 0.22f
 
-/** Size of one grain in physical pixels: 1 is the finest the screen can draw. */
 private const val FLOOD_GRAIN_PX = 1f
 
-/**
- * Grainy dissolve. Every pixel gets a random threshold; the front sweeps out from the touch
- * point and flips pixels whose threshold it has passed, so the edge is a speckled band
- * instead of a hard circle.
- */
+/** Radial speckled dissolve shader expanding from the touch point. */
 private const val FLOOD_AGSL = """
 uniform float2 touch;
 uniform float reach;
@@ -1071,22 +919,14 @@ half4 main(float2 fragCoord) {
 }
 """
 
-/**
- * Motion that lives here:
- *  - springy squish while pressed
- *  - the new state grains outward from the exact point you touched; text and border change
- *    colour as the front reaches them, so contrast never breaks mid-way
- *  - the content gives a small lift while the fill travels
- *  - tiles spring in on first show, cascading down and across the screen
- * Everything snaps instead when Reduce motion is on or the system animation scale is 0.
- */
+/** Interactive tile container with press squish, dissolve fill transition, and staggered entrance. */
 @Composable
 fun TagTile(
     modifier: Modifier = Modifier,
     shape: Shape = TagShapes.Rect,
     state: TileState,
     onClick: (() -> Unit)? = null,
-    /** For the lower half of a pair that should read as one shape: erase the top border between the two round caps. */
+    /** Hides the top border edge so stacked tiles read as a single joined shape. */
     eraseTopBetweenCaps: Boolean = false,
     content: @Composable BoxScope.(fg: Color) -> Unit
 ) {
@@ -1107,7 +947,6 @@ fun TagTile(
         label = "press"
     )
 
-    // `base` is what is painted underneath; `target` grains over it from `origin`.
     var base by remember { mutableStateOf(state) }
     var target by remember { mutableStateOf(state) }
     val reveal = remember { Animatable(1f) }
@@ -1128,7 +967,6 @@ fun TagTile(
         }
     }
 
-    // Colours follow the front: they flip when it reaches the middle of the tile.
     val t = reveal.value
     val o = if (origin.isSpecified) origin else Offset(tileSize.width / 2f, tileSize.height / 2f)
     val far = hypot(maxOf(o.x, tileSize.width - o.x), maxOf(o.y, tileSize.height - o.y)).coerceAtLeast(1f)
@@ -1140,7 +978,6 @@ fun TagTile(
 
     val shader = remember { RuntimeShader(FLOOD_AGSL) }
 
-    // Entrance: delay grows with distance from the top-left, capped so nothing feels slow.
     val enter = remember { Animatable(0f) }
     var enterDelay by remember { mutableLongStateOf(-1L) }
     LaunchedEffect(enterDelay) {
@@ -1190,14 +1027,12 @@ fun TagTile(
             .drawWithContent {
                 drawContent()
                 if (eraseTopBetweenCaps) {
-                    // Drawn over the border, so the join between the two tiles leaves no line behind.
                     val r = size.height / 2f
                     drawRect(fillOf(target, tone), Offset(r, 0f), Size((size.width - 2f * r).coerceAtLeast(0f), 2.dp.toPx()))
                 }
             }
             .border(2.dp, edgeColor, shape)
             .pointerInput(Unit) {
-                // Watch only: remember where the finger landed, never consume.
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     origin = down.position
@@ -1243,7 +1078,6 @@ fun TagIcon(res: Int, tint: Color, modifier: Modifier = Modifier, size: Dp = 26.
     Icon(painterResource(res), contentDescription = null, tint = tint, modifier = modifier.size(size))
 }
 
-/** Marks a tile as "has options". Turns to point down when open. */
 @Composable
 fun ChevronButton(open: Boolean, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val view = LocalView.current
@@ -1302,13 +1136,8 @@ fun TagSwitch(
     }
 }
 
-// ==========================================================
-// CONNECTED GROUPS (Material 3 Expressive)
-// Buttons and tiles that sit side by side with tight inner corners open every corner out to a full round
-// when pressed, then spring back.
-// ==========================================================
+// ---- Connected button/row groups ----
 
-/** A rounded rectangle at the given corner radii, opening to a full half-height round as `t` goes 0 to 1. */
 class PressCornerShape(
     private val tl: Dp, private val tr: Dp, private val br: Dp, private val bl: Dp, private val t: Float
 ) : Shape {
@@ -1323,7 +1152,6 @@ class PressCornerShape(
     }
 }
 
-/** 0 at rest, 1 while pressed, animated with a spring. Feed it to [PressCornerShape]. */
 @Composable
 fun pressMorph(source: InteractionSource): Float {
     val pressed by source.collectIsPressedAsState()
@@ -1335,7 +1163,6 @@ fun pressMorph(source: InteractionSource): Float {
     return t
 }
 
-/** A row in a connected block: big corners on the block's outside, tight (6dp) where rows meet. */
 fun connectedShape(index: Int, count: Int): Shape {
     val big = CornerSize(22.dp)
     val small = CornerSize(6.dp)

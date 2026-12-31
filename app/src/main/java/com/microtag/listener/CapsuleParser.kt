@@ -204,7 +204,6 @@ object CapsuleParser {
         else -> null
     }
 
-    // Strava's "Stop" button pauses the recording and its notification then says "Stopped".
     private val stravaPausedPattern = Regex("""paused|stopped|暫停|暂停""", RegexOption.IGNORE_CASE)
     private val stravaDistancePattern = Regex("""\b\d+(?:[.,]\d+)?\s?(?:km|mi)\b""", RegexOption.IGNORE_CASE)
     private val stravaTimePattern = Regex("""\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b""")
@@ -224,17 +223,13 @@ object CapsuleParser {
         val parsed = when {
             isAmbient(pkg, notif.channelId, title) -> parseAmbientMusic(notif, title, text, subText)
             isMedia(extras) -> parseMedia(notif, title, text, subText)
-            // A clock that posts its own Live Update is left to it.
             ctx.timers && AppFamilies.isClock(pkg) && !isPromoted(extras) &&
                 (sbn.isOngoing || extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) -> parseTimer(notif, title, text, combined, sbn.isOngoing)
-            // The calendar provider drives countdowns when it's readable; the notification is a fallback.
             isCalendar(pkg) -> if (ctx.calendarProviderActive) null else parseCalendar(notif, title, text, ctx)
             pkg == "com.android.bluetooth" || pkg == "com.android.systemui" -> parseSystemUi(pkg, notif, title, text, combined)
             AppFamilies.isVpn(pkg) -> parseVpn(notif, title, text)
             sbn.isOngoing && isVpnNotice(pkg, extras) -> parseVpn(notif, title, text, listed = false)
-            // Only the recording itself (ongoing, or showing a running clock). "Great workout!" and streak notes are ordinary notifications
-            // and used to leave a capsule up until every one of them was cleared.
-            // Only Strava is trusted on either sign; other apps keep a step count or the like up all day, so they need both.
+            // Match active workout recordings only; ignore summary/streak notifications.
             AppFamilies.isWorkout(pkg) -> if (if (pkg == "com.strava") sbn.isOngoing || stravaTimePattern.containsMatchIn(combined)
                 else sbn.isOngoing && stravaTimePattern.containsMatchIn(combined)) parseStrava(notif, combined, title, text, ctx) else null
             isWeather(pkg, extras) -> parseWeather(combined, title, text)
@@ -245,7 +240,6 @@ object CapsuleParser {
             carriesCode(extras) -> parseOtp(fullText(extras), title, text)
             else -> null
         }
-        // Fill in the tile from routing when the branch didn't set one itself (system UI does).
         return if (parsed != null && parsed.tile == null) parsed.copy(tile = tileFor(pkg, extras)) else parsed
     }
 
@@ -255,7 +249,6 @@ object CapsuleParser {
 
     private fun parseMedia(notif: Notification, title: String, text: String, subText: String): ParsedCapsule? {
         if (title.isBlank()) return null
-        // A browser's "A site is playing media" is not a song.
         if (browserMedia.containsMatchIn("$title $text $subText")) return null
         val artist = text.ifBlank { subText } 
         val songName = cleanSongTitle(title, artist)
@@ -271,7 +264,6 @@ object CapsuleParser {
     }
 
     private fun parseAmbientMusic(notif: Notification, title: String, text: String, subText: String = ""): ParsedCapsule? {
-        // The app's permanent notification, "searching", "no match" and the like are not songs; NowPlaying knows them.
         val track = NowPlaying.parse(title, text, subText) ?: return null
         return ParsedCapsule(
             pillText = NowPlaying.pill(track),
@@ -283,11 +275,7 @@ object CapsuleParser {
         )
     }
 
-    /**
-     * Notification-based fallback, used only when the calendar provider can't be read.
-     * An event that already started never rolls over to tomorrow (that showed "in 23h"),
-     * and events further away than the lead time are ignored.
-     */
+    /** Calendar fallback when the provider is unavailable; ignores past and out-of-window events. */
     private fun parseCalendar(notif: Notification, title: String, text: String, ctx: ParseContext): ParsedCapsule? {
         val timeMatch = Regex("""\b(\d{1,2}):(\d{2})\s?(AM|PM|am|pm)?\b""").find(text) ?: return null
 
@@ -328,7 +316,6 @@ object CapsuleParser {
                 val pct = Regex("""\d+%""").find(combined)?.value ?: "Power"
                 ParsedCapsule(pct, title, text, ICON_BOLT, timeoutSeconds = 5)
             }
-            // "Connected to" alone is too loose (Wi-Fi, casting): only the Bluetooth app or the word itself.
             pkg == "com.android.bluetooth" || combined.contains("bluetooth", ignoreCase = true) -> {
                 val device = title.replace("Connected to ", "", ignoreCase = true).take(10)
                 ParsedCapsule(device, "Bluetooth", text, ICON_BLUETOOTH, timeoutSeconds = 5, actions = notif.actions?.toList() ?: emptyList(), tile = TagKeys.BLUETOOTH)
@@ -340,14 +327,12 @@ object CapsuleParser {
         }
     }
 
-    /** A running timer counts down by itself; a stopwatch or a timer without a countdown shows the time it says. */
     private fun parseTimer(notif: Notification, title: String, text: String, combined: String, ongoing: Boolean): ParsedCapsule? {
         val extras = notif.extras
         val running = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
         val down = extras.getBoolean("android.chronometerCountDown")
         val countdown = running && down && notif.`when` > System.currentTimeMillis()
         val since = notif.`when`.takeIf { running && !down && it > 0 && it <= System.currentTimeMillis() }
-        // A written time is only trusted on a notification that stays: "Alarm set for 7:00" is not a timer.
         val shownTime = stravaTimePattern.find(combined)?.value?.takeIf { ongoing }
         if (!countdown && since == null && shownTime == null) return null
         return ParsedCapsule(
@@ -376,13 +361,9 @@ object CapsuleParser {
         )
     }
 
-    // ---------------------------------------------------------------------
-    // Strava: the pill shows the metric chosen in the dashboard ("Chip shows").
-    //   pace / time / distance, falling back to the next one that exists, then the activity.
-    // ---------------------------------------------------------------------
+    // ---- Workouts ----
     private fun stravaMetricValue(combined: String, metric: String): String? {
         val pace = stravaPacePattern.find(combined)?.value?.replace(" ", "")
-        // Pace looks like a time ("5:30/km"), so strip it before looking for elapsed time.
         val time = stravaTimePattern.find(combined.replace(stravaPacePattern, " "))?.value
         val distance = stravaDistancePattern.find(combined)?.value?.replace(" ", "")
         return when (metric) {
@@ -394,10 +375,8 @@ object CapsuleParser {
 
     private fun parseStrava(notif: Notification, combined: String, title: String, text: String, ctx: ParseContext): ParsedCapsule? {
         val actions = notif.actions?.toList() ?: emptyList()
-        // Paused when the text says so or the action on offer is Resume.
         val paused = stravaPausedPattern.containsMatchIn(combined) ||
             actions.any { it.title?.toString()?.contains("resume", ignoreCase = true) == true }
-        // "State" shows what the workout is doing; the other choices show a number from the notification.
         val value = if (ctx.stravaMetric == "state") (if (paused) "Paused" else "Active") else stravaMetricValue(combined, ctx.stravaMetric)
 
         val tone = if (paused) Tone.CAUTION else Tone.SAFE
@@ -444,13 +423,10 @@ object CapsuleParser {
         }
     }
 
-    // ---------------------------------------------------------------------
-    // VPN apps: "Connected to Japan" -> "Japan" with a VPN icon
-    // ---------------------------------------------------------------------
+    // ---- VPN ----
     private fun isVpnNotice(pkg: String, extras: Bundle): Boolean = AppFamilies.hasVpnService(pkg) &&
         connectedWord.containsMatchIn("${extras.getCharSequence(Notification.EXTRA_TITLE)} ${extras.getCharSequence(Notification.EXTRA_TEXT)}")
 
-    /** What follows "connected", up to the speeds or the server's number. */
     private fun vpnPlace(source: String): String = vpnPlacePattern.find(source)?.groupValues?.get(1).orEmpty()
         .split(" - ", " – ", " • ", " · ", "#", "(", "↓", "↑", "⬇", "⬆", "▼", "▲", "\n")
         .first()
@@ -460,7 +436,6 @@ object CapsuleParser {
     private fun parseVpn(notif: Notification, title: String, text: String, listed: Boolean = true): ParsedCapsule? {
         if (!connectedWord.containsMatchIn(title) && !connectedWord.containsMatchIn(text)) return null
 
-        // The title may only say "VPN Connected" (Turbo VPN): the place is then in the text.
         val full = vpnPlace(title).ifBlank { vpnPlace(text) }
         val place = CountryCodes.shorten(full).ifBlank { "VPN" }
 
@@ -474,16 +449,13 @@ object CapsuleParser {
             }
         }
 
-        // An app that merely has a VPN service must name a country or show speeds.
         if (!listed && speeds.isEmpty() && !CountryCodes.knows(full)) return null
 
         return ParsedCapsule(
             pillText = place,
-            // The metrics replace the text, so the title carries the whole place.
             title = if (speeds.size == 2 && full.isNotBlank()) full else title,
             content = speedsOnSeparateLines(text),
             tone = Tone.SAFE,
-            // Only with both speeds: a MetricStyle replaces the text, and the country alone would lose information.
             metrics = if (speeds.size == 2) listOf(MetricSpec("Server", place, Tone.SAFE)) + speeds else emptyList(),
             iconName = ICON_VPN,
             timeoutSeconds = 0, 
@@ -491,14 +463,12 @@ object CapsuleParser {
         )
     }
 
-    /** Whole word, so "Disconnected" does not count. */
     private val connectedWord = Regex("""(?i)\bconnected\b""")
 
     private val speedValue = Regex("""(?i)\d+(?:[.,]\d+)?\s?[KMG]?i?[Bb](?:/s|ps)""")
     private val upMarker = Regex("""(?i)↑|⬆|▲|\bupload\b|\bup\b""")
     private val downMarker = Regex("""(?i)↓|⬇|▼|\bdownload\b|\bdown\b""")
 
-    /** "↑ 12 KB/s  ↓ 3 MB/s" -> upload on one line, download on the next, whichever order they come in. */
     internal fun speedsOnSeparateLines(text: String): String {
         if (text.contains('\n')) return text
         val up = upMarker.find(text) ?: return text
@@ -508,7 +478,6 @@ object CapsuleParser {
         return head + "\n" + text.substring(second.range.first)
     }
 
-    /** Kept for the tests: the code in [haystack], or null. */
     internal fun extractOtp(haystack: String): String? = OtpExtractor.extract(haystack)
 
     private fun parseOtp(combined: String, title: String, text: String): ParsedCapsule? {
@@ -530,11 +499,9 @@ object CapsuleParser {
         )
     }
 
-    /** Downloads and uploads (backups, cloud sync) both show a system progress bar; they get their own icon and tile. */
     private fun parseProgress(notif: Notification, title: String, text: String, upload: Boolean, full: String = text): ParsedCapsule? {
         val max = notif.extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
         val progress = notif.extras.getInt(Notification.EXTRA_PROGRESS, 0)
-        // No usable progress bar: take the percentage the text states.
         val pct = if (max > 0) {
             if (progress >= max) return null
             ((progress.toDouble() / max) * 100).toInt()

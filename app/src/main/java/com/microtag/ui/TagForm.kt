@@ -44,13 +44,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * The small pieces the new screens (Rules, AI, Meds, city search) share, drawn from the palette like everything else:
- * Surface plates, the accent for "on", mono caps for section labels.
- */
+/** Shared form primitives built from the active palette. */
 
-/** The big screen title, the same as Moments and Pin. */
-/** True inside a container that is itself a plate: the fields step down to black wells so they still read as fields. */
+/** True when inside a plate container so nested fields use the sunken well background. */
 val LocalFormWell = androidx.compose.runtime.compositionLocalOf { false }
 
 @Composable

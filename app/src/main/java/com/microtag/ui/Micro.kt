@@ -42,25 +42,16 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-// ==========================================================
-// MICROGRAPHICS
-// Tiny technical marks, glyphs, leaders, and mono annotations.
-// Everything is drawn in code (no drawables) so it takes any colour and follows the palette.
-// ==========================================================
+// ---- Micrographics (procedural glyphs and annotations) ----
 
-// ----------------------------------------------------------
-// 1. CANVAS GLYPHS & DRAW-SCOPE PRIMITIVES
-// ----------------------------------------------------------
+// ---- Canvas primitives ----
 
 enum class Micro {
     Cross, Register, Target, Asterisk, Diamond, ArrowRight, ArrowUp, Slashes,
     DotGrid, Warn, Power, Wave, Brackets, PlusCircle, Chevrons, Cancel
 }
 
-/**
- * Draws one glyph centred on [center], fitting a box of [size] px. [stroke] is the line weight in px.
- * Use it inside any Canvas / drawBehind.
- */
+/** Draws a procedural glyph centred at [center] inside [size] px. */
 fun DrawScope.microGlyph(
     kind: Micro,
     center: Offset,
@@ -174,10 +165,7 @@ fun DrawScope.microGlyph(
     }
 }
 
-/**
- * A ruler: [count] ticks starting at [from], every [step] px, running along y if [vertical] else along x.
- * Every [major]th tick is twice as long. [dir] sets which side the ticks grow toward (1 or -1).
- */
+/** Draws a tick ruler with double-length ticks every [major] steps. */
 fun DrawScope.microTicks(
     from: Offset,
     count: Int,
@@ -201,10 +189,7 @@ fun DrawScope.microTicks(
     }
 }
 
-// ----------------------------------------------------------
-// 2. SEMANTIC / INFORMATIONAL MICRO-LAYOUTS
-// Small print that carries lightweight information (steps, counts, scales) without competing with content.
-// ----------------------------------------------------------
+// ---- Informational micro-layouts ----
 
 private fun microStyle(color: Color, bold: Boolean = false, size: Int = 11) = TextStyle(
     fontFamily = TagFonts.data,
@@ -214,7 +199,6 @@ private fun microStyle(color: Color, bold: Boolean = false, size: Int = 11) = Te
     color = color
 )
 
-/** A section heading: mono caps in the accent text colour. Nothing around it. */
 @Composable
 fun TagSectionLabel(label: String, modifier: Modifier = Modifier) {
     Text(
@@ -230,7 +214,6 @@ fun TagSectionLabel(label: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** A dotted line that fills the width it is given. */
 @Composable
 fun DottedLeader(modifier: Modifier = Modifier, color: Color = TagColors.Dim) {
     Canvas(modifier.height(2.dp)) {
@@ -245,30 +228,21 @@ fun DottedLeader(modifier: Modifier = Modifier, color: Color = TagColors.Dim) {
     }
 }
 
-/** "[ TEXT ]" in tiny mono (semantic/readable by screen readers). */
 @Composable
 fun BracketTag(text: String, modifier: Modifier = Modifier, color: Color = TagColors.Outline) {
     Text("[ ${text.uppercase()} ]", modifier, style = microStyle(color))
 }
 
-/**
- * The colour of tabs and step markers. It must not be a tile colour, or a tab would melt into the tiles under it:
- * the palette's highlight (Graphite's orange), else its tertiary accent, else, for a single-accent palette such as
- * Lime, the ink colour.
- */
+/** Tab/step-marker fill, chosen to stay distinct from tile colours. */
 fun tabFill(): Color = TagColors.Highlight ?: (if (TagColors.HasTones) TagColors.Tertiary else TagColors.White)
 
-/** Whichever end of the palette reads on [tabFill]. */
 fun tabInk(): Color {
     val f = tabFill()
     fun contrast(a: Color, b: Color): Float { val la = a.luminance(); val lb = b.luminance(); return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f) }
     return if (contrast(f, TagColors.Black) >= contrast(f, TagColors.White)) TagColors.Black else TagColors.White
 }
 
-/**
- * A section header: a small tab with the step number, then the title, then a quiet note on the right.
- * It marks where a section starts and nothing more, so the content under it stays the main thing.
- */
+/** Numbered step header with optional trailing label. */
 @Composable
 fun StepHeader(index: String, title: String, note: String? = null, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(top = 26.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -286,7 +260,6 @@ fun StepHeader(index: String, title: String, note: String? = null, modifier: Mod
     }
 }
 
-/** A full-width row of ticks like a ruler: [count] steps, every [majorEvery]th longer. */
 @Composable
 fun TickScale(modifier: Modifier = Modifier, count: Int = 24, majorEvery: Int = 6, color: Color = TagColors.Dim) {
     Canvas(modifier.fillMaxWidth().height(10.dp)) {
@@ -299,7 +272,6 @@ fun TickScale(modifier: Modifier = Modifier, count: Int = 24, majorEvery: Int = 
     }
 }
 
-/** A label with a value pushed to the right, both tiny: "LENGTH ....... 12". */
 @Composable
 fun SpecLine(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = TagColors.White) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Start) {
@@ -309,11 +281,7 @@ fun SpecLine(label: String, value: String, modifier: Modifier = Modifier, valueC
     }
 }
 
-/**
- * A 24-cell strip for a daily window, one cell per hour, lit across the hours inside [startMin]..[endMin]
- * (minutes after midnight; the window may cross midnight). Hour marks sit underneath and the current hour is
- * picked out. Decoration with a job: it shows at a glance when the night pause is in force.
- */
+/** 24-hour strip highlighting [startMin]..[endMin] (supports wrap across midnight). */
 @Composable
 fun MicroHoursBar(startMin: Int, endMin: Int, modifier: Modifier = Modifier, nowMin: Int? = null) {
     val lit = TagColors.AccentText
@@ -352,12 +320,8 @@ fun MicroHoursBar(startMin: Int, endMin: Int, modifier: Modifier = Modifier, now
     }
 }
 
-// ----------------------------------------------------------
-// 3. PURELY DECORATIVE HUD ELEMENTS
-// Hidden from screen readers, gated by TagColors.MicroOn, and text never below 10sp.
-// ----------------------------------------------------------
+// ---- Decorative HUD elements (gated by TagColors.MicroOn) ----
 
-/** One glyph as a composable. */
 @Composable
 fun MicroGlyph(kind: Micro, modifier: Modifier = Modifier, size: Dp = 14.dp, color: Color = TagColors.Outline) {
     if (!TagColors.MicroOn) return
@@ -366,7 +330,6 @@ fun MicroGlyph(kind: Micro, modifier: Modifier = Modifier, size: Dp = 14.dp, col
     }
 }
 
-/** Small uppercase mono annotation: decorative, hidden from screen readers, never below 10sp. */
 @Composable
 fun MicroLabel(
     text: String,
@@ -388,12 +351,10 @@ fun MicroLabel(
     if (wrap) {
         Text(text.uppercase(), modifier = modifier.clearAndSetSemantics { }, style = style)
     } else {
-        // One line, never cut: the type shrinks to the room it has ("TARGET: LISTENER" in a wide mono face).
         FitText(AnnotatedString(text.uppercase()), style, modifier.clearAndSetSemantics { }, minSize = 7.sp)
     }
 }
 
-/** A tile's state as a bare dot: solid when on, a ring when off. */
 @Composable
 fun MicroStatus(on: Boolean, color: Color, modifier: Modifier = Modifier) {
     if (!TagColors.MicroOn) return
@@ -403,7 +364,6 @@ fun MicroStatus(on: Boolean, color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** `SYSTM ○ ON` / `SYSTM ○ OFF`: bold mono with a ring between, lit in the accent when on. */
 @Composable
 fun MicroSysStatus(on: Boolean, modifier: Modifier = Modifier) {
     if (!TagColors.MicroOn) return
@@ -424,7 +384,6 @@ fun MicroSysStatus(on: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** A small outlined pill, optionally lit. */
 @Composable
 private fun MicroPill(lit: Boolean, modifier: Modifier = Modifier) {
     val ink = TagColors.White
@@ -436,7 +395,6 @@ private fun MicroPill(lit: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** `RUN` with two pills, then `TARGET:` and `STATE:` lines. */
 @Composable
 fun MicroRunBlock(running: Boolean, target: String, modifier: Modifier = Modifier) {
     if (!TagColors.MicroOn) return
@@ -446,8 +404,6 @@ fun MicroRunBlock(running: Boolean, target: String, modifier: Modifier = Modifie
             MicroPill(running)
             MicroPill(false)
         }
-        // Target and State are the same kind of data, so they share one size: the largest that fits the longest of them.
-        // Measured against both states, so the size does not jump when TAG is disengaged.
         MicroLabelsSameSize(
             lines = listOf("Target: $target", "State: " + (if (running) "Engaged" else "Disengaged")),
             fitAgainst = listOf("Target: $target", "State: Engaged", "State: Disengaged")
@@ -455,7 +411,6 @@ fun MicroRunBlock(running: Boolean, target: String, modifier: Modifier = Modifie
     }
 }
 
-/** Mono annotation lines that always share one font size. [fitAgainst] decides the size (the widest wins). */
 @Composable
 private fun MicroLabelsSameSize(lines: List<String>, fitAgainst: List<String> = lines, modifier: Modifier = Modifier) {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
@@ -476,7 +431,6 @@ private fun MicroLabelsSameSize(lines: List<String>, fitAgainst: List<String> = 
     }
 }
 
-/** A hairline, a bold title and one line of figures underneath. */
 @Composable
 fun MicroLayerCaption(title: String, line: String, modifier: Modifier = Modifier, rule: Boolean = true) {
     if (!TagColors.MicroOn) return
@@ -492,7 +446,6 @@ fun MicroLayerCaption(title: String, line: String, modifier: Modifier = Modifier
     }
 }
 
-/** Two interlocking rings, a dotted ring and an arrow in a row. */
 @Composable
 fun MicroRings(modifier: Modifier = Modifier, arrow: Boolean = true) {
     if (!TagColors.MicroOn) return
@@ -503,18 +456,15 @@ fun MicroRings(modifier: Modifier = Modifier, arrow: Boolean = true) {
         val st = Stroke(1.3.dp.toPx())
         drawCircle(mark, r, Offset(10.dp.toPx(), cy), style = st)
         drawCircle(mark, r, Offset(19.dp.toPx(), cy), style = st)
-        // the dotted ring
         val dc = Offset(44.dp.toPx(), cy)
         for (i in 0 until 12) {
             val a = i * PI.toFloat() / 6f
             drawCircle(mark, 0.9.dp.toPx(), Offset(dc.x + cos(a) * r, dc.y + sin(a) * r))
         }
-        // the arrow
         if (arrow) microGlyph(Micro.ArrowRight, Offset(70.dp.toPx(), cy), 14.dp.toPx(), mark, 1.3.dp.toPx())
     }
 }
 
-/** A square with one chamfered corner, holding an eight-ray burst inside a ring. */
 @Composable
 fun MicroBurstBox(modifier: Modifier = Modifier, size: Dp = 64.dp) {
     if (!TagColors.MicroOn) return
@@ -532,13 +482,11 @@ fun MicroBurstBox(modifier: Modifier = Modifier, size: Dp = 64.dp) {
     }
 }
 
-/** A decorative bracketed tag: `[ ? ]` (hidden from screen readers, gated by MicroOn). */
 @Composable
 fun MicroBracket(text: String, modifier: Modifier = Modifier, color: Color = TagColors.Outline) {
     MicroLabel("[ $text ]", modifier, color, wrap = false)
 }
 
-/** Katakana set upright, one character per line, like the reference's vertical status word. */
 @Composable
 fun MicroKatakana(text: String, modifier: Modifier = Modifier, color: Color = TagColors.Outline) {
     if (!TagColors.MicroOn) return
@@ -552,8 +500,6 @@ fun MicroKatakana(text: String, modifier: Modifier = Modifier, color: Color = Ta
     }
 }
 
-
-/** The foot of a screen: a small glyph and an ID line. Quiet, and always below the content. */
 @Composable
 fun MicroFooter(code: String, glyph: Micro = Micro.Slashes, modifier: Modifier = Modifier) {
     if (!TagColors.MicroOn) return

@@ -23,11 +23,7 @@ object TagKeys {
     const val WEATHER = "tag_weather"
 }
 
-/**
- * Which hand holds the phone more. The major control of a screen (the back button, the pause split button) sits on that
- * side, within the thumb's reach; its counterpart goes to the other side. Backed by Compose state, so flipping it in
- * Settings moves the buttons live.
- */
+/** Reactive handedness state controlling primary/secondary control placement. */
 object TagHand {
     private var _right by mutableStateOf(true)
 
@@ -35,21 +31,16 @@ object TagHand {
         get() = _right
         set(v) { _right = v }
 
-    /** Bottom corner of the major control. */
     val major: Alignment get() = if (_right) Alignment.BottomEnd else Alignment.BottomStart
 
-    /** Bottom corner of the counterpart. */
     val minor: Alignment get() = if (_right) Alignment.BottomStart else Alignment.BottomEnd
 }
 
-/** Values behind the chevron tiles. On/off lives in MicrotagPrefs; "how" lives here. */
 class TagSettings(context: Context) {
     private val appContext = context.applicationContext
     private val sp = context.getSharedPreferences("tag_settings", Context.MODE_PRIVATE)
 
-    /**
-     * Master pause switch for all interceptions. A timed pause ends by itself: reading this clears it once its time is up.
-     */
+    /** Master pause switch; automatically clears expired timed pauses on read. */
     var paused: Boolean
         get() {
             val p = sp.getBoolean("master_paused", false)
@@ -62,21 +53,16 @@ class TagSettings(context: Context) {
         }
         set(v) = sp.edit { putBoolean("master_paused", v); if (!v) putLong("master_paused_until", 0L) }
 
-    /** When a timed pause ends, in epoch milliseconds, or 0 for a pause that lasts until it is turned off. */
     var pausedUntil: Long
         get() = sp.getLong("master_paused_until", 0L)
         set(v) = sp.edit { putLong("master_paused_until", v) }
 
-    /** Pauses for [minutes], or until turned off when it is 0 or less. */
     fun pauseFor(minutes: Int) = sp.edit {
         putBoolean("master_paused", true)
         putLong("master_paused_until", if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L)
     }
 
-    /**
-     * Where the weather chip comes from. False (default): Open-Meteo, and the weather app's own notification is left alone.
-     * True: that notification is turned into the chip instead and Open-Meteo is not used. Never both, so there is one chip.
-     */
+    /** False uses Open-Meteo API; true promotes the weather app's notification instead. */
     var weatherFromSystem: Boolean
         get() = sp.getBoolean("weather_from_system", false)
         set(v) = sp.edit { putBoolean("weather_from_system", v) }
@@ -86,7 +72,7 @@ class TagSettings(context: Context) {
         get() = sp.getInt("weather_interval_min", 60)
         set(v) = sp.edit { putInt("weather_interval_min", v) }
 
-    /** "state", "time" or "distance". Pace used to be an option; Strava's notification does not carry it, so it is state now. */
+    /** Workout pill mode: "state", "time", or "distance". */
     var stravaMetric: String
         get() = (sp.getString("strava_metric", "state") ?: "state").let { if (it == "pace") "state" else it }
         set(v) = sp.edit { putString("strava_metric", v) }
@@ -96,7 +82,6 @@ class TagSettings(context: Context) {
         get() = sp.getStringSet("ringer_modes", setOf("vibrate", "silent"))?.toSet() ?: emptySet()
         set(v) = sp.edit { putStringSet("ringer_modes", v) }
 
-    /** Package names whose streak notifications get promoted. */
     var streakApps: Set<String>
         get() = sp.getStringSet("streak_apps", emptySet())?.toSet() ?: emptySet()
         set(v) = sp.edit { putStringSet("streak_apps", v) }
@@ -106,17 +91,14 @@ class TagSettings(context: Context) {
         get() = sp.getInt("calendar_lead_min", 30)
         set(v) = sp.edit { putInt("calendar_lead_min", v) }
 
-    /** Calendar IDs that are ignored. Empty means every calendar counts. */
     var calendarExcluded: Set<String>
         get() = sp.getStringSet("calendar_excluded", emptySet())?.toSet() ?: emptySet()
         set(v) = sp.edit { putStringSet("calendar_excluded", v) }
 
-    /** True when the phone is held mostly in the right hand. Chosen in onboarding, changeable in Settings. */
     var rightHanded: Boolean
         get() = sp.getBoolean("right_handed", true)
         set(v) = sp.edit { putBoolean("right_handed", v) }
 
-    /** The version whose "what's new" the person has already seen. Null on a build that never recorded one. */
     var seenVersion: String?
         get() = sp.getString("seen_version", null)
         set(v) = sp.edit { putString("seen_version", v) }
@@ -158,7 +140,7 @@ class TagSettings(context: Context) {
         get() = sp.getString("appearance", "native") ?: "native"
         set(v) = sp.edit { putString("appearance", v) }
 
-    /** Id of the chosen TypefacePack ("sans", "flex", "bodoni", ...). Empty until chosen: older installs inherit their old palette's face. */
+    /** Active TypefacePack ID ("sans", "flex", "bodoni", ...). */
     var typeface: String
         get() = sp.getString("typeface", "") ?: ""
         set(v) = sp.edit { putString("typeface", v) }
@@ -168,9 +150,8 @@ class TagSettings(context: Context) {
         get() = sp.getString("palette", "lime") ?: "lime"
         set(v) = sp.edit { putString("palette", v) }
 
-    // ---- Battery ------------------------------------------------------------------------------
+    // ---- Battery ----
 
-    /** Keep TAG quiet overnight. OTP codes are exempt; see quietReason(). */
     var nightPause: Boolean
         get() = sp.getBoolean("night_pause", false)
         set(v) = sp.edit { putBoolean("night_pause", v) }
@@ -190,7 +171,6 @@ class TagSettings(context: Context) {
         get() = sp.getBoolean("pause_battery_saver", false)
         set(v) = sp.edit { putBoolean("pause_battery_saver", v) }
 
-    /** True inside the night window. The window may cross midnight (23:00 to 06:00). */
     fun inNightHours(minuteOfDay: Int = currentMinuteOfDay()): Boolean {
         if (!nightPause) return false
         val s = nightStartMin
@@ -202,7 +182,6 @@ class TagSettings(context: Context) {
         }
     }
 
-    /** Why TAG should stay silent right now ("night" or "battery saver"), or null when it shouldn't. */
     fun quietReason(): String? = when {
         paused -> "paused"
         inNightHours() -> "night"
@@ -211,17 +190,14 @@ class TagSettings(context: Context) {
         else -> null
     }
 
-    /** The daily look for a newer release on GitHub. On by default; one request a day, nothing is sent about the person. */
     var updateChecks: Boolean
         get() = sp.getBoolean("update_checks", true)
         set(v) = sp.edit { putBoolean("update_checks", v) }
 
-    /** Whether a manual Disengage silences medication reminders too. Off by default: a muted reminder is a missed dose. */
     var medsIgnoreDisengage: Boolean
         get() = sp.getBoolean("meds_ignore_disengage", false)
         set(v) = sp.edit { putBoolean("meds_ignore_disengage", v) }
 
-    /** True when medication reminders should stay down right now. Only a manual Disengage can do it, and only if asked to. */
     fun medsSilenced(): Boolean = paused && medsIgnoreDisengage
 
     companion object {
@@ -235,16 +211,10 @@ class TagSettings(context: Context) {
     }
 }
 
-/**
- * Applies every look-and-feel setting: palette, appearance, micrographics and AMOLED.
- * MainActivity calls it, and so must any activity that can start without MainActivity ever running
- * (the Inspect card and image activities), because TagColors lives in the process, not in the activity.
- */
+/** Applies palette, appearance, typeface, and micrographics settings to [TagColors]. */
 fun TagColors.applySettings(context: Context, settings: TagSettings) {
-    // Material You used to be a switch laid over any palette. It is a palette of its own now.
+    // Migrate legacy Material You toggle and retired palette IDs.
     if (settings.materialYou) { settings.palette = "material"; settings.materialYou = false }
-    // Accent, typeface and base used to be one choice. A retired palette hands its typeface over, then folds into
-    // the closest accent that remains, so nobody's headings or colours change under them.
     if (settings.typeface.isEmpty()) settings.typeface = TypefacePacks.legacyFor(settings.palette)
     TagPalettes.migrate(settings.palette).let { if (it != settings.palette) settings.palette = it }
     usePalette(context, settings.palette)

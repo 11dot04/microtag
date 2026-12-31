@@ -208,23 +208,15 @@ object MicrotagReminder {
         promote: Boolean = true,
         /** Hide the text on the lock screen (a pin can hold a password or a code). */
         secret: Boolean = false,
-        /** Runs when the user swipes the notification away, never when it times out or the app cancels it. */
         deleteIntent: PendingIntent? = null,
-        /** Whether the card names the source app. Off where the icon already says it; kept for streaks, downloads and uploads. */
         showAppName: Boolean = true,
-        /** 0-100: draws the notification's own progress bar (Android 16 progress style). */
         progress: Int? = null,
-        /** The source notification's key. Lets the listener take the capsule down if the source vanishes while it was not looking. */
         sourceKey: String? = null,
-        /** Android 17 semantic colour for the card's text and progress bar. */
         tone: Int = Tone.NONE,
-        /** Android 17 MetricStyle values. Ignored below API 37. */
         metrics: List<MetricSpec> = emptyList(),
-        /** More than 1 draws the progress bar as this many equal segments, [progress] filling them from the left (a sequence's stages). */
+        /** Segment count for Android 16 ProgressStyle (>1 for sequence stages). */
         progressSegments: Int = 1,
-        /** A running stopwatch's start. Android then draws the time in the chip, in place of [pillText]. */
         chronometerSinceMillis: Long? = null,
-        /** With a countdown: the chip shows Android's own ticking clock instead of [pillText]. */
         chronometerInChip: Boolean = false
     ) {
         createNotificationChannel(context)
@@ -251,7 +243,6 @@ object MicrotagReminder {
                 // The shown value drops at the moment diffMillis falls to (minsLeft - 1) minutes.
                 val delayToNextMinute = diffMillis - (minsLeft - 1) * 60000L + 50L
                 val task = Runnable {
-                    // Everything is passed on, or the first minute's refresh would quietly drop the app name, tone and delete intent.
                     showCapsule(
                         context, pillText, title, content, notificationId,
                         timeoutSeconds, iconName, customIcon, detailPayload,
@@ -271,7 +262,6 @@ object MicrotagReminder {
         // 2. Build the Notification Intents
         val dismissIntent = Intent(context, CapsuleDismissReceiver::class.java).apply {
             putExtra("notification_id", notificationId)
-            // A capsule that stays (or a transfer that keeps updating) must not come back once dismissed.
             putExtra(CapsuleDismissReceiver.EXTRA_REMEMBER, timeoutSeconds == 0 || progress != null)
         }
         val dismissPendingIntent = PendingIntent.getBroadcast(
@@ -288,7 +278,6 @@ object MicrotagReminder {
                 ?: sourcePackage?.let { launchPendingIntent(context, it) }
 
         val finalIcon = customIcon ?: run {
-            // A named drawable wins; otherwise a dropped-in assets/icons/<name>.svg; otherwise the bolt.
             val named = iconName?.takeIf { it.isNotBlank() }?.let { context.resources.getIdentifier(it, "drawable", context.packageName) } ?: 0
             if (named != 0) Icon.createWithResource(context, named)
             else iconName?.takeIf { it.isNotBlank() }?.let { com.microtag.rules.SvgIcons.icon(context, it) }
@@ -305,10 +294,7 @@ object MicrotagReminder {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
 
-        // Once a pin has left the status bar it is an ordinary ongoing card: lime, so it still reads as TAG's. Android only paints
-        // the whole card for some kinds of notification, so on a phone that refuses this it is a lime accent and nothing more.
-        // While it is a Live Update, Android refuses a colourised card, but the accent is still allowed: the progress bar and the chip
-        // take it. That is the lime on the bar. (Some skins, HyperOS among them, draw their own bar and ignore it.)
+        // Brand accent for notification chrome and progress bar (some OEM skins override it).
         if (promote) builder.setColor(BRAND_COLOR) else builder.setColor(BRAND_COLOR).setColorized(true)
 
         // Let the expanded card run the live per-second ticking chronometer 
@@ -321,7 +307,6 @@ object MicrotagReminder {
 
         if (chronometerSinceMillis != null) builder.setWhen(chronometerSinceMillis).setShowWhen(true).setUsesChronometer(true)
 
-        // Name the app the capsule is about, unless the title already says it.
         if (showAppName && !sourcePackage.isNullOrBlank() && sourcePackage != context.packageName) {
             val label = appLabel(context, sourcePackage)
             if (label.isNotBlank() && !title.contains(label, ignoreCase = true)) builder.setSubText(label)
@@ -331,7 +316,6 @@ object MicrotagReminder {
         if (progress == null) LiveStyles.applyMetrics(builder, metrics)
         if (sourceKey != null) builder.extras.putString(EXTRA_SOURCE_KEY, sourceKey)
 
-        // Attach native actions (Pause, Next, Disconnect, etc.); destructive ones in red.
         actions.forEach { builder.addAction(tintIfDestructive(it)) }
         
         // Provide a fallback dismiss button if no actions were mapped
@@ -366,12 +350,7 @@ object MicrotagReminder {
         manager.notify(notificationId, builder.build())
     }
 
-    /**
-     * Sets the status-bar pill text. The platform setter takes a String (not a CharSequence), so the
-     * old reflection lookup with CharSequence.class failed silently and the system fell back to the
-     * notification title. The extra is written directly as well, so the pill text is set even if the
-     * setter can't be found.
-     */
+    /** Sets status-bar pill text via String reflection setter and direct extra fallback. */
     private fun applyShortCriticalText(builder: Notification.Builder, text: String) {
         builder.extras.putString(EXTRA_SHORT_CRITICAL_TEXT, text)
 
@@ -391,12 +370,11 @@ object MicrotagReminder {
         Log.d(TAG, "pill='$text' via ${if (applied) "setter+extra" else "extra only"}")
     }
 
-    /** TAG's lime, fixed: a notification cannot follow the in-app palette. */
     private val BRAND_COLOR: Int = 0xFFCCFF00.toInt()
 
     private val trackerCache = HashMap<Int, Icon>()
 
-    /** The whole TAG mark turned 90° clockwise, so its apex points the way the bar fills. One per ink colour. */
+    /** Cached TAG mark rotated 90° clockwise for progress tracking. */
     private fun trackerIcon(context: Context, tint: Int): Icon? = synchronized(trackerCache) {
         trackerCache[tint] ?: com.microtag.rules.SvgIcons.tagMark(context, 128, tint)?.let { mark ->
             val turned = android.graphics.Bitmap.createBitmap(mark, 0, 0, mark.width, mark.height, android.graphics.Matrix().apply { postRotate(90f) }, true)
@@ -404,7 +382,7 @@ object MicrotagReminder {
         }
     }
 
-    /** The Android 16 progress style, by reflection so it still builds on older SDKs; falls back to the classic bar. */
+    /** Applies Android 16 ProgressStyle via reflection, falling back to classic progress bar. */
     private fun applyProgress(context: Context, builder: Notification.Builder, percent: Int, tone: Int = Tone.NONE, segments: Int = 1) {
         val p = percent.coerceIn(0, 100)
         try {
@@ -413,7 +391,6 @@ object MicrotagReminder {
             val style = styleCls.getConstructor().newInstance()
             val n = segments.coerceIn(1, 8)
             val segList = List(n) { segCls.getConstructor(Int::class.javaPrimitiveType).newInstance(100) }
-            // The bar is the brand colour; a meaningful tone (danger, caution...) still takes over.
             if (tone == Tone.NONE || !LiveStyles.supported) {
                 runCatching {
                     segList.forEach { segCls.getMethod("setColor", Int::class.javaPrimitiveType).invoke(it, BRAND_COLOR) }
@@ -425,8 +402,6 @@ object MicrotagReminder {
             }
             styleCls.getMethod("setProgressSegments", java.util.List::class.java).invoke(style, segList)
             styleCls.getMethod("setProgress", Int::class.javaPrimitiveType).invoke(style, p * n)
-            // The TAG mark turned a quarter clockwise: its apex leads, so it reads as an arrowhead travelling along the bar.
-            // It sits on the notification background, so it is drawn dark in light mode and light in dark mode.
             val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
             trackerIcon(context, if (night) android.graphics.Color.WHITE else android.graphics.Color.BLACK)?.let { ic ->
                 runCatching { styleCls.getMethod("setProgressTrackerIcon", android.graphics.drawable.Icon::class.java).invoke(style, ic) }

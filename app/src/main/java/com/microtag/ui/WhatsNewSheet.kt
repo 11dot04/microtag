@@ -67,13 +67,12 @@ import com.microtag.update.WhatsNew
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The "what's new" text for the first launch after an update, or null when there is nothing to show. */
+/** Returns changelog sections to display after an update, or null if up to date. */
 fun whatsNewFor(context: Context, settings: TagSettings): List<WhatsNew.Section>? {
     val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull() ?: return null
     val current = info.versionName ?: return null
     val seen = settings.seenVersion
     if (seen == current) return null
-    // A fresh install has nothing to catch up on: remember the version and stay quiet.
     if (seen == null && info.firstInstallTime == info.lastUpdateTime) { settings.seenVersion = current; return null }
     val text = runCatching { context.assets.open("CHANGELOG.md").bufferedReader().use { it.readText() } }.getOrNull()
     val sections = text?.let { WhatsNew.between(WhatsNew.parse(it), seen, current) }.orEmpty()
@@ -81,17 +80,13 @@ fun whatsNewFor(context: Context, settings: TagSettings): List<WhatsNew.Section>
     return sections
 }
 
-/** The newest few sections, whatever was seen: for the debug build's preview button. */
+/** Returns the newest changelog sections for the debug preview. */
 fun previewSections(context: Context): List<WhatsNew.Section> {
     val text = runCatching { context.assets.open("CHANGELOG.md").bufferedReader().use { it.readText() } }.getOrNull() ?: return emptyList()
     return WhatsNew.parse(text).filter { it.items.isNotEmpty() }.take(3)
 }
 
-/**
- * What changed since the last version the person saw. The sheet's top corner (on the side of the hand that holds the
- * phone) is cut away, and two round buttons hang in the cut: the release page on GitHub, and a tick that closes it. The
- * title sits in the room the cut leaves beside them, and the list scrolls underneath.
- */
+/** Bottom sheet displaying changelog sections with corner-cutout action buttons. */
 @Composable
 fun WhatsNewSheet(settings: TagSettings, sections: List<WhatsNew.Section>, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -162,7 +157,7 @@ fun WhatsNewSheet(settings: TagSettings, sections: List<WhatsNew.Section>, onDis
                                         if (sections.size > 1) item(key = "h${sec.version}") {
                                             Text(if (sec.version == "next") "COMING NEXT" else "VERSION ${sec.version}", style = sans(11f, FontWeight.Bold, TagColors.Lime, 1.8f), modifier = Modifier.padding(top = if (i == 0) 0.dp else 10.dp))
                                         }
-                                        items(sec.items, key = { "${sec.version}/${it.title}/${it.body.hashCode()}" }) { it -> Entry(it) }
+                                        items(sec.items, key = { "${sec.version}/${it.kind}/${it.title}/${it.body.hashCode()}" }) { it -> Entry(it) }
                                     }
                                 }
                                 SheetFade(Modifier.align(Alignment.TopCenter), top = true)
@@ -170,7 +165,6 @@ fun WhatsNewSheet(settings: TagSettings, sections: List<WhatsNew.Section>, onDis
                             }
                         }
                     }
-                    // The two buttons live in the cut-away corner, outside the card; the outer one is flush with the card's edge.
                     Row(
                         Modifier.align(if (right) Alignment.TopEnd else Alignment.TopStart),
                         horizontalArrangement = Arrangement.spacedBy(pad)
@@ -189,12 +183,30 @@ fun WhatsNewSheet(settings: TagSettings, sections: List<WhatsNew.Section>, onDis
 
 @Composable
 private fun Entry(item: WhatsNew.Item) {
-    Column {
-        if (item.title.isNotEmpty()) Text(item.title, style = sans(15f, FontWeight.Bold, TagColors.White))
-        if (item.body.isNotEmpty()) Text(
-            item.body, style = sans(13f, FontWeight.Medium, TagColors.White.copy(alpha = 0.72f)).copy(lineHeight = 19.sp),
-            modifier = Modifier.padding(top = if (item.title.isEmpty()) 0.dp else 3.dp)
+    when (item.kind) {
+        WhatsNew.Kind.HEADING -> Text(
+            item.title.uppercase(),
+            style = sans(11f, FontWeight.Bold, TagColors.Outline, 1.8f),
+            modifier = Modifier.padding(top = 6.dp)
         )
+        WhatsNew.Kind.BULLET -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier.padding(top = 8.dp).size(4.dp).clip(CircleShape)
+                    .background(TagColors.White.copy(alpha = 0.5f))
+            )
+            Text(
+                item.body,
+                style = sans(13f, FontWeight.Medium, TagColors.White.copy(alpha = 0.72f)).copy(lineHeight = 19.sp),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        WhatsNew.Kind.ENTRY -> Column {
+            if (item.title.isNotEmpty()) Text(item.title, style = sans(15f, FontWeight.Bold, TagColors.White))
+            if (item.body.isNotEmpty()) Text(
+                item.body, style = sans(13f, FontWeight.Medium, TagColors.White.copy(alpha = 0.72f)).copy(lineHeight = 19.sp),
+                modifier = Modifier.padding(top = if (item.title.isEmpty()) 0.dp else 3.dp)
+            )
+        }
     }
 }
 
@@ -208,13 +220,7 @@ private fun RoundButton(size: Dp, filled: Boolean, onClick: () -> Unit, accent: 
     ) { content() }
 }
 
-/**
- * A rounded card with one top corner cut away around two round buttons that hang from its top edge. Drawn here for the
- * right-hand version, upside down: a flat floor runs in from the right edge under both buttons, curves round the near
- * one on an arc concentric with it ([gap] outside the button), and climbs away on a 60° slant, tangent to that arc, to
- * the top edge. The outer button is flush with the card's right edge. Every other corner is softened. [right] picks the
- * corner; the left one is the mirror image.
- */
+/** Rounded card with a top-corner cutout sized for two overhanging circular buttons. */
 private class CornerNotchShape(
     private val right: Boolean, private val radius: Dp, private val button: Dp, private val gap: Dp
 ) : Shape {
@@ -224,19 +230,18 @@ private class CornerNotchShape(
         val r = with(density) { radius.toPx() }
         val d = with(density) { button.toPx() }
         val g = with(density) { gap.toPx() }
-        val arcR = d / 2f + g                      // concentric with the near button
-        val cx = w - d - g - d / 2f                // centre of the near button; the far one sits at its right, flush with the edge
-        val cy = h - d / 2f                        // built with the buttons standing on the bottom; flipped at the end
+        val arcR = d / 2f + g
+        val cx = w - d - g - d / 2f
+        val cy = h - d / 2f // built upside down; flipped below
         val roofY = cy - arcR
-        val tx = cx - arcR * kotlin.math.cos(Math.toRadians(30.0)).toFloat()   // where the slant leaves the arc, at 210°
+        val tx = cx - arcR * kotlin.math.cos(Math.toRadians(30.0)).toFloat()
         val ty = cy - arcR * 0.5f
-        val ax = tx - (h - ty) / kotlin.math.sqrt(3f)                          // where the slant (60° from flat) meets the edge
-        val ri = r                                    // the corner under the tick, like the other outer corners
-        val ka = with(density) { 20.dp.toPx() }       // where the slant meets the top edge
-        val rt = r                                    // the free top corner
+        val ax = tx - (h - ty) / kotlin.math.sqrt(3f)
+        val ri = r
+        val ka = with(density) { 20.dp.toPx() }
+        val rt = r
 
         val path = Path()
-        // Rounds the corner at (px, py) between the points before and after it.
         fun corner(px: Float, py: Float, bx: Float, by: Float, nx: Float, ny: Float, rad: Float, first: Boolean) {
             val l1 = kotlin.math.hypot(bx - px, by - py)
             val l2 = kotlin.math.hypot(nx - px, ny - py)
@@ -250,12 +255,11 @@ private class CornerNotchShape(
         corner(w, 0f, 0f, 0f, w, roofY, r, first = false)
         corner(w, roofY, w, 0f, cx, roofY, ri, first = false)
         path.lineTo(cx, roofY)
-        // Round the near button, from its top round to the up-left point (anticlockwise on screen).
         path.arcTo(androidx.compose.ui.geometry.Rect(cx - arcR, cy - arcR, cx + arcR, cy + arcR), 270f, -60f, false)
         corner(ax, h, tx, ty, 0f, h, ka, first = false)
         corner(0f, h, ax, h, 0f, 0f, rt, first = false)
         path.close()
-        // Turn it over (the cut hangs from the top) and, for the left hand, mirror it.
+        // Flip vertically and mirror when placed on the left.
         path.transform(Matrix().apply { translate(if (right) 0f else w, h); scale(if (right) 1f else -1f, -1f) })
         return Outline.Generic(path)
     }

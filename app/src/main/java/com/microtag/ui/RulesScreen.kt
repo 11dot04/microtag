@@ -67,7 +67,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** A notification to start a rule from, handed over by the Logs screen: the app and the raw title and text. */
+/** Seed notification passed from Logs to start a rule or exclusion. */
 class RulePrefill(val pkg: String, val label: String, val title: String, val text: String, val ruleId: String? = null)
 
 private sealed interface RulesPage {
@@ -81,7 +81,7 @@ private sealed interface RulesPage {
 
 private data class PickApp(val pkg: String, val label: String)
 
-/** Rules you write yourself: choose an app, point at what you want from one of its notifications, and it becomes a chip. */
+/** User-defined rules flow: list, app picker, rule builder, and sequence builder. */
 @Composable
 fun RulesScreen(onBack: () -> Unit, onOpenAi: () -> Unit, prefill: RulePrefill? = null) {
     val context = LocalContext.current
@@ -120,7 +120,7 @@ fun RulesScreen(onBack: () -> Unit, onOpenAi: () -> Unit, prefill: RulePrefill? 
     }
 }
 
-// ------------------------------------------------------------------ home
+// ---- home
 
 @Composable
 private fun RulesHomePage(onBack: () -> Unit, onOpenAi: () -> Unit, onNew: () -> Unit, onNewSequence: () -> Unit, onNewOngoing: () -> Unit, onEdit: (UserRule) -> Unit) {
@@ -166,7 +166,7 @@ private fun RulesHomePage(onBack: () -> Unit, onOpenAi: () -> Unit, onNew: () ->
     }
 }
 
-// ------------------------------------------------------------------ app picker
+// ---- app picker
 
 @Composable
 private fun RuleAppPicker(onBack: () -> Unit, onPick: (PickApp) -> Unit) {
@@ -239,7 +239,7 @@ private fun RuleAppGlyph(pkg: String, size: Int, colour: Boolean = false) {
     }
 }
 
-// ------------------------------------------------------------------ builder
+// ---- builder
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -380,8 +380,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
             ChipPreview(pkg, iconMode, previewText, materialName, materialBusy)
         },
         action = {
-            // Save and Delete float beside Back, so they are in reach however far the page has scrolled.
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (existing != null) {
                     FloatingButton(
                         filled = deleteArmed, accent = if (deleteArmed) TagColors.Signal else TagColors.Lime,
@@ -403,7 +402,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
             Column { ScreenTitleSmall(label); Text(if (ongoing) "ongoing · $pkg" else pkg, style = FormMono) }
         }
 
-        // ---- 01 the notification to work from
+        // ---- 01 sample
         StepHeader("01", "Sample", if (seen.isEmpty()) "none logged" else "${seen.size} logged")
         if (sample == null) {
             FormCaption(if (ongoing) "No ongoing notification from this app is in the log. Start the thing (a timer, a download, a ride), then come back, or type one below." else if (com.microtag.core.MicrotagLog.enabled) "Nothing from this app is in the log yet. Let it send one, then come back, or type one below." else "Logging is off, so nothing is kept. Turn it on in Logs, or type a sample below.")
@@ -439,7 +438,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
             FormField(manualText, { manualText = it }, "…and its text", singleLine = false, minHeight = 72)
         }
 
-        // ---- 02 say what you want
+        // ---- 02 rule
         if (sample != null) {
             StepHeader("02", "Describe it", if (smart.isNotEmpty()) "pick, ask or tap" else if (aiReady) "ask, then refine" else "tap the words")
             if (smart.isNotEmpty()) {
@@ -545,7 +544,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
             }
         }
 
-        // ---- 04 how it looks
+        // ---- 04 appearance
         StepHeader(if (ruleOk && samples.isNotEmpty()) "04" else "03", "Look", "name, icon, length")
         FormField(name, { name = it }, "A name (optional)")
         FormLabel("Icon")
@@ -589,7 +588,7 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
             FormWrap { listOf(10, 15, 30, 60, 0).forEach { s -> FormChoice(if (s == 0) "Until gone" else "$s s", timeout == s, { timeout = s }) } }
         }
 
-        // ---- the rest: how the match is made, and sharing
+        // ---- advanced
         FormGap(4)
         Collapsible("Advanced", tweakOpen, { tweakOpen = !tweakOpen }) {
             FormLabel("Pattern")
@@ -700,8 +699,7 @@ private fun ChipPreview(pkg: String, iconMode: UserRule.IconMode, text: String?,
 /** A section that opens and closes. */
 @Composable
 private fun Collapsible(title: String, open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
-    // A container: the plate is the section. Tapping its title opens it around its fields, which step down to black wells,
-    // so what belongs to the section is plainly inside it. (The reveal's own size animation; measuring the content ahead of time would crash.)
+    // Uses the inner reveal's size animation; pre-measuring content causes a crash.
     val view = LocalView.current
     Column(
         Modifier
@@ -745,43 +743,60 @@ private fun ScreenTitleSmall(text: String) {
     Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 28.sp, color = TagColors.White))
 }
 
-/** A small caps note: states a fact about what is next to it, nothing decorative. */
+/** Small uppercase label for metadata next to a control. */
 @Composable
-private fun QuietTag(text: String, color: androidx.compose.ui.graphics.Color = TagColors.Dim) {
-    Text(text.uppercase(), style = TextStyle(fontFamily = TagFonts.data, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 1.2.sp, color = color))
+private fun QuietTag(text: String, color: Color = TagColors.Dim, modifier: Modifier = Modifier) {
+    Text(text.uppercase(), modifier = modifier, style = TextStyle(fontFamily = TagFonts.data, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 1.2.sp, color = color))
 }
 
+// ---- sequence builder
 
-// ------------------------------------------------------------------ sequence builder
-
-/** [auto] while the pattern is still TAG's own guess; [picks] are the words tapped on the sample. */
+/** [auto] is true while the pattern is still auto-generated; [picks] are tapped sample words. */
 private data class StageDraft(
     val label: String, val regex: String, val icon: String = "", val sample: AiRuleHelper.Sample? = null,
     val auto: Boolean = false, val picks: List<String> = emptyList()
 )
 
-/** A small tappable word in the accent, for actions that sit inside a card. */
 @Composable
-private fun TextAction(text: String, color: androidx.compose.ui.graphics.Color = TagColors.AccentText, onClick: () -> Unit) {
+private fun TextAction(text: String, color: Color = TagColors.AccentText, onClick: () -> Unit) {
     Text(
         text, Modifier.clickable(onClick = onClick).padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
         style = TextStyle(fontFamily = TagFonts.data, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.2.sp, color = color)
     )
 }
 
-/** The icon of one stage: a Material icon by name, downloaded when chosen. Blank means the sequence's own icon. */
+/** Per-stage Material icon selector; blank inherits the sequence icon. */
 @Composable
 private fun StageIconField(label: String, pkg: String, sample: AiRuleHelper.Sample?, current: String, onSet: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    // Folded away until wanted: most stages keep the sequence's icon, and the picker is a lot to show on every tile.
     var open by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        QuietTag("icon")
-        FormGapW(8)
-        Text(current.replace('_', ' ').ifBlank { "the sequence's" }, style = FormMono, maxLines = 1, modifier = Modifier.weight(1f))
+    val isDefault = current.isBlank()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            QuietTag("icon", modifier = Modifier.alignByBaseline())
+            FormGapW(8)
+            Text(
+                current.replace('_', ' ').ifBlank { "the sequence's" },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(
+                    fontFamily = Montserrat,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    color = if (isDefault) TagColors.Outline else TagColors.White
+                ),
+                modifier = Modifier
+                    .alignByBaseline()
+                    .clip(CircleShape)
+                    .background(if (LocalFormWell.current) TagColors.Black else TagColors.Surface)
+                    .border(1.dp, TagColors.Outline.copy(alpha = 0.28f), CircleShape)
+                    .clickable { open = !open }
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
         if (current.isNotBlank()) TextAction("RESET") { onSet(""); status = null }
         TextAction(if (open) "DONE" else "CHANGE") { open = !open }
     }
@@ -868,11 +883,7 @@ private fun StepDot(number: Int?) {
     }
 }
 
-/**
- * A sequence rule, in two pages. First: tap an app's logged notifications in the order they arrive. Second: the steps
- * as one short line each, opening to change what a step is called, looks for or shows. The preview above shows where the
- * logged notifications would have taken the chip.
- */
+/** Two-page sequence rule builder: select ordered samples, then configure stages. */
 @Composable
 private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?, onDone: () -> Unit) {
     val context = LocalContext.current
@@ -897,7 +908,6 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
     BackHandler(onBack = back)
 
     fun next() {
-        // Guesses are made together, so that words two steps share are not what either looks for.
         val sampled = stages.indices.filter { stages[it].auto && stages[it].sample != null }
         val guesses = Sequence.phrases(sampled.map { stages[it].sample!!.let { s -> s.title to s.text } })
         sampled.forEachIndexed { k, i -> stages[i] = stages[i].copy(regex = guesses[k]) }
@@ -964,7 +974,7 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
 
     val problem = remember(stages.toList(), name) { if (stages.isEmpty()) null else book.validate(draft()) }
 
-    // The replay: the logged notifications, oldest first, through the steps. The last move is what the chip would show.
+    // Replay logged notifications oldest-first to preview final stage.
     val rx = stages.map { SafeRegex.compile(it.regex, true).getOrNull() }
     var run = Sequence.State.NONE
     var clock = 0L
@@ -1061,7 +1071,6 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
         note?.let { FormNotice(it) }
 
         if (lines.isNotEmpty() && stages.isNotEmpty()) Collapsible("Test run", testOpen, { testOpen = !testOpen }) {
-            // Only the notifications that move the sequence; the rest are counted, not listed.
             moves.forEach { (res, src) ->
                 Column(Modifier.padding(horizontal = 10.dp)) {
                     Text(res, maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono.copy(color = TagColors.White))
