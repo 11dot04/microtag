@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -68,6 +67,8 @@ fun StreaksScreen(onBack: () -> Unit) {
     val clock = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
     fun dur(ms: Long): String = "${ms / 60_000}:${((ms % 60_000) / 1000).toString().padStart(2, '0')}"
     var editing by remember { mutableStateOf<String?>(null) }
+    var counting by remember { mutableStateOf<String?>(null) }
+    var typed by remember { mutableStateOf("") }
 
     SubScreenLazy(onBack, spacing = 10.dp) {
         item { FormGap(12); FormTitle("Streaks") }
@@ -139,7 +140,11 @@ fun StreaksScreen(onBack: () -> Unit) {
 
                     // Three numbers. The middle one is the setting: tap it to change it.
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(TagColors.Black).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(TagColors.Black)
+                                .clickable { counting = if (counting == app.pkg) null else app.pkg; typed = r.streak?.toString().orEmpty() }
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
                             Text("STREAK", style = mono)
                             Text(r.streak?.let { "$it d" } ?: "–", maxLines = 1, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 22.sp, color = TagColors.White))
                         }
@@ -155,6 +160,20 @@ fun StreaksScreen(onBack: () -> Unit) {
                                 Text("BASED ON", style = mono, maxLines = 1)
                                 Text("${r.samples} d", maxLines = 1, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Black, fontSize = 22.sp, color = TagColors.White))
                             }
+                        }
+                    }
+
+                    // The number, typed in by hand. TAG adds to it, and the app's next notice has the last word.
+                    if (counting == app.pkg) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.runtime.CompositionLocalProvider(LocalFormWell provides true) {
+                                FormField(typed, { v -> typed = v.filter { it.isDigit() }.take(5) }, "Days so far", Modifier.weight(1f), number = true)
+                            }
+                            FormIconButton(com.microtag.R.drawable.ic_check, "Save", {
+                                typed.toIntOrNull()?.let { StreakStore.setStreak(context, app.pkg, it) }
+                                counting = null
+                                tick++
+                            })
                         }
                     }
 
@@ -223,7 +242,7 @@ fun StreaksScreen(onBack: () -> Unit) {
                         if (notes.isNotEmpty()) Text(notes.joinToString(" "), style = body)
                     }
                     // Counted already? Say so here, and TAG learns from it.
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!r.done) FormIconButton(R.drawable.ic_done_today, "Done today", { StreakStore.markDone(context, app.pkg); tick++ }, Modifier.fillMaxHeight())
                         if (access) FormButton("Unlearn", { StreakStore.forget(context, app.pkg); tick++ }, Modifier.weight(1f).fillMaxHeight(), filled = false)
                         FormButton("Unwatch", { save(picked - app.pkg) }, Modifier.weight(1f).fillMaxHeight(), filled = false)

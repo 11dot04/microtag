@@ -630,20 +630,6 @@ private fun RuleBuilderPage(pkg: String, label: String, existing: UserRule?, pre
 private fun sampleWords(sample: AiRuleHelper.Sample): List<String> =
     "${sample.title} ${sample.text}".trim().split(Regex("""\s+""")).map { it.trim(',', '.', ';', ':', '!', '?', '(', ')', '"', '\'') }.filter { it.isNotEmpty() }.distinct().take(60)
 
-/** Words of a logged notification to tap: each tap changes [onPicked] at once, so there is no button to press. */
-@Composable
-private fun LiveWords(sample: AiRuleHelper.Sample, picks: androidx.compose.runtime.snapshots.SnapshotStateList<String>, onPicked: (List<String>, List<String>) -> Unit) {
-    val words = remember(sample) { sampleWords(sample) }
-    FormWrap {
-        words.forEach { w ->
-            FormChoice(w, w in picks, {
-                if (w in picks) picks.remove(w) else if (picks.size < 5) picks.add(w)
-                onPicked(words, picks.toList())
-            })
-        }
-    }
-}
-
 /** Tap up to three words from the sample to build a rule without the AI. */
 @Composable
 private fun TapWords(sample: AiRuleHelper.Sample, picks: androidx.compose.runtime.snapshots.SnapshotStateList<String>, button: String = "Build rule", onBuild: (RuleSuggester.Suggestion?) -> Unit) {
@@ -768,7 +754,11 @@ private fun QuietTag(text: String, color: androidx.compose.ui.graphics.Color = T
 
 // ------------------------------------------------------------------ sequence builder
 
-private data class StageDraft(val label: String, val regex: String, val icon: String = "", val sample: AiRuleHelper.Sample? = null)
+/** [auto] while the pattern is still TAG's own guess; [picks] are the words tapped on the sample. */
+private data class StageDraft(
+    val label: String, val regex: String, val icon: String = "", val sample: AiRuleHelper.Sample? = null,
+    val auto: Boolean = false, val picks: List<String> = emptyList()
+)
 
 /** A small tappable word in the accent, for actions that sit inside a card. */
 @Composable
@@ -789,7 +779,7 @@ private fun StageIconField(label: String, pkg: String, sample: AiRuleHelper.Samp
     // Folded away until wanted: most stages keep the sequence's icon, and the picker is a lot to show on every tile.
     var open by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        FormLabel("Icon")
+        QuietTag("icon")
         FormGapW(8)
         Text(current.replace('_', ' ').ifBlank { "the sequence's" }, style = FormMono, maxLines = 1, modifier = Modifier.weight(1f))
         if (current.isNotBlank()) TextAction("RESET") { onSet(""); status = null }
@@ -844,23 +834,76 @@ private fun SeqPreview(pkg: String, stage: String?, filled: Int, total: Int) {
     }
 }
 
+/** The words of a sample as they read, each one tappable: the picked ones are what the step looks for. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SentenceWords(sample: AiRuleHelper.Sample, picks: List<String>, onPicked: (List<String>, List<String>) -> Unit) {
+    val words = remember(sample) { sampleWords(sample) }
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(TagColors.Black).padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        words.forEach { w ->
+            val on = w in picks
+            Text(
+                w,
+                Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) TagColors.Lime else TagColors.Black)
+                    .clickable { onPicked(words, if (on) picks - w else if (picks.size < 5) picks + w else picks) }
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = if (on) TagColors.OnLime else TagColors.White)
+            )
+        }
+    }
+}
+
+/** A step's number in a circle; hollow and empty until it has one. */
+@Composable
+private fun StepDot(number: Int?) {
+    Box(
+        Modifier.size(30.dp).clip(CircleShape).background(if (number != null) TagColors.Lime else androidx.compose.ui.graphics.Color.Transparent)
+            .border(2.dp, if (number != null) TagColors.Lime else TagColors.Outline, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (number != null) Text("$number", style = TextStyle(fontFamily = TagFonts.mono, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TagColors.OnLime))
+    }
+}
+
 /**
- * A sequence rule: tap an app's logged notifications in the order they arrived, name each stage, pick its words and icon,
- * and the chip becomes one progress bar that only moves forward. The preview above shows where the logged notifications
- * would have taken it.
+ * A sequence rule, in two pages. First: tap an app's logged notifications in the order they arrive. Second: the steps
+ * as one short line each, opening to change what a step is called, looks for or shows. The preview above shows where the
+ * logged notifications would have taken the chip.
  */
 @Composable
 private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?, onDone: () -> Unit) {
     val context = LocalContext.current
     val book = remember { UserRules.book(context) }
-    val logged = remember { NotificationSamples.history(pkg, 20) }
+    val logged = remember { NotificationSamples.history(pkg, 20).reversed() } // oldest first, the order things happened
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var iconMode by remember { mutableStateOf(existing?.iconMode?.takeIf { it != UserRule.IconMode.NONE } ?: UserRule.IconMode.APP) }
     val stages = remember { mutableStateListOf<StageDraft>().also { l -> existing?.stages?.forEach { l.add(StageDraft(it.label, it.regex, it.icon)) } } }
+    var picking by remember { mutableStateOf(existing == null && logged.isNotEmpty()) }
+    var open by remember { mutableStateOf<Int?>(null) }
+    var pattern by remember { mutableStateOf(false) }
+    var testOpen by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var deleteArmed by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Int?>(null) }
-    BackHandler(onBack = onDone)
+    val back: () -> Unit = {
+        when {
+            picking && existing != null -> picking = false
+            !picking && existing == null && logged.isNotEmpty() -> picking = true
+            else -> onDone()
+        }
+    }
+    BackHandler(onBack = back)
+
+    fun next() {
+        // Guesses are made together, so that words two steps share are not what either looks for.
+        val sampled = stages.indices.filter { stages[it].auto && stages[it].sample != null }
+        val guesses = Sequence.phrases(sampled.map { stages[it].sample!!.let { s -> s.title to s.text } })
+        sampled.forEachIndexed { k, i -> stages[i] = stages[i].copy(regex = guesses[k]) }
+        open = stages.indexOfFirst { it.regex.isBlank() }.takeIf { it >= 0 }
+        picking = false
+    }
 
     fun draft(): UserRule {
         val st = stages.map { SeqStage(it.label.trim(), it.regex.trim(), it.icon) }
@@ -872,14 +915,61 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
             createdAt = existing?.createdAt ?: System.currentTimeMillis(), stages = st
         )
     }
+
+    @Composable
+    fun Title() {
+        FormGap(12)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RuleAppGlyph(pkg, 44)
+            FormGapW(12)
+            Column { ScreenTitleSmall(label); Text("sequence", style = FormMono) }
+        }
+    }
+    val bold = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.White)
+    val small = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = TagColors.Outline)
+
+    if (picking) {
+        SubScreen(
+            back, spacing = 8.dp,
+            action = {
+                FloatingButton(
+                    filled = true, modifier = Modifier.alpha(if (stages.size >= Sequence.MIN_STAGES) 1f else 0.4f),
+                    onClick = { if (stages.size >= Sequence.MIN_STAGES) next() }
+                ) { tint -> TagIcon(R.drawable.ic_arrow_forward, tint, size = 26.dp) }
+            }
+        ) {
+            Title()
+            FormCaption("Tap each step, first one first.")
+            logged.forEach { smp ->
+                val at = stages.indexOfFirst { it.sample?.title == smp.title && it.sample.text == smp.text }
+                FormPlate(onClick = {
+                    if (at >= 0) stages.removeAt(at)
+                    else if (stages.size < Sequence.MAX_STAGES) stages.add(
+                        StageDraft(Sequence.labelOf(smp.title, smp.text), Sequence.phrase(smp.title, smp.text), "", AiRuleHelper.Sample(smp.title, smp.text, smp.shape), auto = true)
+                    )
+                }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StepDot(if (at >= 0) at + 1 else null)
+                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                            Text(smp.title.ifBlank { "(no title)" }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = bold)
+                            if (smp.text.isNotBlank()) Text(smp.text, maxLines = 2, overflow = TextOverflow.Ellipsis, style = small)
+                        }
+                    }
+                }
+            }
+            FormButton("Add a step by hand", { if (stages.size < Sequence.MAX_STAGES) { stages.add(StageDraft("", "")); next() } }, filled = false)
+        }
+        return
+    }
+
     val problem = remember(stages.toList(), name) { if (stages.isEmpty()) null else book.validate(draft()) }
 
-    // The replay: the logged notifications, oldest first, through the stages. The last move is what the chip would show.
+    // The replay: the logged notifications, oldest first, through the steps. The last move is what the chip would show.
     val rx = stages.map { SafeRegex.compile(it.regex, true).getOrNull() }
     var run = Sequence.State.NONE
     var clock = 0L
     var last: Sequence.Update? = null
-    val lines = logged.reversed().map { s ->
+    val lines = logged.map { s ->
         clock += 60_000L
         val body = "${s.title} ${s.text}".trim()
         val r = Sequence.advance(stages.size, run, clock, { k -> rx[k]?.let { SafeRegex.find(it, body) is SafeRegex.Outcome.Found } == true }, body)
@@ -889,10 +979,10 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
     val moves = lines.filter { it.first != "—" }
 
     SubScreen(
-        onDone, spacing = 10.dp,
+        back, spacing = 10.dp,
         header = {
             SeqPreview(
-                pkg, last?.let { stages[it.stage].label.ifBlank { null } } ?: stages.firstOrNull()?.label?.ifBlank { null },
+                pkg, last?.let { stages.getOrNull(it.stage)?.label?.ifBlank { null } } ?: stages.firstOrNull()?.label?.ifBlank { null },
                 last?.filled ?: if (stages.isEmpty()) 0 else 1, stages.size
             )
         },
@@ -913,97 +1003,78 @@ private fun SequenceBuilderPage(pkg: String, label: String, existing: UserRule?,
             }
         }
     ) {
-        FormGap(12)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RuleAppGlyph(pkg, 44)
-            FormGapW(12)
-            Column { ScreenTitleSmall(label); Text("sequence", style = FormMono) }
-        }
-
-        StepHeader("01", "Stages", if (stages.isEmpty()) "in order" else "${stages.size} of ${Sequence.MAX_STAGES}")
-        if (logged.isEmpty()) {
-            FormCaption(if (com.microtag.core.MicrotagLog.enabled) "Nothing from this app is in the log yet. Place an order, then come back, or add stages by hand." else "Logging is off, so there is nothing to pick from. Turn it on in Logs, or add stages by hand.")
-        } else {
-            FormCaption("From the log, newest first. Tap each one that marks a step, oldest step first.")
-            logged.forEach { s ->
-                FormPlate(onClick = {
-                    if (stages.size < Sequence.MAX_STAGES) stages.add(
-                        StageDraft(Sequence.labelOf(s.title, s.text), Sequence.phrase(s.title, s.text), "", AiRuleHelper.Sample(s.title, s.text, s.shape))
-                    )
-                }) {
-                    Column {
-                        Text(s.title.ifBlank { "(no title)" }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TagColors.White))
-                        Text(s.text, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeightStyle = TagLines, lineHeight = 18.sp, color = TagColors.Outline))
-                    }
-                }
-            }
-        }
-        FormButton("Add a stage by hand", { if (stages.size < Sequence.MAX_STAGES) stages.add(StageDraft("", "")) }, filled = false)
-
-        if (stages.isNotEmpty()) {
-            StepHeader("02", "Name them", "name, words, icon")
-            stages.forEachIndexed { i, st ->
-                FormPlate {
-                    // Inside a plate the fields step down to black wells, so they read as fields.
-                    androidx.compose.runtime.CompositionLocalProvider(LocalFormWell provides true) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                QuietTag("stage ${i + 1}")
-                                Spacer(Modifier.weight(1f))
-                                if (i > 0) TextAction("UP") { val t = stages.removeAt(i); stages.add(i - 1, t) }
-                                TextAction("REMOVE", TagColors.Signal) { stages.removeAt(i); editing = null }
-                            }
-                            FormField(st.label, { stages[i] = st.copy(label = it) }, "Name on the chip")
-                            if (st.sample != null) {
-                                // From a logged notification: tap the words that tell this stage; the pattern is built for you.
-                                val picks = remember(st.sample) { mutableStateListOf<String>() }
-                                LiveWords(st.sample, picks) { words, now ->
-                                    val rx = Sequence.pattern(words, now)
-                                    stages[i] = st.copy(regex = rx, label = st.label.ifBlank { now.joinToString(" ").take(22) })
-                                }
-                                FormCaption("Looks for: ${Sequence.friendly(st.regex).ifBlank { "nothing yet, tap words" }}", color = TagColors.Dim)
-                                TextAction(if (editing == i) "HIDE PATTERN" else "EDIT PATTERN") { editing = if (editing == i) null else i }
-                                if (editing == i) FormField(st.regex, { stages[i] = st.copy(regex = it) }, "Words to look for", mono = true)
-                            } else {
-                                FormField(st.regex, { stages[i] = st.copy(regex = it) }, "Words to look for", mono = true)
-                            }
-                            StageIconField(st.label.ifBlank { label }, pkg, st.sample, st.icon) { stages[i] = stages[i].copy(icon = it) }
-                        }
-                    }
-                }
-            }
-
-            StepHeader("03", "Replay", "dry run")
-            if (lines.isEmpty()) FormCaption("Nothing logged to replay.") else FormPlate {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Only the notifications that move the sequence; the rest are counted, not listed.
-                    moves.forEach { (res, src) ->
-                        Column {
-                            Text(src.take(60), maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Image(
-                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_arrow_forward), contentDescription = null,
-                                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(TagColors.Lime), modifier = Modifier.size(16.dp)
-                                )
-                                FormGapW(6)
-                                Text(res, maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono.copy(color = TagColors.White))
-                            }
-                        }
-                    }
-                    if (moves.isEmpty()) Text("None of the logged notifications moves this sequence yet.", style = FormMono)
-                    else if (lines.size > moves.size) Text("${lines.size - moves.size} others did not match.", style = FormMono)
-                }
-            }
-        }
-
-        StepHeader(if (stages.isNotEmpty()) "04" else "02", "Look", "name and icon")
+        Title()
         FormField(name, { name = it }, "A name, like “Food order”")
-        FormLabel("Icon when a stage has none of its own")
-        val icons = listOf(UserRule.IconMode.APP, UserRule.IconMode.BUILTIN)
-        TagSegments(listOf("App’s icon", "TAG’s bolt"), icons.indexOf(iconMode).coerceAtLeast(0), { iconMode = icons[it] })
+        FormGap(4)
+
+        // The steps, joined by a line. One is open at a time.
+        Column {
+            stages.forEachIndexed { i, st ->
+                if (i > 0) Box(Modifier.padding(start = 32.dp).width(2.dp).height(10.dp).background(TagColors.Lime))
+                val isOpen = open == i
+                FormPlate {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { open = if (isOpen) null else i; pattern = false },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            StepDot(i + 1)
+                            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                                Text(st.label.ifBlank { "Step ${i + 1}" }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = bold)
+                                Text(
+                                    Sequence.friendly(st.regex).ifBlank { "Looks for nothing yet" }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = small.copy(color = if (st.regex.isBlank()) TagColors.Signal else TagColors.Outline)
+                                )
+                            }
+                            TagIcon(R.drawable.ic_chevron_right, TagColors.Lime, Modifier.rotate(if (isOpen) 90f else 0f), 20.dp)
+                        }
+                        Reveal(isOpen) {
+                            androidx.compose.runtime.CompositionLocalProvider(LocalFormWell provides true) {
+                                FormField(st.label, { stages[i] = st.copy(label = it) }, "Name on the chip")
+                                if (st.sample != null) {
+                                    SentenceWords(st.sample, st.picks) { words, now ->
+                                        val made = Sequence.pattern(words, now)
+                                        stages[i] = st.copy(picks = now, regex = made, auto = false, label = st.label.ifBlank { now.joinToString(" ").take(22) })
+                                    }
+                                }
+                                if (st.sample == null || pattern) FormField(st.regex, { stages[i] = st.copy(regex = it, auto = false) }, "Words to look for", mono = true)
+                                StageIconField(st.label.ifBlank { label }, pkg, st.sample, st.icon) { stages[i] = stages[i].copy(icon = it) }
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                if (st.sample != null) TextAction(if (pattern) "HIDE PATTERN" else "PATTERN") { pattern = !pattern }
+                                Spacer(Modifier.weight(1f))
+                                if (i > 0) TextAction("UP") { val t = stages.removeAt(i); stages.add(i - 1, t); open = i - 1 }
+                                if (i < stages.lastIndex) TextAction("DOWN") { val t = stages.removeAt(i); stages.add(i + 1, t); open = i + 1 }
+                                TextAction("REMOVE", TagColors.Signal) { open = null; stages.removeAt(i) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        FormButton(if (logged.isEmpty()) "Add a step" else "Add steps", {
+            if (logged.isNotEmpty()) picking = true
+            else if (stages.size < Sequence.MAX_STAGES) { stages.add(StageDraft("", "")); open = stages.lastIndex }
+        }, filled = false)
 
         problem?.let { FormNotice(it) }
         note?.let { FormNotice(it) }
+
+        if (lines.isNotEmpty() && stages.isNotEmpty()) Collapsible("Test run", testOpen, { testOpen = !testOpen }) {
+            // Only the notifications that move the sequence; the rest are counted, not listed.
+            moves.forEach { (res, src) ->
+                Column(Modifier.padding(horizontal = 10.dp)) {
+                    Text(res, maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono.copy(color = TagColors.White))
+                    Text(src.take(60), maxLines = 1, overflow = TextOverflow.Ellipsis, style = FormMono)
+                }
+            }
+            if (moves.isEmpty()) FormCaption("Nothing logged moves it yet.")
+            else if (lines.size > moves.size) Text("${lines.size - moves.size} others did not match.", Modifier.padding(horizontal = 10.dp), style = FormMono)
+        }
+
+        FormLabel("Icon")
+        val icons = listOf(UserRule.IconMode.APP, UserRule.IconMode.BUILTIN)
+        TagSegments(listOf("App’s icon", "TAG’s bolt"), icons.indexOf(iconMode).coerceAtLeast(0), { iconMode = icons[it] })
         if (deleteArmed) FormCaption("Tap the bin again to delete this sequence.", color = TagColors.Dim)
         FormGap(24)
     }

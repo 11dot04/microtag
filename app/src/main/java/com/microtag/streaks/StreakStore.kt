@@ -68,8 +68,14 @@ object StreakStore {
      * Today's streak looks done for [pkg]: the app counted it, or (with Usage Access) a long enough session ran since the
      * last reminder. Without access this is only what the app said, so it is never used to claim "not done" on its own.
      */
-    fun doneToday(context: Context, pkg: String, now: Long = System.currentTimeMillis()): Boolean =
-        book(context).countedToday(pkg, now, zone(now)) || done(context).doneToday(pkg, recentSessions(context, pkg, now), now)
+    fun doneToday(context: Context, pkg: String, now: Long = System.currentTimeMillis()): Boolean {
+        val used = done(context).doneToday(pkg, recentSessions(context, pkg, now), now)
+        if (used) book(context).bump(pkg, now, zone(now))
+        return used || book(context).countedToday(pkg, now, zone(now))
+    }
+
+    fun setStreak(context: Context, pkg: String, count: Int, now: Long = System.currentTimeMillis()) =
+        book(context).set(pkg, count, doneToday(context, pkg, now), now, zone(now))
 
     /**
      * An app took its own at-risk reminder down (the system says the app cancelled it, not the person). That is the app
@@ -92,8 +98,10 @@ object StreakStore {
     fun alive(context: Context, pkg: String, now: Long = System.currentTimeMillis()): Boolean = book(context).alive(pkg, now, zone(now))
 
     /** "Done" tapped on TAG's own reminder. */
-    fun markDone(context: Context, pkg: String, now: Long = System.currentTimeMillis()) =
+    fun markDone(context: Context, pkg: String, now: Long = System.currentTimeMillis()) {
         done(context).onUserSaysDone(pkg, recentSessions(context, pkg, now), now)
+        book(context).bump(pkg, now, zone(now))
+    }
 
     /** Everything the status page shows for one app. */
     class Report(
@@ -107,11 +115,12 @@ object StreakStore {
         val sessions = recentSessions(context, pkg, now)
         val offset = zone(now)
         val day = StreakDays.dayOf(now, offset)
+        val isDone = doneToday(context, pkg, now) // first: it may add today to the streak
         val peek = peek(context, pkg)
         return Report(
             streak = peek?.first, best = peek?.second,
             countedByApp = book(context).countedToday(pkg, now, offset), alive = alive(context, pkg, now),
-            done = doneToday(context, pkg, now), confirmed = d.confirmedToday(pkg, now),
+            done = isDone, confirmed = d.confirmedToday(pkg, now),
             thresholdMs = d.threshold(pkg), autoMs = d.auto(pkg), manualMs = d.manual(pkg), samples = d.learnedSamples(pkg), floorMs = d.floor(pkg),
             sessionsToday = sessions.filter { StreakDays.dayOf(it.startMs, offset) == day }.sortedBy { it.startMs },
             nudged = StreakNudge.nudgedToday(context, pkg, now)

@@ -85,6 +85,19 @@ object Sequence {
         return best.joinToString("""\W+""")
     }
 
+    /**
+     * [phrase] for each of a sequence's samples (title to text), leaving out sentences two of them share ("Tap to view
+     * details"), which would make one step answer for another.
+     */
+    fun phrases(samples: List<Pair<String, String>>): List<String> {
+        fun sentences(t: String) = t.split(Regex("""[.!?\n]+""")).map { it.trim() }.filter { it.isNotEmpty() }
+        val all = samples.map { sentences(it.second) }
+        return samples.mapIndexed { i, (title, _) ->
+            val others = all.filterIndexed { k, _ -> k != i }.flatten().map { it.lowercase() }.toSet()
+            phrase(title, all[i].filter { it.lowercase() !in others }.joinToString(". "))
+        }
+    }
+
     private fun plain(w: String, first: Boolean) = w.length in 2..14 && w.all(Char::isLetter) && (first || w.all { it.isLowerCase() })
 
     /**

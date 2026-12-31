@@ -43,13 +43,14 @@ object SystemWatcher {
     private const val ACTION_VOLUME = "android.media.VOLUME_CHANGED_ACTION"
     // Smartspacer's reading of "dark". Many sensors never get down to zero in a dark room.
     private const val DARK_BELOW_LUX = 4f
-    private const val BRIGHT_ABOVE_LUX = 8f
 
     private var on: Set<String> = emptySet()
     private var lastAlarm = 0L
     /** Offered for this spell of dark: a swipe is not asked twice until it has been light, or the screen has been off. */
     private var darkOffered = false
     private var darkPending = false
+    private var brightPending = false
+    private var dndUp = false
     private var lux = -1f
     /** The time-to-full estimate TAG makes itself, for phones where Android has none: the first level seen change, and when. */
     private var etaFrom: Pair<Long, Int>? = null
@@ -216,7 +217,16 @@ object SystemWatcher {
         val filter = (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).currentInterruptionFilter
         if ("dnd" !in on || filter == NotificationManager.INTERRUPTION_FILTER_ALL || filter == NotificationManager.INTERRUPTION_FILTER_UNKNOWN) {
             MicrotagReminder.cancelCapsule(app, DND_ID)
-        } else post(app, DND_ID, "ic_feat_dnd", "DND", "Do Not Disturb is on", "Notifications are being held back.", 0)
+            dndUp = false
+        } else if (!dndUp && !muted()) {
+            post(app, DND_ID, "ic_feat_dnd", "DND", "Do Not Disturb is on", "Notifications are being held back.", 0)
+            dndUp = true
+        }
+    }
+
+    /** Looks again at what stays up, in case the system's own announcement never came. */
+    fun tick() {
+        dnd(context ?: return)
     }
 
     private fun alarm(app: Context, announce: Boolean) {
@@ -241,12 +251,25 @@ object SystemWatcher {
         if (lux >= DARK_BELOW_LUX) {
             handler.removeCallbacks(offerTorch)
             darkPending = false
-            if (lux > BRIGHT_ABOVE_LUX) endDark(app)
-        } else if (!darkPending && !darkOffered) {
+            // Light has to last a moment too, so a reading on the line does not flicker the chip.
+            if (darkOffered && !brightPending) {
+                brightPending = true
+                handler.postDelayed(brightAgain, 1_000L)
+            }
+        } else {
+            handler.removeCallbacks(brightAgain)
+            brightPending = false
             // Dark has to last: a hand over the sensor is not a dark room.
-            darkPending = true
-            handler.postDelayed(offerTorch, 1_500L)
+            if (!darkPending && !darkOffered) {
+                darkPending = true
+                handler.postDelayed(offerTorch, 1_500L)
+            }
         }
+    }
+
+    private val brightAgain = Runnable {
+        brightPending = false
+        endDark(context ?: return@Runnable)
     }
 
     private fun endDark(app: Context) {
@@ -289,7 +312,9 @@ object SystemWatcher {
         } else if (!start && sensing) {
             manager.unregisterListener(light)
             handler.removeCallbacks(offerTorch)
+            handler.removeCallbacks(brightAgain)
             darkPending = false
+            brightPending = false
             endDark(app)
             sensing = false
             lux = -1f
@@ -306,6 +331,9 @@ object SystemWatcher {
         on = features
         val app = ctx.applicationContext
         context = app
+        // Chips left up by an earlier run of TAG have nobody watching them; what still holds is put up again below.
+        listOf(TORCH_ID, CHARGE_ID, HEAT_ID, VOLUME_ID, DND_ID, ALARM_ID, DARK_ID).forEach { MicrotagReminder.cancelCapsule(app, it) }
+        dndUp = false
         val filter = IntentFilter().apply {
             listOf(
                 Intent.ACTION_BATTERY_CHANGED, Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_PRESENT,

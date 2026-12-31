@@ -96,6 +96,7 @@ class MicrotagNotificationService : NotificationListenerService() {
             }
             // The last two hours' streak countdown follows along; it does nothing the rest of the day.
             com.microtag.streaks.StreakNudge.follow(applicationContext)
+            com.microtag.core.SystemWatcher.tick()
             handler.postDelayed(this, delay)
         }
     }
@@ -339,6 +340,11 @@ class MicrotagNotificationService : NotificationListenerService() {
 
     private fun clearCapsulesOfTile(tile: String) {
         tiles.filter { it.value == tile }.keys.forEach(::clearCapsule)
+    }
+
+    override fun onInterruptionFilterChanged(interruptionFilter: Int) {
+        super.onInterruptionFilterChanged(interruptionFilter)
+        handler.post { com.microtag.core.SystemWatcher.tick() }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {

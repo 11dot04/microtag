@@ -134,10 +134,11 @@ fun FormButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
         modifier.heightIn(min = 46.dp).clip(CircleShape).background(bg)
             .border(2.dp, if (filled) bg else if (danger) TagColors.Signal else TagColors.Outline, CircleShape)
             .then(if (enabled) Modifier.clickable { view.tick(Tick.Press); onClick() } else Modifier)
-            .padding(horizontal = 22.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, style = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = fg.copy(alpha = if (enabled) 1f else 0.4f)))
+        // One line, always: a long word in a narrow button shrinks instead of breaking.
+        FitText(AnnotatedString(label), TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = fg.copy(alpha = if (enabled) 1f else 0.4f)), minSize = 9.sp, contentAlignment = Alignment.Center)
     }
 }
 

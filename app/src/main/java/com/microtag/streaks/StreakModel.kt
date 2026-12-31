@@ -33,7 +33,8 @@ object StreakParse {
         Regex("""🔥\s*(\d{1,5})"""),
         Regex("""(\d{1,5})\s*🔥"""),
         Regex("""(?i)(\d{1,5})\s*(?:days?|weeks?)\s*(?:in a row|straight|running)"""),
-        Regex("""(?i)(?:on|reached|hit|extended to|now)\s+(?:a\s+)?(\d{1,5})\s*[- ]?\s*(?:days?|weeks?)\b""")
+        Regex("""(?i)(?:on|reached|hit|extended to|now)\s+(?:a\s+)?(\d{1,5})\s*[- ]?\s*(?:days?|weeks?)\b"""),
+        Regex("""(?i)(\d{1,5})\D{0,3}days?\D{0,3}streak""")
     )
 
     private val lost = Regex("""(?i)\b(?:lost|broke|broken|ended|reset|missed)\s+(?:your\s+|the\s+|a\s+)?(?:\d+[- ]?days?\s+)?streak|streak\s+(?:was\s+)?(?:lost|broken|ended|reset)|you broke""")
@@ -48,7 +49,11 @@ object StreakParse {
     )
 
     fun parse(title: String, text: String): StreakEvent? {
-        val all = "$title. $text".replace(Regex("""\s+"""), " ")
+        val all = "$title. $text"
+            .replace(Regex("""\p{Cf}"""), "") // invisible direction marks some apps wrap numbers in
+            .replace(Regex("""[\s\p{Z}]+"""), " ")
+            .replace(Regex("""[\u2010-\u2012]"""), "-")
+            .replace(Regex("""(?<=\d)[,.](?=\d{3}\b)"""), "")
         if (!streakWord.containsMatchIn(all)) return null
         val n = counts.asSequence().mapNotNull { it.find(all)?.groupValues?.get(1)?.toIntOrNull() }.firstOrNull()
         val h = hours.asSequence().mapNotNull { it.find(all)?.groupValues?.get(1)?.toIntOrNull() }.firstOrNull()
@@ -87,16 +92,20 @@ class StreakBook(private val env: Env) {
     private class State(
         var count: Int = 0, var best: Int = 0, var lastDay: Long = Long.MIN_VALUE,
         var shownDay: Long = Long.MIN_VALUE, var shownCount: Int = -1, var risksToday: Int = 0, var riskDay: Long = Long.MIN_VALUE,
-        var lostDay: Long = Long.MIN_VALUE
+        var lostDay: Long = Long.MIN_VALUE,
+        /** The last day [count] covers by TAG's or the person's say-so, and the day TAG added one itself. */
+        var ownDay: Long = Long.MIN_VALUE, var bumpDay: Long = Long.MIN_VALUE
     ) {
-        fun encode() = listOf(count, best, lastDay, shownDay, shownCount, risksToday, riskDay, lostDay).joinToString(",")
+        val through: Long get() = maxOf(lastDay, ownDay)
+        fun encode() = listOf(count, best, lastDay, shownDay, shownCount, risksToday, riskDay, lostDay, ownDay, bumpDay).joinToString(",")
         companion object {
             fun decode(s: String?): State {
                 val f = s?.split(',') ?: return State()
-                if (f.size != 8) return State()
+                if (f.size != 8 && f.size != 10) return State()
                 return State(f[0].toIntOrNull() ?: 0, f[1].toIntOrNull() ?: 0, f[2].toLongOrNull() ?: Long.MIN_VALUE,
                     f[3].toLongOrNull() ?: Long.MIN_VALUE, f[4].toIntOrNull() ?: -1, f[5].toIntOrNull() ?: 0,
-                    f[6].toLongOrNull() ?: Long.MIN_VALUE, f[7].toLongOrNull() ?: Long.MIN_VALUE)
+                    f[6].toLongOrNull() ?: Long.MIN_VALUE, f[7].toLongOrNull() ?: Long.MIN_VALUE,
+                    f.getOrNull(8)?.toLongOrNull() ?: Long.MIN_VALUE, f.getOrNull(9)?.toLongOrNull() ?: Long.MIN_VALUE)
             }
         }
     }
@@ -119,7 +128,7 @@ class StreakBook(private val env: Env) {
                 val reset = c < s.count && c <= 1 && s.count > 1
                 val same = c == s.shownCount && s.shownDay == today
                 val fresh = s.lastDay != today || c != s.count
-                s.count = c; s.best = maxOf(s.best, c); s.lastDay = today
+                s.count = c; s.best = maxOf(s.best, c); s.lastDay = today; s.bumpDay = Long.MIN_VALUE
                 if (same && !fresh) null else {
                     s.shownDay = today; s.shownCount = c
                     StreakShow(
@@ -131,6 +140,8 @@ class StreakBook(private val env: Env) {
             StreakKind.AT_RISK -> {
                 // The app already counted today: a risk notice now is stale.
                 if (s.lastDay == today) null else {
+                    // The app says today is still open, so the day TAG added was too early.
+                    if (s.bumpDay == today) { s.count--; s.ownDay = today - 1; s.bumpDay = Long.MIN_VALUE }
                     // "Your 2 day streak is waiting" tells us the streak is alive and how long it is, even if no count came before.
                     ev.count?.let { c ->
                         if (c > 0) { s.count = c; s.best = maxOf(s.best, c); if (s.lastDay < today - 1) s.lastDay = today - 1 }
@@ -138,7 +149,7 @@ class StreakBook(private val env: Env) {
                     if (s.riskDay != today) { s.riskDay = today; s.risksToday = 0 }
                     if (s.risksToday >= MAX_RISKS_PER_DAY) null else {
                         s.risksToday++
-                        val c = ev.count ?: s.count.takeIf { it > 0 && s.lastDay >= today - 1 }
+                        val c = ev.count ?: s.count.takeIf { it > 0 && s.through >= today - 1 }
                         val left = ev.hoursLeft
                         val pill = when {
                             c != null && left != null -> "${c}d · ${left}h"
@@ -153,7 +164,7 @@ class StreakBook(private val env: Env) {
             StreakKind.LOST -> {
                 if (s.lostDay == today) null else {
                     val was = ev.count ?: s.count
-                    s.best = maxOf(s.best, was); s.count = 0; s.lostDay = today
+                    s.best = maxOf(s.best, was); s.count = 0; s.lostDay = today; s.ownDay = Long.MIN_VALUE; s.bumpDay = Long.MIN_VALUE
                     StreakShow(if (was > 0) "Lost ${was}d" else "Streak lost", "Streak lost", if (was > 0) "It was $was days. Best: ${s.best}" else "Start again today", urgent = false, day = today)
                 }
             }
@@ -170,7 +181,26 @@ class StreakBook(private val env: Env) {
     /** A streak worth protecting: one that was counted yesterday or today, and is not zero. */
     fun alive(pkg: String, nowMs: Long, zoneOffsetMs: Long): Boolean = synchronized(lock) {
         val s = State.decode(env.get(key(pkg)))
-        s.count > 0 && s.lastDay >= StreakDays.dayOf(nowMs, zoneOffsetMs) - 1
+        s.count > 0 && s.through >= StreakDays.dayOf(nowMs, zoneOffsetMs) - 1
+    }
+
+    /** The person's own number. [doneToday] says whether it already counts today. */
+    fun set(pkg: String, count: Int, doneToday: Boolean, nowMs: Long, zoneOffsetMs: Long): Unit = synchronized(lock) {
+        val today = StreakDays.dayOf(nowMs, zoneOffsetMs)
+        val s = State.decode(env.get(key(pkg)))
+        s.count = count; s.best = maxOf(s.best, count)
+        s.ownDay = if (doneToday) today else today - 1
+        s.bumpDay = Long.MIN_VALUE
+        env.put(key(pkg), s.encode())
+    }
+
+    /** TAG saw today done before the app said so: one more day, until the app's next notice says otherwise. */
+    fun bump(pkg: String, nowMs: Long, zoneOffsetMs: Long): Unit = synchronized(lock) {
+        val today = StreakDays.dayOf(nowMs, zoneOffsetMs)
+        val s = State.decode(env.get(key(pkg)))
+        if (s.count <= 0 || s.through != today - 1) return@synchronized
+        s.count++; s.best = maxOf(s.best, s.count); s.ownDay = today; s.bumpDay = today
+        env.put(key(pkg), s.encode())
     }
 
     /** The streak as last seen for [pkg]: its length and best, or null when nothing was seen. */

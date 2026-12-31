@@ -53,6 +53,8 @@ object NetworkWatcher {
     private var properties: LinkProperties? = null
     private var latest: Link? = null
     private var announced: Link? = null
+    /** The icon of the event chip that is up, which says what it was about. */
+    private var upIcon: String? = null
     private val settle = Runnable { announce() }
 
     private var lastBytes: Pair<Long, Long>? = null
@@ -111,6 +113,18 @@ object NetworkWatcher {
         announced = now
         // The state found on start is not news.
         if (before == null || before == now) return
+        // A chip goes as soon as what it said stops being true.
+        val holds = when (upIcon) {
+            "ic_feat_portal" -> now.portal
+            "ic_feat_vpn" -> !now.vpn
+            "ic_feat_offline" -> !now.internet
+            "ic_feat_roaming" -> now.roaming
+            "ic_feat_mobile" -> !now.wifi
+            "ic_feat_dns" -> !now.privateDns
+            "ic_feat_weak" -> now.weak
+            else -> true
+        }
+        if (!holds) { MicrotagReminder.cancelCapsule(ctx, ID); upIcon = null }
         when {
             "portal" in on && now.portal && !before.portal -> post(ctx, "ic_feat_portal", "Sign in", "Wi-Fi needs a sign-in", "Open the network's page to get online.", 60)
             "vpn" in on && before.vpn && !now.vpn -> post(ctx, "ic_feat_vpn", "VPN off", "VPN disconnected", "Traffic is no longer going through the VPN.", 30)
@@ -119,7 +133,6 @@ object NetworkWatcher {
             "mobile" in on && before.wifi && !now.wifi && now.internet -> post(ctx, "ic_feat_mobile", "Mobile", "On mobile data", "Wi-Fi dropped.", 8)
             "dns" in on && before.privateDns && !now.privateDns && before.internet && now.internet -> post(ctx, "ic_feat_dns", "DNS off", "Private DNS is off", "Lookups are no longer encrypted by it.", 30)
             "weak" in on && now.weak && !before.weak -> post(ctx, "ic_feat_weak", "Weak", "Weak Wi-Fi", "The signal is poor here.", 15)
-            (now.internet && !before.internet) || (before.weak && !now.weak) -> MicrotagReminder.cancelCapsule(ctx, ID)
         }
     }
 
@@ -237,6 +250,7 @@ object NetworkWatcher {
         val app = ctx.applicationContext
         if (context == null) {
             context = app
+            listOf(ID, SPEED_ID, USAGE_ID).forEach { MicrotagReminder.cancelCapsule(app, it) } // left up by an earlier run
             runCatching { (app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).registerDefaultNetworkCallback(callback) }
         } else if (!changed) return
         handler.removeCallbacks(speedTick)
@@ -268,6 +282,7 @@ object NetworkWatcher {
 
     private fun post(ctx: Context, icon: String, pill: String, title: String, content: String, seconds: Int) {
         if (muted()) return
+        upIcon = icon
         MicrotagReminder.showCapsule(
             context = ctx, pillText = pill, title = title, content = content, notificationId = ID,
             timeoutSeconds = seconds, iconName = icon, contentIntent = tap(ctx), showAppName = false

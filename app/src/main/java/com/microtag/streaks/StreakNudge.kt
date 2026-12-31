@@ -51,7 +51,10 @@ object StreakNudge {
         val ctx = context.applicationContext
         val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
         if (!UsageSessions.hasAccess(ctx)) return
-        for (pkg in TagSettings(ctx).streakApps) StreakStore.settle(ctx, pkg, now)
+        for (pkg in TagSettings(ctx).streakApps) {
+            StreakStore.settle(ctx, pkg, now)
+            StreakStore.doneToday(ctx, pkg, now) // adds the day to the streak as soon as it is seen done
+        }
         if (hour >= LAST_HOUR) return countdown(ctx, now)
         if (hour < FROM_HOUR) return
         val settings = TagSettings(ctx)
