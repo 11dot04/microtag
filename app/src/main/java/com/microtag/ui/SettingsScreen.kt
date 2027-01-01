@@ -292,24 +292,71 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
                 listOf(
                     Item("Preview what's new", "Debug builds only: shows the sheet that follows an update, with the newest changelog sections.", onClick = {
                         whatsNewPreview = previewSections(context).takeIf { it.isNotEmpty() }
-                    }),
-                    Item("Test scrolling chip", "Debug builds only: posts a long title using the experimental faux-marquee (${com.microtag.listener.PillText.chipLimit(android.os.Build.MANUFACTURER, android.os.Build.BRAND)}-char window).", onClick = {
-                        val limit = com.microtag.listener.PillText.chipLimit(android.os.Build.MANUFACTURER, android.os.Build.BRAND)
-                        com.microtag.core.MicrotagReminder.showCapsule(
-                            context = context.applicationContext,
-                            pillText = "Bohemian Rhapsody",
-                            title = "Scroll test",
-                            content = "Experimental $limit-char status chip marquee (2 passes).",
-                            notificationId = 0x5C8011,
-                            timeoutSeconds = 30,
-                            iconName = "ic_ambient_music",
-                            showAppName = false,
-                            scrollPill = true
-                        )
                     })
                 )
             else emptyList())
         )
+        if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            val limit = remember { com.microtag.listener.PillText.chipLimit(android.os.Build.MANUFACTURER, android.os.Build.BRAND) }
+            var scrollText by remember { mutableStateOf("Bohemian Rhapsody") }
+            var scrollStepMs by remember { mutableIntStateOf(450) }
+            val testId = 0x5C8011
+            FormPlate {
+                androidx.compose.runtime.CompositionLocalProvider(LocalFormWell provides true) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "SCROLL TEST · ${limit}-CHAR WINDOW",
+                                style = TextStyle(fontFamily = TagFonts.data, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.2.sp, color = TagColors.Outline),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                "$scrollStepMs ms",
+                                style = TextStyle(fontFamily = TagFonts.data, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TagColors.Lime)
+                            )
+                        }
+                        FormField(scrollText, { scrollText = it }, "Chip text to scroll")
+                        androidx.compose.material3.Slider(
+                            value = scrollStepMs.toFloat(),
+                            onValueChange = { scrollStepMs = ((it / 50f).let { v -> kotlin.math.round(v).toInt() } * 50).coerceIn(100, 1000) },
+                            valueRange = 100f..1000f,
+                            steps = 17,
+                            colors = androidx.compose.material3.SliderDefaults.colors(
+                                thumbColor = TagColors.Lime,
+                                activeTrackColor = TagColors.Lime,
+                                inactiveTrackColor = TagColors.Outline.copy(alpha = 0.35f)
+                            )
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FormButton(
+                                "Test scroll",
+                                onClick = {
+                                    val txt = scrollText.trim().ifBlank { "Bohemian Rhapsody" }
+                                    com.microtag.core.MicrotagReminder.showCapsule(
+                                        context = context.applicationContext,
+                                        pillText = txt,
+                                        title = "Scroll test",
+                                        content = "$limit-char window · $scrollStepMs ms/step (2 passes).",
+                                        notificationId = testId,
+                                        timeoutSeconds = 60,
+                                        iconName = "ic_ambient_music",
+                                        showAppName = false,
+                                        scrollPill = true,
+                                        scrollStepMs = scrollStepMs.toLong()
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            FormButton(
+                                "Stop",
+                                onClick = { com.microtag.core.MicrotagReminder.cancelCapsule(context.applicationContext, testId) },
+                                filled = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
         whatsNewPreview?.let { WhatsNewSheet(settings, it) { whatsNewPreview = null } }
         UpdateBanner(refresh = updateTick)
         // Android may stop a background app to save battery. Unrestricted battery keeps the listener bound.

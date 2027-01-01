@@ -221,7 +221,9 @@ object MicrotagReminder {
         /** Raw progress in [0, progressSegments * 100] when finer resolution than whole percent is needed. */
         progressRaw: Int? = null,
         /** Experimental faux-marquee for long static chip labels (debug only until validated on device). */
-        scrollPill: Boolean = false
+        scrollPill: Boolean = false,
+        /** Step delay in ms for experimental faux-marquee frames. */
+        scrollStepMs: Long = SCROLL_STEP_MS
     ) {
         createNotificationChannel(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -365,7 +367,7 @@ object MicrotagReminder {
 
         if (useScroll) {
             val endAtMs = if (timeoutSeconds > 0) System.currentTimeMillis() + timeoutSeconds * 1000L else Long.MAX_VALUE
-            startScrollPill(context, manager, builder, notificationId, currentPillText, scrollWindow, endAtMs)
+            startScrollPill(context, manager, builder, notificationId, currentPillText, scrollWindow, scrollStepMs.coerceAtLeast(100L), endAtMs)
         }
     }
 
@@ -381,6 +383,7 @@ object MicrotagReminder {
         notificationId: Int,
         fullText: String,
         window: Int,
+        stepMs: Long,
         endAtMs: Long
     ) {
         val power = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
@@ -424,7 +427,7 @@ object MicrotagReminder {
                 val frame = loop.substring(idx, idx + window)
                 applyShortCriticalText(builder, frame)
                 runCatching { manager.notify(notificationId, builder.build()) }
-                val delay = if (idx == 0) SCROLL_HOLD_MS else SCROLL_STEP_MS
+                val delay = if (idx == 0) SCROLL_HOLD_MS else stepMs
                 handler.postDelayed(this, delay)
             }
         }
