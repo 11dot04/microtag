@@ -16,48 +16,97 @@ object Sequence {
     /** How long the finished chip stays up. */
     const val DONE_SHOW_SECONDS = 25
 
-    /** What the chip shows after a notification. [stage] is the 0-based stage reached; [filled] is how many segments are filled. */
-    class Update(val stage: Int, val total: Int, val label: String, val finished: Boolean, val etaMin: Int?, val moved: Boolean) {
+    class Update(
+        val stage: Int,
+        val total: Int,
+        val label: String,
+        val finished: Boolean,
+        val etaMin: Int?,
+        val moved: Boolean,
+        val etaProgress: Int? = null
+    ) {
         val filled: Int get() = stage + 1
         val percent: Int get() = filled * 100 / total
+        /** Raw progress in [0, total * 100] for segmented ProgressStyle bars. */
+        val rawProgress: Int get() = when {
+            finished -> total * 100
+            etaProgress != null -> stage * 100 + etaProgress.coerceIn(0, 99)
+            else -> filled * 100
+        }
     }
 
-    /** The saved position of one sequence rule. */
-    class State(val stage: Int, val atMs: Long) {
-        fun encode() = "$stage,$atMs"
+    /** Saved position of one sequence rule (trailing ETA fields are optional for legacy records). */
+    class State(
+        val stage: Int,
+        val atMs: Long,
+        val baselineEta: Int = 0,
+        val lastEta: Int = 0
+    ) {
+        fun encode() = "$stage,$atMs,$baselineEta,$lastEta"
         companion object {
             val NONE = State(-1, 0L)
             fun decode(s: String?): State {
                 val p = s?.split(',') ?: return NONE
-                if (p.size != 2) return NONE
-                return State(p[0].toIntOrNull() ?: return NONE, p[1].toLongOrNull() ?: return NONE)
+                if (p.size < 2) return NONE
+                val stage = p[0].toIntOrNull() ?: return NONE
+                val atMs = p[1].toLongOrNull() ?: return NONE
+                val baseline = p.getOrNull(2)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                val last = p.getOrNull(3)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                return State(stage, atMs, baseline, last)
             }
         }
     }
 
-    /** The one pattern the ordinary rule machinery matches with: any stage. */
+    /** Combined pattern matching any stage. */
     fun combined(stages: List<SeqStage>): String = stages.joinToString("|") { "(?:${it.regex})" }
 
-    private val ETA = Regex("""(?i)\b(\d{1,3})\s*(?:-\s*\d{1,3}\s*)?(min|mins|minutes?)\b""")
-    fun eta(text: String): Int? = ETA.find(text)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..600 }
+    private val ETA = Regex("""(?i)\b(\d{1,3})\s*(?:-\s*\d{1,3}\s*)?(?:min|mins|minutes?)\b|\bin\s+(\d{1,3})\s*m\b|\b(\d{1,3})\s*m\s+(?:away|left)\b""")
+    fun eta(text: String): Int? {
+        val m = ETA.find(text) ?: return null
+        val raw = m.groupValues[1].ifEmpty { m.groupValues[2].ifEmpty { m.groupValues[3] } }
+        return raw.toIntOrNull()?.takeIf { it in 1..600 }
+    }
+
+    private fun etaFraction(baseline: Int, eta: Int): Int {
+        if (baseline <= 0) return 0
+        return (((baseline - eta).coerceAtLeast(0).toFloat() / baseline.toFloat()) * 100f)
+            .toInt()
+            .coerceIn(0, 99)
+    }
 
     /**
-     * Moves [state] on for a notification whose text is [text]. Returns the update to show and the new state, or null when
-     * the notification fits no stage, or fits one that is not ahead of where the run is. [stageMatches] tells whether stage
-     * i matches (so the caller owns regex safety and which field it reads).
+     * Advances [state] for [text] or refreshes the current stage's ETA progress when the ETA changes.
+     * Returns null if no stage matches or nothing changed.
      */
     fun advance(count: Int, state: State, now: Long, stageMatches: (Int) -> Boolean, text: String): Pair<Update, State>? {
         val done = state.stage >= count - 1 && state.stage >= 0
         val stale = state.stage < 0 || now - state.atMs > IDLE_RESET_MS
-        // The furthest stage that matches wins, so a notification that covers several stages lands on the last one.
         var hit = -1
         for (i in count - 1 downTo 0) if (stageMatches(i)) { hit = i; break }
         if (hit < 0) return null
-        // A finished run ignores repeats of its last stage; an earlier stage, or a long wait, starts the next run.
         if (done && !stale && hit == count - 1) return null
+
         val from = if (stale || done) -1 else state.stage
+        val eta = eta(text)
+        val finished = hit == count - 1
+
+        // Same-stage ETA update: recalibrate baseline only when ETA exceeds it; otherwise pull back within it.
+        if (!stale && !done && !finished && hit == state.stage) {
+            if (eta == null || eta == state.lastEta) return null
+            val baseline = if (state.baselineEta <= 0 || eta > state.baselineEta) eta else state.baselineEta
+            val segPct = etaFraction(baseline, eta)
+            return Update(hit, count, "", finished = false, etaMin = eta, moved = false, etaProgress = segPct) to
+                State(hit, now, baseline, eta)
+        }
+
         if (hit <= from) return null
-        return Update(hit, count, "", hit == count - 1, eta(text), moved = true) to State(hit, now)
+
+        // Entering a new stage starts a fresh ETA baseline for that segment.
+        val baseline = if (!finished && eta != null) eta else 0
+        val last = if (!finished && eta != null) eta else 0
+        val segPct = if (!finished && eta != null) etaFraction(baseline, eta) else null
+        return Update(hit, count, "", finished = finished, etaMin = eta, moved = true, etaProgress = segPct) to
+            State(hit, now, baseline, last)
     }
 
     /**

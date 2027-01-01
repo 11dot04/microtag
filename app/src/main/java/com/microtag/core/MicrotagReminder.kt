@@ -217,7 +217,11 @@ object MicrotagReminder {
         /** Segment count for Android 16 ProgressStyle (>1 for sequence stages). */
         progressSegments: Int = 1,
         chronometerSinceMillis: Long? = null,
-        chronometerInChip: Boolean = false
+        chronometerInChip: Boolean = false,
+        /** Raw progress in [0, progressSegments * 100] when finer resolution than whole percent is needed. */
+        progressRaw: Int? = null,
+        /** Experimental faux-marquee for long static chip labels (debug only until validated on device). */
+        scrollPill: Boolean = false
     ) {
         createNotificationChannel(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -249,7 +253,8 @@ object MicrotagReminder {
                         chronometerTargetMillis, actions, contentIntent,
                         sourcePackage, sourceIntent,
                         promote = promote, secret = secret, deleteIntent = deleteIntent, showAppName = showAppName,
-                        progress = progress, sourceKey = sourceKey, tone = tone, metrics = metrics, progressSegments = progressSegments
+                        progress = progress, sourceKey = sourceKey, tone = tone, metrics = metrics, progressSegments = progressSegments,
+                        progressRaw = progressRaw
                     )
                 }
                 tickerTasks[notificationId] = task
@@ -312,7 +317,7 @@ object MicrotagReminder {
             if (label.isNotBlank() && !title.contains(label, ignoreCase = true)) builder.setSubText(label)
         }
 
-        progress?.let { applyProgress(context, builder, it, tone, progressSegments) }
+        progress?.let { applyProgress(context, builder, it, tone, progressSegments, progressRaw) }
         if (progress == null) LiveStyles.applyMetrics(builder, metrics)
         if (sourceKey != null) builder.extras.putString(EXTRA_SOURCE_KEY, sourceKey)
 
@@ -341,13 +346,89 @@ object MicrotagReminder {
         }
 
         // 4. Attach Live Status Promotion
+        val useScroll = promote &&
+            scrollPill &&
+            !hasToken &&
+            chronometerSinceMillis == null &&
+            !(chronometerInChip && countdownActive) &&
+            currentPillText.length > SCROLL_WINDOW
         if (promote) {
-            if (chronometerSinceMillis == null && !(chronometerInChip && countdownActive)) applyShortCriticalText(builder, currentPillText)
+            if (chronometerSinceMillis == null && !(chronometerInChip && countdownActive)) {
+                applyShortCriticalText(builder, if (useScroll) currentPillText.take(SCROLL_WINDOW) else currentPillText)
+            }
             applyPromotedOngoing(builder)
             builder.extras.putString("oplus.liveNotificationType", "capsule")
         }
 
         manager.notify(notificationId, builder.build())
+
+        if (useScroll) {
+            val endAtMs = if (timeoutSeconds > 0) System.currentTimeMillis() + timeoutSeconds * 1000L else Long.MAX_VALUE
+            startScrollPill(context, manager, builder, notificationId, currentPillText, endAtMs)
+        }
+    }
+
+    private const val SCROLL_WINDOW = 7
+    private const val SCROLL_GAP = "   "
+    private const val SCROLL_HOLD_MS = 1_400L
+    private const val SCROLL_STEP_MS = 450L
+    private const val SCROLL_PASSES = 2
+
+    private fun startScrollPill(
+        context: Context,
+        manager: NotificationManager,
+        builder: Notification.Builder,
+        notificationId: Int,
+        fullText: String,
+        endAtMs: Long
+    ) {
+        val power = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        val loop = fullText + SCROLL_GAP + fullText
+        val cycleLen = fullText.length + SCROLL_GAP.length
+        val totalSteps = cycleLen * SCROLL_PASSES
+        val restFrame = fullText.take(SCROLL_WINDOW)
+        var step = 0
+
+        val task = object : Runnable {
+            override fun run() {
+                // Stop if this ticker was cancelled or replaced by a newer post.
+                if (tickerTasks[notificationId] !== this) return
+                val now = System.currentTimeMillis()
+                if (now >= endAtMs) {
+                    tickerTasks.remove(notificationId)
+                    return
+                }
+                if (endAtMs != Long.MAX_VALUE) {
+                    val remaining = endAtMs - now
+                    if (remaining <= 0L) {
+                        tickerTasks.remove(notificationId)
+                        return
+                    }
+                    builder.setTimeoutAfter(remaining)
+                }
+                if (power != null && !power.isInteractive) {
+                    applyShortCriticalText(builder, restFrame)
+                    runCatching { manager.notify(notificationId, builder.build()) }
+                    tickerTasks.remove(notificationId)
+                    return
+                }
+                step++
+                if (step > totalSteps) {
+                    applyShortCriticalText(builder, restFrame)
+                    runCatching { manager.notify(notificationId, builder.build()) }
+                    tickerTasks.remove(notificationId)
+                    return
+                }
+                val idx = step % cycleLen
+                val frame = loop.substring(idx, idx + SCROLL_WINDOW)
+                applyShortCriticalText(builder, frame)
+                runCatching { manager.notify(notificationId, builder.build()) }
+                val delay = if (idx == 0) SCROLL_HOLD_MS else SCROLL_STEP_MS
+                handler.postDelayed(this, delay)
+            }
+        }
+        tickerTasks[notificationId] = task
+        handler.postDelayed(task, SCROLL_HOLD_MS)
     }
 
     /** Sets status-bar pill text via String reflection setter and direct extra fallback. */
@@ -383,13 +464,21 @@ object MicrotagReminder {
     }
 
     /** Applies Android 16 ProgressStyle via reflection, falling back to classic progress bar. */
-    private fun applyProgress(context: Context, builder: Notification.Builder, percent: Int, tone: Int = Tone.NONE, segments: Int = 1) {
+    private fun applyProgress(
+        context: Context,
+        builder: Notification.Builder,
+        percent: Int,
+        tone: Int = Tone.NONE,
+        segments: Int = 1,
+        progressRaw: Int? = null
+    ) {
         val p = percent.coerceIn(0, 100)
+        val n = segments.coerceIn(1, 8)
+        val raw = (progressRaw ?: (p * n)).coerceIn(0, 100 * n)
         try {
             val styleCls = Class.forName("android.app.Notification\$ProgressStyle")
             val segCls = Class.forName("android.app.Notification\$ProgressStyle\$Segment")
             val style = styleCls.getConstructor().newInstance()
-            val n = segments.coerceIn(1, 8)
             val segList = List(n) { segCls.getConstructor(Int::class.javaPrimitiveType).newInstance(100) }
             if (tone == Tone.NONE || !LiveStyles.supported) {
                 runCatching {
@@ -401,7 +490,7 @@ object MicrotagReminder {
                 segList.forEach { LiveStyles.tintSegment(it, tone) }
             }
             styleCls.getMethod("setProgressSegments", java.util.List::class.java).invoke(style, segList)
-            styleCls.getMethod("setProgress", Int::class.javaPrimitiveType).invoke(style, p * n)
+            styleCls.getMethod("setProgress", Int::class.javaPrimitiveType).invoke(style, raw)
             val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
             trackerIcon(context, if (night) android.graphics.Color.WHITE else android.graphics.Color.BLACK)?.let { ic ->
                 runCatching { styleCls.getMethod("setProgressTrackerIcon", android.graphics.drawable.Icon::class.java).invoke(style, ic) }
@@ -410,7 +499,7 @@ object MicrotagReminder {
             builder.setStyle(style as Notification.Style)
         } catch (e: Exception) {
             Log.w(TAG, "ProgressStyle unavailable, using the classic bar: ${e.message}")
-            builder.setProgress(100, p, false)
+            builder.setProgress(100 * n, raw, false)
         }
     }
 

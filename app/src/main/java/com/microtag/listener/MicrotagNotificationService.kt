@@ -942,8 +942,12 @@ class MicrotagNotificationService : NotificationListenerService() {
         sp.edit().putString(rule.id, next.encode()).apply()
         val stage = rule.stages[u.stage]
         val started = state.stage < 0 || now - state.atMs > com.microtag.rules.Sequence.IDLE_RESET_MS || state.stage >= rule.stages.size - 1
-        if (started) bump("seq:${rule.id}", sbn.packageName, "SEQUENCE")
-        logDecision(sbn, "SEQUENCE", Decision.PROMOTED, "sequence \"${rule.name}\": ${stage.label} (${u.filled}/${u.total})", stage.label, null)
+        if (u.moved && started) bump("seq:${rule.id}", sbn.packageName, "SEQUENCE")
+        if (u.moved) {
+            logDecision(sbn, "SEQUENCE", Decision.PROMOTED, "sequence \"${rule.name}\": ${stage.label} (${u.filled}/${u.total})", stage.label, null)
+        } else {
+            logDecision(sbn, "SEQUENCE", Decision.INFO, "sequence \"${rule.name}\": ${stage.label} eta ${u.etaMin}m/${next.baselineEta}m", u.etaMin?.let { "${it}m" }, null)
+        }
         val stageIcon = stage.icon.takeIf { it.isNotBlank() }?.let { n ->
             com.microtag.rules.MaterialIcons.icon(applicationContext, n) ?: run { Thread { com.microtag.rules.MaterialIcons.fetch(applicationContext, n) }.start(); null }
         }
@@ -960,7 +964,8 @@ class MicrotagNotificationService : NotificationListenerService() {
             sourceIntent = intent,
             showAppName = stageIcon != null || rule.iconMode != UserRule.IconMode.APP,
             progress = u.percent,
-            progressSegments = u.total
+            progressSegments = u.total,
+            progressRaw = u.rawProgress
         )
         if (u.finished) Dismissals.unmute(applicationContext, id)
     }

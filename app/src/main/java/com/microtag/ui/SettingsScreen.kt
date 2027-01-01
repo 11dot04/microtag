@@ -289,9 +289,24 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
                     }.start()
                 }, value = updateStatus ?: "Check", valueMuted = updateStatus != "Update found" && updateStatus != null)
             ) + (if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
-                listOf(Item("Preview what's new", "Debug builds only: shows the sheet that follows an update, with the newest changelog sections.", onClick = {
-                    whatsNewPreview = previewSections(context).takeIf { it.isNotEmpty() }
-                }))
+                listOf(
+                    Item("Preview what's new", "Debug builds only: shows the sheet that follows an update, with the newest changelog sections.", onClick = {
+                        whatsNewPreview = previewSections(context).takeIf { it.isNotEmpty() }
+                    }),
+                    Item("Test scrolling chip", "Debug builds only: posts a long title using the experimental 7-character faux-marquee.", onClick = {
+                        com.microtag.core.MicrotagReminder.showCapsule(
+                            context = context.applicationContext,
+                            pillText = "Bohemian Rhapsody",
+                            title = "Scroll test",
+                            content = "Experimental 7-character status chip marquee (2 passes).",
+                            notificationId = 0x5C8011,
+                            timeoutSeconds = 30,
+                            iconName = "ic_ambient_music",
+                            showAppName = false,
+                            scrollPill = true
+                        )
+                    })
+                )
             else emptyList())
         )
         whatsNewPreview?.let { WhatsNewSheet(settings, it) { whatsNewPreview = null } }
