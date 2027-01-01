@@ -346,15 +346,16 @@ object MicrotagReminder {
         }
 
         // 4. Attach Live Status Promotion
+        val scrollWindow = com.microtag.listener.PillText.chipLimit(android.os.Build.MANUFACTURER, android.os.Build.BRAND)
         val useScroll = promote &&
             scrollPill &&
             !hasToken &&
             chronometerSinceMillis == null &&
             !(chronometerInChip && countdownActive) &&
-            currentPillText.length > SCROLL_WINDOW
+            currentPillText.length > scrollWindow
         if (promote) {
             if (chronometerSinceMillis == null && !(chronometerInChip && countdownActive)) {
-                applyShortCriticalText(builder, if (useScroll) currentPillText.take(SCROLL_WINDOW) else currentPillText)
+                applyShortCriticalText(builder, if (useScroll) currentPillText.take(scrollWindow) else currentPillText)
             }
             applyPromotedOngoing(builder)
             builder.extras.putString("oplus.liveNotificationType", "capsule")
@@ -364,12 +365,11 @@ object MicrotagReminder {
 
         if (useScroll) {
             val endAtMs = if (timeoutSeconds > 0) System.currentTimeMillis() + timeoutSeconds * 1000L else Long.MAX_VALUE
-            startScrollPill(context, manager, builder, notificationId, currentPillText, endAtMs)
+            startScrollPill(context, manager, builder, notificationId, currentPillText, scrollWindow, endAtMs)
         }
     }
 
-    private const val SCROLL_WINDOW = 7
-    private const val SCROLL_GAP = "   "
+    private const val SCROLL_GAP = " · "
     private const val SCROLL_HOLD_MS = 1_400L
     private const val SCROLL_STEP_MS = 450L
     private const val SCROLL_PASSES = 2
@@ -380,13 +380,14 @@ object MicrotagReminder {
         builder: Notification.Builder,
         notificationId: Int,
         fullText: String,
+        window: Int,
         endAtMs: Long
     ) {
         val power = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
         val loop = fullText + SCROLL_GAP + fullText
         val cycleLen = fullText.length + SCROLL_GAP.length
         val totalSteps = cycleLen * SCROLL_PASSES
-        val restFrame = fullText.take(SCROLL_WINDOW)
+        val restFrame = fullText.take(window)
         var step = 0
 
         val task = object : Runnable {
@@ -420,7 +421,7 @@ object MicrotagReminder {
                     return
                 }
                 val idx = step % cycleLen
-                val frame = loop.substring(idx, idx + SCROLL_WINDOW)
+                val frame = loop.substring(idx, idx + window)
                 applyShortCriticalText(builder, frame)
                 runCatching { manager.notify(notificationId, builder.build()) }
                 val delay = if (idx == 0) SCROLL_HOLD_MS else SCROLL_STEP_MS

@@ -293,12 +293,13 @@ fun SettingsScreen(onBack: () -> Unit, onReplayIntro: () -> Unit) {
                     Item("Preview what's new", "Debug builds only: shows the sheet that follows an update, with the newest changelog sections.", onClick = {
                         whatsNewPreview = previewSections(context).takeIf { it.isNotEmpty() }
                     }),
-                    Item("Test scrolling chip", "Debug builds only: posts a long title using the experimental 7-character faux-marquee.", onClick = {
+                    Item("Test scrolling chip", "Debug builds only: posts a long title using the experimental faux-marquee (${com.microtag.listener.PillText.chipLimit(android.os.Build.MANUFACTURER, android.os.Build.BRAND)}-char window).", onClick = {
+                        val limit = com.microtag.listener.PillText.chipLimit(android.os.Build.MANUFACTURER, android.os.Build.BRAND)
                         com.microtag.core.MicrotagReminder.showCapsule(
                             context = context.applicationContext,
                             pillText = "Bohemian Rhapsody",
                             title = "Scroll test",
-                            content = "Experimental 7-character status chip marquee (2 passes).",
+                            content = "Experimental $limit-char status chip marquee (2 passes).",
                             notificationId = 0x5C8011,
                             timeoutSeconds = 30,
                             iconName = "ic_ambient_music",

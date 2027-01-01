@@ -7,6 +7,25 @@ package com.microtag.listener
  */
 object PillText {
     const val LIMIT = 12
+    const val COMPACT_LIMIT = 7
+    const val WIDE_LIMIT = 12
+
+    private val WIDE_ISLAND_OEMS = setOf(
+        "oppo", "oneplus", "realme",
+        "vivo", "iqoo",
+        "xiaomi", "redmi", "poco",
+        "honor", "huawei"
+    )
+
+    /** True for OEM skins with wide pill/island status surfaces instead of AOSP's 96dp chip. */
+    fun isWideIsland(manufacturer: String, brand: String): Boolean {
+        val m = manufacturer.trim().lowercase()
+        val b = brand.trim().lowercase()
+        return m in WIDE_ISLAND_OEMS || b in WIDE_ISLAND_OEMS
+    }
+
+    fun chipLimit(manufacturer: String, brand: String): Int =
+        if (isWideIsland(manufacturer, brand)) WIDE_LIMIT else COMPACT_LIMIT
 
     /** Whole words that fit; a single word that is too long is cut with an ellipsis. */
     fun cut(text: String, limit: Int = LIMIT): String {
